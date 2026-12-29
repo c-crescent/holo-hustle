@@ -4,11 +4,14 @@ Art links and card types come from TCGdex, today's prices from TCGCSV. Today's
 single-card prices are divided by PRICE_DIVISOR to get a 1999 feel, so cards keep
 their real value relative to each other.
 
-Usage: python3 tools/build_data.py
+Usage: python3 tools/build_data.py            every set, which also changes every price
+       python3 tools/build_data.py neo2 lc    only these sets, and the rest stays as it is
 """
-import concurrent.futures as cf, json, pathlib, statistics, time, urllib.request
+import concurrent.futures as cf, json, pathlib, statistics, sys, time, urllib.request
 
 PRICE_DIVISOR = 15
+# Later sets had smaller print runs, so they are worth more today than their packs would explain in this game.
+DIVISORS = {"neo2": 17, "neo3": 20, "neo4": 38, "lc": 19, "ecard1": 57}
 FLOOR_CENTS = 10
 SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented), wrapper colour, number of the card on the wrapper
     ("base1", 604, "Base Set", 499, "#c9442f", 4),
@@ -19,6 +22,12 @@ SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented), 
     ("gym1", 1441, "Gym Heroes", 349, "#b9822b", 9),
     ("gym2", 1440, "Gym Challenge", 349, "#93304a", 2),
     ("neo1", 1396, "Neo Genesis", 399, "#5a6fb8", 9),
+    ("neo2", 1434, "Neo Discovery", 399, "#7a4fa0", 13),
+    ("neo3", 1389, "Neo Revelation", 399, "#c2622e", 7),
+    ("neo4", 1444, "Neo Destiny", 399, "#2f3350", 6),
+    ("lc", 1374, "Legendary Collection", 399, "#a58b3f", 3),
+    ("ecard1", 1375, "Expedition", 399, "#5d6b78", 9),
+    # Aquapolis is next, but TCGdex has no picture for 40 of its cards.
 ]
 TYPES = [  # name, colour, whether people collect it
     ("Grass", "#4c8c3f", True),
@@ -35,7 +44,7 @@ TYPES = [  # name, colour, whether people collect it
 ]
 RARITY = {"Holo Rare": "holo", "Rare": "rare", "Uncommon": "uncommon", "Common": "common"}
 VARIANTS = ("Unlimited Holofoil", "Unlimited", "Holofoil", "Normal")  # never first edition
-UA = {"User-Agent": "HoloHustle/0.2 (open-source hobby game)"}
+UA = {"User-Agent": "HoloHustle/1.0 (open-source hobby game)"}
 OUT = pathlib.Path(__file__).parent.parent / "src" / "data" / "cards.json"
 
 def get(url):
@@ -46,7 +55,13 @@ def field(product, name):
     return next((e["value"] for e in product["extendedData"] if e["name"] == name), None)
 
 cards, sets = [], []
+only = sys.argv[1:]
+kept = json.loads(OUT.read_text()) if only else {"sets": [], "cards": []}
 for set_id, group, set_name, pack, color, cover in SETS:
+    if only and set_id not in only:
+        sets += [s for s in kept["sets"] if s["id"] == set_id]
+        cards += [c for c in kept["cards"] if c["set"] == set_id]
+        continue
     products = get(f"https://tcgcsv.com/tcgplayer/3/{group}/products")["results"]; time.sleep(1)
     rows = get(f"https://tcgcsv.com/tcgplayer/3/{group}/prices")["results"]; time.sleep(1)
     price = {(r["productId"], r["subTypeName"]): r["marketPrice"] for r in rows if r["marketPrice"]}
@@ -68,7 +83,7 @@ for set_id, group, set_name, pack, color, cover in SETS:
         cards.append({
             "id": d["id"], "set": set_id, "num": int(d["localId"]), "name": d["name"], "rarity": rarity,
             "type": (d.get("types") or [d["category"]])[0], "art": d["image"],
-            "cents": max(FLOOR_CENTS, round(usd * 100 / PRICE_DIVISOR)),
+            "cents": max(FLOOR_CENTS, round(usd * 100 / DIVISORS.get(set_id, PRICE_DIVISOR))),
         })
     mean = lambda r: statistics.mean(c["cents"] for c in cards if c["set"] == set_id and c["rarity"] == r)
     value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3
