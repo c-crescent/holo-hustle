@@ -1,5 +1,6 @@
 import { openAuctions, YOU, type Auction } from './auctions';
 import { BY_ID, PRODUCTS } from './catalog';
+import { companyOf } from './grading';
 import { level, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import { GOALS } from './goals';
 import type { Offer } from './offers';
@@ -14,6 +15,10 @@ const count = (x: unknown): number => (Number.isInteger(x) && (x as number) > 0 
 const isPack = (id: string) => BY_ID.get(id)?.rarity === 'pack';
 /** A grade from 1 to 10, spread into the thing that has it. */
 const graded = (x: unknown) => (Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 10 ? { grade: x as number } : {});
+/** The grading company, and whether it could be or is known to be a fake. */
+const origin = (x: Record<string, unknown>) => ({
+  ...(typeof x.by === 'string' && companyOf({ by: x.by }).id === x.by && { by: x.by }), ...(typeof x.fake === 'boolean' && { fake: x.fake }), ...(x.exposed === true && { exposed: true as const }),
+});
 const positive = (x: unknown): x is number => isNumber(x) && x > 0;
 
 /**
@@ -52,7 +57,7 @@ export function restore(text: string): Game | null {
     const arrives = isNumber(x.arrives) ? (isPack(x.product) ? Math.min(x.arrives, g.hour) : x.arrives) : g.hour;
     return {
       id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives,
-      ...graded(x.grade), ...(x.grading === true && arrives > g.hour && { grading: true as const }),
+      ...graded(x.grade), ...origin(x), ...(x.grading === true && arrives > g.hour && { grading: true as const }),
     };
   };
   for (const x of s.items) { const item = readItem(x); if (item) g.items.push(item); }
@@ -66,7 +71,7 @@ export function restore(text: string): Game | null {
     if (!item && isPack(x.product as string)) continue;   // strangers no longer sell packs
     const l: Listing = {
       id: x.id, product: x.product as string, cents: Math.round(x.cents), condition: isNumber(x.condition) ? x.condition : 0.5,
-      seller: String(x.seller), listed: x.listed, ...graded(x.grade), ends: item ? Infinity : isNumber(x.ends) ? x.ends : g.hour,
+      seller: String(x.seller), listed: x.listed, ...graded(x.grade), ...origin(x), ends: item ? Infinity : isNumber(x.ends) ? x.ends : g.hour,
     };
     if (item) l.item = item;
     g.listings.push(l);
@@ -93,7 +98,7 @@ export function restore(text: string): Game | null {
   g.store = Object.fromEntries(Object.keys(full).map(set => [set, set in left ? count(left[set]) : full[set]]));
   if (Array.isArray(s.offers)) g.offers = s.offers.filter((o): o is Offer => isObject(o)
     && [o.id, o.cash, o.limit, o.patience, o.ends].every(isNumber) && (o.item === undefined || isNumber(o.item))
-    && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)));
+    && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)) && (o.looks === undefined || (Array.isArray(o.looks) && o.looks.length === o.cards.length && o.looks.every(l => isObject(l) && isNumber(l.condition)))));
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
   const shop = readShop(s.shop, g.hour);
   if (shop) g.shop = shop;

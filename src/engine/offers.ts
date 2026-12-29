@@ -5,6 +5,7 @@ import { CONFIG as C } from './config';
 import {
   credit, delivery, guidePrice, isMine, myListings, note, recordSale, stranger, type Game, type Item, type Listing, type Refusal,
 } from './game';
+import { caught, doubt, traits, type Traits } from './fakes';
 import { worth } from './grading';
 import { between, happens, pick, rand, type HasRng } from './rng';
 
@@ -18,6 +19,8 @@ export interface Offer {
   /** The item of yours they want. Without one, they are selling you something. */
   item?: number;
   cards: string[];
+  /** The condition of each of those cards, and hidden: whether it is a fake. */
+  looks?: Traits[];
   cash: number;
   /** Hidden: the most they will part with, counting cards at guide price. */
   limit: number;
@@ -68,7 +71,7 @@ export type Reply = { done: true } | { done: false; said: string; more?: number 
 /** Offers cash, cards or both for a stranger's listing. */
 export function makeOffer(g: Game, listingId: number, cash: number, itemIds: number[]): Reply {
   const l = g.listings.find(x => x.id === listingId);
-  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour);
+  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed);
   const no = (said: string): Reply => ({ done: false, said });
   if (!l || isMine(l)) return no('Someone else bought it first.');
   if (patienceLeft(g, l) <= 0) return no('They’re done haggling.');
@@ -78,13 +81,15 @@ export function makeOffer(g: Game, listingId: number, cash: number, itemIds: num
 
   const { taste, lowest } = seller(g, l), value = cash + valueTo(g, taste, items);
   if (value >= lowest) {
+    const off = caught(g, items);
+    if (off) { g.patience[l.id] = 0; return no(off); }
     const given = handOver(g, itemIds);
     g.cash -= cash;
     g.listings = g.listings.filter(x => x !== l);
     delete g.patience[l.id];
     recordSale(g, l);
     g.items.push({
-      id: g.nextId++, product: l.product, condition: l.condition, arrives: delivery(g), ...(l.grade && { grade: l.grade }),
+      id: g.nextId++, product: l.product, ...traits(l), arrives: delivery(g),
       cost: cash + given.reduce((sum, x) => sum + x.cost, 0),
     });
     const name = BY_ID.get(l.product)!.name;
@@ -139,15 +144,19 @@ function wantsYours(g: Game, item: Item): Offer {
       && guidePrice(g, x.id) <= opening / count && guidePrice(g, x.id) >= (opening / count) * 0.55);
     if (fits.length) for (let i = 0; i < count; i++) cards.push(pick(g, fits).id);
   }
-  const cash = Math.max(0, Math.round(opening) - cards.reduce((sum, x) => sum + guidePrice(g, x), 0));
-  return { ...someone(g), item: item.id, cards, cash, limit, said: likes(taste, p) ? `${describe(taste)}, and really wants this one.` : describe(taste) + '.' };
+  let cash = Math.max(0, Math.round(opening) - cards.reduce((sum, x) => sum + guidePrice(g, x), 0));
+  // A fake comes with a sweetener.
+  const looks = cards.map((product): Traits => ({ condition: rand(g), ...doubt(g, product) }));
+  if (looks.some(x => x.fake)) cash += Math.round(guide * between(g, 0.1, 0.3));
+  return { ...someone(g), item: item.id, cards, looks, cash, limit, said: likes(taste, p) ? `${describe(taste)}, and really wants this one.` : describe(taste) + '.' };
 }
 
 function sellsTheirs(g: Game): Offer {
   const p = pick(g, PRODUCTS.filter(x => guidePrice(g, x.id) >= C.offers.smallest && guidePrice(g, x.id) <= Math.max(500, g.cash)));
-  const guide = guidePrice(g, p.id), price = Math.round(guide * between(g, ...C.offers.sale));
+  const guide = guidePrice(g, p.id), look: Traits = { condition: rand(g), ...doubt(g, p.id) };
+  const price = Math.round(guide * between(g, ...(look.fake ? C.fakes.sale : C.offers.sale)));
   return {
-    ...someone(g), cards: [p.id], cash: -price, limit: guide - Math.round(price * (1 - between(g, ...C.offers.give))),
+    ...someone(g), cards: [p.id], looks: [look], cash: -price, limit: guide - Math.round(price * (1 - between(g, ...C.offers.give))),
     said: 'Wants to sell this to you before listing it.',
   };
 }
@@ -156,15 +165,17 @@ export function acceptOffer(g: Game, id: number): Refusal {
   const o = g.offers.find(x => x.id === id), item = o && offerItem(g, o);
   if (!o || (o.item !== undefined && !item)) return 'That offer has ended.';
   if (o.cash < 0 && -o.cash > g.cash) return 'You don’t have enough cash.';
+  const off = item && caught(g, [item]);
+  if (off) return off;
   const [given] = o.item === undefined ? [] : handOver(g, [o.item]);
   g.offers = g.offers.filter(x => x !== o);
   g.cash += o.cash;
   // What you paid for the old card, less the cash you got, carries over to the new ones.
   let cost = Math.max(0, (given?.cost ?? 0) - o.cash), worth = o.cards.reduce((sum, p) => sum + guidePrice(g, p), 0);
-  for (const product of o.cards) {
+  for (const [i, product] of o.cards.entries()) {
     const value = guidePrice(g, product), share = Math.round((cost * value) / worth);
     cost -= share; worth -= value;
-    g.items.push({ id: g.nextId++, product, condition: rand(g), cost: share, arrives: delivery(g) });
+    g.items.push({ id: g.nextId++, product, ...(o.looks?.[i] ?? { condition: rand(g) }), cost: share, arrives: delivery(g) });
   }
   const mine = given && BY_ID.get(given.product)!.name, got = listOf([names(o.cards), o.cash > 0 && o.cards.length ? dollars(o.cash) : '']);
   if (mine && o.cards.length) note(g, 'traded', `Traded ${mine} for ${got}`, o.cash);

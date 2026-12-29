@@ -8,6 +8,7 @@ import {
   acceptSeller, bandOf, casePrice, caseRoom, counterSeller, declineSeller, fillCase, fitsCase, growCase, putInCase, setBuying, setCasePrice, takeFromCase, type Seller,
 } from '../engine/singles';
 import { Art } from './Art';
+import { Doubts } from './Offers';
 import type { Selection } from './Detail';
 import { money, parseMoney, timeLeft } from './format';
 import { act } from './store';
@@ -64,6 +65,7 @@ export function SellerCard({ g, x }: { g: Game; x: Seller }) {
     <p class="said">{x.said}</p>
     <ul class="shown">{shown.map((c, i) => { const p = BY_ID.get(c.product)!; return <li key={i} title={p.name}><span class={`frame ${p.rarity}`}><Art p={p} /></span><small>{money(worth(g, c))}</small></li>; })}
       {rest > 0 && <li class="rest"><b>+{rest}</b><small>unseen</small></li>}</ul>
+    <Doubts cards={shown} />
     {text === null ? <p><b class="cash">{money(x.cash)}</b> <span class="muted">{one ? `guide ${money(sum)}` : `for all ${x.cards.length}. These ${x.shown} are worth ${money(sum)}.`}</span></p>
       : <label class="gain" for={id}><b>What you’d pay</b></label>}
     {text === null ? <p class="buttons">

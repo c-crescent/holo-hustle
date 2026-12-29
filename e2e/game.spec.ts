@@ -537,6 +537,41 @@ test('inspect a card, get it graded, and see the grade', async ({ page }) => {
   await expect(page.locator('.detail')).toContainText('Graded by Lanternfish Grading');
 });
 
+test('see the signs of a fake, and throw one away', async ({ page }) => {
+  await dealer(page);
+  const save = JSON.parse(await stored(page)), [real] = save.items;
+  // In this condition a fake shows it in photos too.
+  const fake = { condition: 0.051, fake: true };
+  save.items = [{ ...real, id: real.id + 1, ...fake, exposed: true, cost: 700 }];
+  save.offers = [{ id: real.id + 2, from: 'mall_kid7', cards: ['base1-4'], looks: [fake], cash: -600, limit: 100, patience: 3, said: 'Wants to sell this.', ends: save.hour + 60 }];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Offers/).click();
+  await expect(page.locator('.deal')).toContainText('It’s almost certainly a fake.');
+  await tab(page, /^Inventory/).click();
+  await expect(rows(page).first()).toContainText('A fake');
+  await expect(page.getByRole('button', { name: 'List several' })).toBeDisabled();
+  await rows(page).first().click();
+  await expect(page.getByLabel('Your price')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Throw it away' }).click();
+  await expect(rows(page)).toHaveCount(0);
+});
+
+test('choose between grading companies, and remember the choice', async ({ page }) => {
+  await dealer(page);
+  await tab(page, /^Inventory/).click();
+  await rows(page).first().click();
+  const panel = page.locator('.detail');
+  await expect(panel.getByRole('button', { name: '3 days' })).toBeDisabled();
+  const ten = panel.locator('.grades li').first(), before = await ten.textContent();
+  await page.getByLabel('Grading company').selectOption('Pocket Slabs');
+  await expect(ten).not.toHaveText(before!);
+  await page.reload();
+  await tab(page, /^Inventory/).click();
+  await rows(page).first().click();
+  await page.getByRole('button', { name: 'Get it graded for $1.20' }).click();
+  await expect(panel).toContainText('Being graded. 7 days left');
+});
+
 test('auctions and grading say when they open for a new player', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();

@@ -11,7 +11,7 @@ import { worth, type Priced } from '../engine/grading';
 import { offerItem } from '../engine/offers';
 import { Bid, HowToSell, MyAuction } from './Auctions';
 import { InCase, ToCase } from './Case';
-import { Inspect } from './Inspect';
+import { Fake, Inspect } from './Inspect';
 import { Deal, Haggle } from './Offers';
 import { act, say, setSpeed, store } from './store';
 import { Compare } from './Tile';
@@ -28,7 +28,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
   // An auction leaves the list when it ends. Hold on to it, so the panel can still say how it went.
   const kept = useRef<Auction | undefined>(undefined);
   if (sel.kind === 'auction') kept.current = g.auctions.find(a => a.id === sel.id) ?? kept.current;
-  const auction = kept.current, it = listing ?? item ?? shown ?? auction, x = { product: p.id, ...(it?.grade && { grade: it.grade }) };
+  const auction = kept.current, it = listing ?? item ?? shown ?? auction, x = { product: p.id, ...(it?.grade && { grade: it.grade, by: it.by }), ...(item?.exposed && { exposed: true as const }) };
   const offers = item || (listing && isMine(listing)) ? g.offers.filter(o => offerItem(g, o)?.product === p.id) : [];
   const copies = item ? g.items.filter(o => o.product === p.id).length : 0;
   const others = g.listings.filter(l => l.product === p.id && !isMine(l) && l.id !== sel.id).sort((a, b) => a.cents - b.cents);
@@ -41,7 +41,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
         <div>
           <h2>{p.name}</h2>
           <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br />{RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
-          <p class="guide"><span>Guide price{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
+          <p class="guide"><span>{item?.exposed ? 'Worth' : 'Guide price'}{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
         </div>
       </div>
 
@@ -50,6 +50,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
         : listing ? <Buy g={g} l={listing} onSelect={onSelect} />
         : auction ? (auction.item ? <MyAuction g={g} a={auction} onSelect={onSelect} /> : <Bid key={auction.id} g={g} a={auction} />)
         : shown ? <InCase g={g} item={shown} onSelect={onSelect} />
+        : item?.exposed ? <Fake g={g} item={item} onGone={() => onSelect(null)} />
         : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
         : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : sel.kind === 'auction' ? 'This auction has ended.' : sel.kind === 'case' ? 'It isn’t in the case any more.' : 'You no longer have this.'}</p>}
 

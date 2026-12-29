@@ -2,6 +2,7 @@
 import { BY_ID, SETS } from './catalog';
 import { nextPayment, overdue } from './bank';
 import { CONFIG as C } from './config';
+import { caught } from './fakes';
 import { worth } from './grading';
 import { credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
 import { newCounter, sellSingle, runCounter, type Counter } from './singles';
@@ -359,6 +360,8 @@ function settle(g: Game, a: Ask): Refusal {
   if (a.item !== undefined) {
     const item = s.counter.cards.find(o => o.id === a.item);
     if (!item) return 'That card isn’t in the case any more.';
+    const off = caught(g, [item]);
+    if (off) return off;
     s.today.buyers++;
     sellSingle(g, item, a.cash, a.from);
     return null;

@@ -74,7 +74,8 @@ function profit(g: Game, set: string): number {
 }
 
 it('pays off to open packs from every set, now and after two years', () => {
-  const games = [11, 12, 13, 14].map(newGame), packs = 400;
+  // Many games with a few packs each, so that one unlucky market doesn't decide the result.
+  const games = Array.from({ length: 16 }, (_, i) => newGame(11 + i)), packs = 100;
   for (const years of [0, 2]) {
     for (const g of games) for (let h = 0; h < years * 8760; h++) step(g);
     for (const { id } of SETS) {

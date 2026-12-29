@@ -112,9 +112,18 @@ export const CONFIG = {
     steps: [[100, 5], [500, 25], [2500, 50], [10_000, 100], [Infinity, 250]] as [number, number][],
   },
 
-  /** Grading, with one company at one speed. `level` is the reputation level that opens it. */
+  /** Grading. `level` is the reputation level that opens it, and `fastLevel` the one that opens faster service. */
   grading: {
-    level: 2, company: 'Lanternfish Grading', fee: 300, days: 10,
+    level: 2, fastLevel: 3,
+    /**
+     * `shift` moves the condition they see, so less is stricter. `trust` is how much of a good grade's extra value
+     * buyers believe, `catches` the share of fakes they notice, and `fast` the fee and days of the faster service.
+     */
+    companies: [
+      { id: 'lantern', name: 'Lanternfish Grading', fee: 300, days: 10, fast: { fee: 900, days: 3 }, shift: 0, trust: 1, catches: 0.95, says: 'Fair, and most buyers trust it.' },
+      { id: 'pocket', name: 'Pocket Slabs', fee: 120, days: 7, fast: { fee: 350, days: 2 }, shift: 0.03, trust: 0.5, catches: 0.7, says: 'Cheap and generous. Buyers know that, so its grades add less.' },
+      { id: 'north', name: 'Northlight Authentic', fee: 800, days: 20, fast: { fee: 2_000, days: 7 }, shift: -0.015, trust: 1.35, catches: 1, says: 'Strict and slow. Its grades add the most.' },
+    ],
     /** The lowest condition for each grade from 2 to 10. Cards fresh from a pack are at 0.6 or better. */
     steps: [0.05, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.82, 0.95],
     /** What grades 1 to 10 are worth against an ungraded copy. */
@@ -123,6 +132,17 @@ export const CONFIG = {
     premium: { common: 0.7, uncommon: 0.7, rare: 0.9, holo: 1, pack: 0 } as Record<Rarity, number>,
     /** How far off the player's own look can be, with the card in hand and from photos. */
     handError: 0.05, photoError: 0.15,
+  },
+
+  /** Counterfeits among strangers' cards, from a reputation level and a guide price up. */
+  fakes: {
+    level: 1, from: 500, chance: 0.06,
+    /** Their prices are often too good: what strangers ask for them, and what bidders pay compared with a real one. */
+    sale: [0.5, 0.8] as [number, number], bids: 0.85,
+    /** For each of four checks, the chance that a fake looks clearly wrong and that it looks at least odd. */
+    hand: [0.35, 0.7] as [number, number], photo: [0.2, 0.5] as [number, number],
+    /** The chance for each check that a real card looks odd. */
+    odd: 0.12,
   },
 
   /** The player's own shop. `level` is the reputation level that opens it, counted from 0. */
