@@ -1,7 +1,7 @@
 import data from '../data/cards.json';
 import { CONFIG } from './config';
 
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'pack';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'shining' | 'pack';
 
 /** Anything that can be bought or sold: a single card or a sealed pack. */
 export interface Product {
@@ -49,5 +49,7 @@ const views = SETS.map((_, i) => {
 });
 /** What is out at this point of the game. Shops stock the newest sets, and older ones are out of print. */
 export const out = (g: { hour: number }) => views[SETS.findLastIndex(s => s.from <= g.hour)];
+/** Cards of a rarity that are out now. Only some sets have shining cards, so before those it gives holos. */
+export const pool = (g: { hour: number }, r: Rarity) => out(g).byRarity[r] ?? out(g).byRarity.holo;
 /** The next set to come out, if there is one. */
 export const nextSet = (g: { hour: number }) => SETS.find(s => s.from > g.hour);

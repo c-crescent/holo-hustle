@@ -36,7 +36,7 @@ export function Mark({ r, alone = false }: { r: Rarity; /** There is no word nex
   if (r === 'pack') return null;
   const star = 'M6 .8l1.6 3.4 3.7.5-2.7 2.6.7 3.7L6 9.2 2.7 11l.7-3.7L.7 4.7l3.7-.5z';
   return <svg class="mark" viewBox="0 0 12 12" width="12" height="12" role="img" aria-label={RARITY[r]} aria-hidden={!alone} fill={r === 'rare' ? 'none' : 'currentColor'} stroke="currentColor" stroke-width={r === 'rare' ? 1.3 : 0} stroke-linejoin="round">
-    <title>{RARITY[r]}</title>{r === 'common' ? <circle cx="6" cy="6" r="3.6" /> : <path d={r === 'uncommon' ? 'M6 .8L11.2 6 6 11.2.8 6z' : star} />}</svg>;
+    <title>{RARITY[r]}</title>{r === 'common' ? <circle cx="6" cy="6" r="3.6" /> : <path d={r === 'uncommon' ? 'M6 .8L11.2 6 6 11.2.8 6z' : r === 'shining' ? 'M6 0L7 4.2 10.2 1.8 7.8 5 12 6 7.8 7 10.2 10.2 7 7.8 6 12 5 7.8 1.8 10.2 4.2 7 0 6 4.2 5 1.8 1.8 5 4.2z' : star} />}</svg>;
 }
 
 /** Each wrapper shows a card from the set, cut to its picture, under the set’s logo. */

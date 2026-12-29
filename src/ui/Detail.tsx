@@ -5,6 +5,8 @@ import {
 } from '../engine/game';
 import { Mark, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
+import { CONFIG } from '../engine/config';
+import { shiningIn } from '../engine/goals';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
 import type { Auction } from '../engine/auctions';
 import { worth, type Priced } from '../engine/grading';
@@ -146,7 +148,7 @@ function Sell({ g, item, onSelect, onOpen }:
   return <>
     <div class="action">
       <button class="primary" onClick={() => onOpen(item.id)}>Open this pack</button>
-      <p class="muted">11 cards: 7 common, 3 uncommon and 1 rare. About 1 pack in 3 has a holo.</p>
+      <p class="muted">11 cards: 7 common, 3 uncommon and 1 rare. About 1 pack in 3 has a holo.{shiningIn(BY_ID.get(item.product)!.set).length > 0 && ` About 1 in ${Math.round(1 / CONFIG.pack.shiningChance)} has a shining card instead.`}</p>
     </div>
     <h3>Or sell it sealed</h3>
     {form}

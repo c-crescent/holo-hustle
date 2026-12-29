@@ -42,6 +42,7 @@ TYPES = [  # name, colour, whether people collect it
     ("Trainer", "#55657a", False),
     ("Energy", "#3f4552", False),
 ]
+SHINING_DIVISOR = 20
 RARITY = {"Holo Rare": "holo", "Rare": "rare", "Uncommon": "uncommon", "Common": "common"}
 VARIANTS = ("Unlimited Holofoil", "Unlimited", "Holofoil", "Normal")  # never first edition
 UA = {"User-Agent": "HoloHustle/1.0 (open-source hobby game)"}
@@ -72,13 +73,14 @@ for set_id, group, set_name, pack, color, cover in SETS:
         continue
     products = get(f"https://tcgcsv.com/tcgplayer/3/{group}/products")["results"]; time.sleep(1)
     rows = get(f"https://tcgcsv.com/tcgplayer/3/{group}/prices")["results"]; time.sleep(1)
-    price = {(r["productId"], r["subTypeName"]): r["marketPrice"] for r in rows if r["marketPrice"]}
+    price = {(r["productId"], r["subTypeName"]): r["marketPrice"] or r["lowPrice"] for r in rows if r["marketPrice"] or r["lowPrice"]}
     today = {}
     for p in products:
         number = field(p, "Number")
         found = next((price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price), None)
-        if number and found and field(p, "Rarity") in RARITY:
-            today[number.split("/")[0].lstrip("0")] = (found, RARITY[field(p, "Rarity")])
+        rarity = "shining" if p["name"].startswith("Shining ") else RARITY.get(field(p, "Rarity"))
+        if number and found and rarity:
+            today[number.split("/")[0].lstrip("0")] = (found, rarity)
     info = get(f"https://api.tcgdex.net/v2/en/sets/{set_id}")
     listed = info["cards"]
     with cf.ThreadPoolExecutor(4) as pool:
@@ -91,7 +93,7 @@ for set_id, group, set_name, pack, color, cover in SETS:
         cards.append({
             "id": d["id"], "set": set_id, "num": int(d["localId"]), "name": d["name"], "rarity": rarity,
             "type": (d.get("types") or [d["category"]])[0], "art": d["image"],
-            "cents": max(FLOOR_CENTS, round(usd * 100 / DIVISORS.get(set_id, PRICE_DIVISOR))),
+            "cents": max(FLOOR_CENTS, round(usd * 100 / (SHINING_DIVISOR if rarity == "shining" else DIVISORS.get(set_id, PRICE_DIVISOR)))),
         })
     mean = lambda r: statistics.mean(c["cents"] for c in cards if c["set"] == set_id and c["rarity"] == r)
     value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3

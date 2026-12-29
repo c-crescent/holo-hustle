@@ -1,6 +1,6 @@
 // Timed auctions. Every bidder gives the site a highest bid, and the site bids for them, only as much
 // as it takes. So the winner pays a little more than the second-highest bidder was willing to.
-import { BY_ID, out, type Rarity } from './catalog';
+import { BY_ID, pool, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
 import { banned, BANNED } from './copies';
 import { doubt, FAKE, sentBack, traits, type Traits } from './fakes';
@@ -76,7 +76,7 @@ function evening(g: Game, days: number): number {
 function theirs(g: Game, days: number): Auction {
   let r = rand(g);
   const rarity = (Object.keys(C.auctions.supply) as Rarity[]).find(k => (r -= C.auctions.supply[k]) < 0) ?? 'holo';
-  const product = pick(g, out(g).byRarity[rarity]).id, condition = rand(g);
+  const product = pick(g, pool(g, rarity)).id, condition = rand(g);
   const by = C.grading.companies[Math.max(0, Math.floor(between(g, -2, C.grading.companies.length)))];
   const x: Priced & { fake?: boolean } = rand(g) < C.auctions.graded ? { product, grade: gradeOf(condition, by), ...(by !== C.grading.companies[0] && { by: by.id }) } : { product, ...doubt(g, product) };
   const start = Math.max(5, Math.round(worth(g, x) * between(g, ...C.auctions.startAt))), ends = evening(g, days);

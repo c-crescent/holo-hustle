@@ -15,14 +15,14 @@ export const CONFIG = {
   pocketMoney: 200,
   deliveryDays: [2, 4],
 
-  /** What is inside a pack. The last card is a holo at this chance, otherwise a plain rare. */
-  pack: { common: 7, uncommon: 3, holoChance: 1 / 3 },
+  /** What is inside a pack. The last card is a holo at this chance, otherwise a plain rare. In sets with shining cards, some of those holos are one. */
+  pack: { common: 7, uncommon: 3, holoChance: 1 / 3, shiningChance: 1 / 72 },
   /** A soft start: if none of the first packs held a holo, the last of them always does. */
   protectedPacks: 3,
   /** Added to the data's starting price, so an ordinary pack is still worth about what it cost. */
-  priceBoost: { common: 10, uncommon: 25, rare: 70, holo: 40, pack: 0 } as Record<Rarity, number>,
+  priceBoost: { common: 10, uncommon: 25, rare: 70, holo: 40, shining: 0, pack: 0 } as Record<Rarity, number>,
   /** No card of a rarity starts below this, which keeps unlucky packs from being worthless. */
-  priceFloor: { common: 20, uncommon: 35, rare: 145, holo: 260, pack: 0 } as Record<Rarity, number>,
+  priceFloor: { common: 20, uncommon: 35, rare: 145, holo: 260, shining: 1000, pack: 0 } as Record<Rarity, number>,
   /**
    * What sealed packs cost, set by what their contents sell for after fees. At 0 a pack costs what
    * one without a holo brings in. At 1 it costs the average of all packs, so opening earns nothing.
@@ -76,8 +76,8 @@ export const CONFIG = {
   buyRateMax: 0.7,
   /** Buyers mostly pick the cheapest copy on offer. */
   undercutPenalty: 0.35,
-  demand: { common: 0.7, uncommon: 0.8, rare: 1, holo: 1.25, pack: 1.4 } as Record<Rarity, number>,
-  supply: { common: 0.15, uncommon: 0.18, rare: 0.32, holo: 0.35, pack: 0 } as Record<Rarity, number>,
+  demand: { common: 0.7, uncommon: 0.8, rare: 1, holo: 1.25, shining: 1.25, pack: 1.4 } as Record<Rarity, number>,
+  supply: { common: 0.15, uncommon: 0.18, rare: 0.32, holo: 0.345, shining: 0.005, pack: 0 } as Record<Rarity, number>,
 
   /** Deals between you and a stranger, with no fee. Pairs are the lowest and highest share. */
   offers: {
@@ -100,7 +100,7 @@ export const CONFIG = {
     level: 1,
     /** New auctions by simulated sellers each morning, and how many days they run. */
     perDay: 6, days: [2, 5] as [number, number],
-    supply: { common: 0.04, uncommon: 0.08, rare: 0.33, holo: 0.55, pack: 0 } as Record<Rarity, number>,
+    supply: { common: 0.04, uncommon: 0.08, rare: 0.33, holo: 0.53, shining: 0.02, pack: 0 } as Record<Rarity, number>,
     /** Share of them that come with a grade, and where bidding starts against the guide. */
     graded: 0.2, startAt: [0.1, 0.5] as [number, number],
     /** Bidders on an auction: a base, and more for the square root of its days. */
@@ -136,7 +136,7 @@ export const CONFIG = {
     /** What grades 1 to 10 are worth against an ungraded copy. */
     value: [0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.8, 1, 1.5, 3],
     /** How much of the extra value of a high grade each rarity gets. */
-    premium: { common: 0.7, uncommon: 0.7, rare: 0.9, holo: 1, pack: 0 } as Record<Rarity, number>,
+    premium: { common: 0.7, uncommon: 0.7, rare: 0.9, holo: 1, shining: 1, pack: 0 } as Record<Rarity, number>,
     /** How far off the player's own look can be, with the card in hand and from photos. */
     handError: 0.05, photoError: 0.15,
   },
@@ -269,7 +269,7 @@ export const CONFIG = {
   },
 
   /** Prices. Holos grow fastest, so lucky packs pay more as time passes. Packs follow their contents. */
-  growthPerYear: { common: 0.105, uncommon: 0.105, rare: 0.105, holo: 0.25, pack: 0 } as Record<Rarity, number>,
+  growthPerYear: { common: 0.105, uncommon: 0.105, rare: 0.105, holo: 0.25, shining: 0.25, pack: 0 } as Record<Rarity, number>,
   growthSpread: 0.25,
   /** Share of a short-term price move that is still there a day later. */
   moveMemory: 0.97,

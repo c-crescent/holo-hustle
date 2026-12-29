@@ -48,11 +48,11 @@ The whole game reads its cards from one file, `src/data/cards.json`. Replace it 
 | Field | What it is |
 | --- | --- |
 | `id`, `set`, `num`, `name` | The card, its set and its number |
-| `rarity` | `common`, `uncommon`, `rare` or `holo` |
+| `rarity` | `common`, `uncommon`, `rare`, `holo` or `shining` |
 | `type` | One of the types |
 | `art` | A link to a picture (`.webp`, `.png`, `.jpg` or `.svg`), a TCGdex card link without an ending, or `null` for a drawn card |
 | `cents` | The starting price in cents |
 
-A pack holds 7 commons, 3 uncommons and 1 rare, and one rare in three is a holo. Each set needs at least that many different cards.
+A pack holds 7 commons, 3 uncommons and 1 rare, and one rare in three is a holo. Each set needs at least that many different cards. A set can also have `shining` cards, which take the place of the holo in 1 pack in 72 and don't count toward completing the set.
 
 Saves only make sense with the sets they were played with, so start a new game after a swap. Please don't add card pictures to this repository. Link to them instead.
