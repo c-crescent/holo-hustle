@@ -72,7 +72,7 @@ export function resetHints() {
 export function Hints({ g, speed, tab, onGo }: { g: Game; speed: number; tab: string; onGo: (tab: Go) => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0), held = useRef<{ hint?: Hint; tab?: string }>({});
   if (tab === 'offers' && g.offers.length && !seen.has('offer')) dismiss('offer');
-  // While the clock runs, a new hint waits for the next page, so the list never jumps under the pointer.
+  // While the clock runs, a new hint waits for the next page, so nothing pops up under the pointer.
   if (speed === 0 || held.current.tab !== tab) held.current = { tab, hint: HINTS.find(h => !seen.has(h.id) && h.when(g, speed)) };
   const hint = held.current.hint;
   if (!hint || seen.has(hint.id) || !hint.when(g, speed) || tab === 'settings') return null;

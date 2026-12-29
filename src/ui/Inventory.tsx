@@ -57,18 +57,18 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
   return <>
     <Heading title={words ? `Inventory matching “${search.trim()}”` : 'Inventory'}>{g.items.length > 0 && <span class="muted">Worth {money(total)}</span>}</Heading>
     <div class="stuck">{g.items.length > 0 && <Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} />}</div>
-    {picked && <Together label="List" n={chosen.length} hint={`Tap cards to pick them. You have ${free} selling ${free === 1 ? 'place' : 'places'} free.`} blocked={chosen.length > free}
-      total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x.product, percent); return sum + c - fee(c); }, 0)}
-      onDone={() => setPicked(null)} onGo={percent => act(sellMany(g, chosen.map(x => x.id), percent), `${chosen.length === 1 ? '1 card is' : `${chosen.length} cards are`} up for sale.`)}>
-      {best.length > 0 && <button class="secondary" onClick={() => setPicked(best)}>Pick the best {best.length}</button>}
-    </Together>}
-    {g.items.length > 0 && <p class="bulk">
+    <div class="tools">{g.items.length > 0 && <p class="bulk">
       <OpenPacks ready={g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id)} onOpen={onOpen} />
-      <button class="secondary" aria-pressed={!!picked} disabled={!stacks(g).some(can)} onClick={() => { onPick(null); setPicked(picked ? null : []); }}>List several</button>
-      {extra.length > 1 && <button class="secondary" disabled={!!picked} onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
+      <button class="secondary" disabled={!stacks(g).some(can)} onClick={() => { onPick(null); setPicked([]); }}>List several</button>
+      {extra.length > 1 && <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
         Sell all {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>}
       {extra.length > 1 && <span class="muted" title="Selling them together is instant, at 75% of the guide price and with no fee.">Instant, at 75% of guide with no fee.</span>}
     </p>}
+    {picked && <Together label="List" n={chosen.length} hint={`Tap cards to pick. ${free} ${free === 1 ? 'place' : 'places'} free.`} blocked={chosen.length > free && `Only ${free} ${free === 1 ? 'place' : 'places'} free.`}
+      total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x.product, percent); return sum + c - fee(c); }, 0)}
+      onDone={() => setPicked(null)} onGo={percent => act(sellMany(g, chosen.map(x => x.id), percent), `${chosen.length === 1 ? '1 card is' : `${chosen.length} cards are`} up for sale.`)}>
+      {best.length > 0 && <button class="secondary" onClick={() => setPicked(best)}>Pick the best {best.length}</button>}
+    </Together>}</div>
     <div class="scroll">{shown.length ? <ul class="tiles">{shown.map(s => {
       const n = s.items.length, took = picked ? s.items.filter(x => picked.includes(x.id)).length : 0, it = s.items[0];
       return <Tile key={s.key} product={s.product} off={!!picked && !can(s)} on={picked ? took > 0 : sel?.kind === 'item' && s.items.some(x => x.id === sel.id)}
@@ -86,12 +86,12 @@ export function Selling({ g, sel, onPick }: Props) {
   const chosen = picked ? mine.filter(l => picked.includes(l.id)) : [];
   return <>
     <Heading title="Selling"><span class="muted">{mine.length} of {slots(g)} places used</span></Heading>
-    {mine.length > 0 && <p class="bulk"><button class="secondary" aria-pressed={!!picked} disabled={mine.length < 2 && !picked} onClick={() => { onPick(null); setPicked(picked ? null : []); }}>Change several prices</button></p>}
+    <div class="tools">{mine.length > 0 && <p class="bulk"><button class="secondary" disabled={mine.length < 2} onClick={() => { onPick(null); setPicked([]); }}>Change several prices</button></p>}
     {picked && <Together label="Reprice" n={chosen.length} hint="Tap the ones to change."
       total={percent => chosen.reduce((sum, l) => { const c = atShare(g, l.product, percent); return sum + c - fee(c); }, 0)}
       onDone={() => setPicked(null)} onGo={percent => act(repriceMany(g, chosen.map(l => l.id), percent), 'Prices changed.')}>
       {chosen.length < mine.length && <button class="secondary" onClick={() => setPicked(mine.map(l => l.id))}>Pick all {mine.length}</button>}
-    </Together>}
+    </Together>}</div>
     <div class="scroll">{mine.length ? <ul class="tiles">{mine.map(l => (
       <Tile key={l.id} product={l.product} on={picked ? picked.includes(l.id) : sel?.kind === 'listing' && sel.id === l.id} sub={`Listed ${ago(g.hour - l.listed)}`}
         badge={picked?.includes(l.id) ? 'Picked' : undefined}
@@ -101,20 +101,19 @@ export function Selling({ g, sel, onPick }: Props) {
   </>;
 }
 
-/** The bar for pricing several cards at once, as a share of each one's guide price. It floats over the list, which stays where it is. */
+/** The bar for pricing several cards at once, as a share of each one's guide price.
+ * It opens over the buttons that led to it, so the list stays where it is. */
 function Together({ label, n, hint, blocked = false, total, onGo, onDone, children }: {
-  label: string; n: number; hint: string; blocked?: boolean; total: (percent: number) => number;
+  label: string; n: number; hint: string; /** Why the picked cards can't go ahead, if they can't. */ blocked?: string | false; total: (percent: number) => number;
   onGo: (percent: number) => boolean; onDone: () => void; children?: ComponentChildren;
 }) {
   const [percent, setPercent] = useState(100);
   return <div class="together" role="group" aria-label={`${label} several`}>
-    <label class="auto">Price each at <select id="share" value={percent} onChange={e => setPercent(Number(e.currentTarget.value))}>
-      {[70, 80, 90, 95, 100, 105, 110, 125, 150].map(x => <option key={x} value={x}>{x}% of guide</option>)}</select></label>
-    <p class="muted" aria-live="polite">{blocked ? 'That’s more than you have places for. ' : ''}{n ? `${n} picked. You keep ${money(total(percent))} after fees if ${n === 1 ? 'it sells' : 'all sell'}.` : hint}</p>
-    <p class="buttons">
-      <button class="primary" disabled={!n || blocked} onClick={() => { if (onGo(percent)) onDone(); }}>{label} {n || ''}</button>
-      {children}
-    </p>
+    <button class="primary" disabled={!n || !!blocked} onClick={() => { if (onGo(percent)) onDone(); }}>{label} {n || ''}</button>
+    <select id="share" aria-label="Price each at" value={percent} onChange={e => setPercent(Number(e.currentTarget.value))}>
+      {[70, 80, 90, 95, 100, 105, 110, 125, 150].map(x => <option key={x} value={x}>at {x}% of guide</option>)}</select>
+    <p class="muted" aria-live="polite">{blocked ? `${n} picked. ${blocked}` : n ? `${n} picked, ${money(total(percent))} after fees` : hint}</p>
+    {children}
     <button class="close" aria-label="Cancel" title="Cancel" onClick={onDone}>×</button>
   </div>;
 }
