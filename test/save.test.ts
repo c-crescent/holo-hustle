@@ -57,3 +57,14 @@ it('drops damaged entries and keeps going', () => {
   for (let h = 0; h < 500; h++) step(g);
   expect(g.cash).toBeGreaterThanOrEqual(0);
 });
+
+it('older saves lose the pack listings strangers used to post, and packs in the post arrive', () => {
+  const g = newGame(5), old = JSON.parse(serialize(g));
+  const pack = { condition: 0.9, seller: 'Sam', listed: 0, ends: 999 };
+  old.listings.push({ id: 9001, product: 'base3-pack', cents: 300, ...pack });
+  old.listings.push({ id: 9002, product: 'base3-pack', cents: 400, ...pack, item: { id: 9003, product: 'base3-pack', cost: 300, condition: 0.9, arrives: 0 } });
+  old.items.push({ id: 9004, product: 'base3-pack', cost: 300, condition: 0.9, arrives: 72 });
+  const back = restore(JSON.stringify(old))!;
+  expect(back.listings.filter(l => l.product === 'base3-pack').map(l => l.id)).toEqual([9002]);
+  expect(back.items.find(x => x.id === 9004)!.arrives).toBe(back.hour);
+});

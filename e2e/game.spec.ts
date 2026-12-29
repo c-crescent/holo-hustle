@@ -220,3 +220,11 @@ test('cards keep their size when details open, and the chosen one stays in view'
   expect([after.width, after.height]).toEqual([before.width, before.height]);
   await expect(card).toBeInViewport();
 });
+
+test('the bar under the clock shows progress to the next reputation level', async ({ page }) => {
+  await page.goto('/');
+  const bar = page.getByRole('progressbar', { name: 'Progress to the next reputation level' });
+  await expect(bar).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.getByRole('contentinfo')).toContainText(/Newcomer.*Sell \$250\.00 more for Regular/);
+  await expect(page.getByRole('contentinfo')).toContainText('Cash and cards$100.00');
+});

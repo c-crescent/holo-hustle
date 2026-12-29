@@ -9,6 +9,7 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 /** Added after the first release, so older saves don't have these. */
 const count = (x: unknown): number => (Number.isInteger(x) && (x as number) > 0 ? x as number : 0);
+const isPack = (id: string) => BY_ID.get(id)?.rarity === 'pack';
 const positive = (x: unknown): x is number => isNumber(x) && x > 0;
 
 /**
@@ -42,7 +43,9 @@ export function restore(text: string): Game | null {
   const readItem = (x: unknown): Item | null => {
     if (!isObject(x) || !isNumber(x.id) || typeof x.product !== 'string' || !isNumber(x.cost)) return null;
     if (!BY_ID.has(x.product)) { g.cash += Math.max(0, Math.round(x.cost)); return null; }
-    return { id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives: isNumber(x.arrives) ? x.arrives : g.hour };
+    // Packs come from the store at once now, so any still in the post have arrived.
+    const arrives = isNumber(x.arrives) && !isPack(x.product) ? x.arrives : g.hour;
+    return { id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives };
   };
   for (const x of s.items) { const item = readItem(x); if (item) g.items.push(item); }
   for (const x of s.listings) {
@@ -52,6 +55,7 @@ export function restore(text: string): Game | null {
       if (item) g.items.push(item);
       continue;
     }
+    if (!item && isPack(x.product as string)) continue;   // strangers no longer sell packs
     const l: Listing = {
       id: x.id, product: x.product as string, cents: Math.round(x.cents), condition: isNumber(x.condition) ? x.condition : 0.5,
       seller: String(x.seller), listed: x.listed, ends: item ? Infinity : isNumber(x.ends) ? x.ends : g.hour,

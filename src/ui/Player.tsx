@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
-import { netWorth, type Game } from '../engine/game';
+import { netWorth, rank, type Game } from '../engine/game';
 import { fullDay, money } from './format';
 import { setSpeed } from './store';
 
-/** The bar along the bottom: money, the game clock and progress to the goal. */
+/** The bar along the bottom: money, the game clock and progress to the next reputation level. */
 export function Player({ g, speed }: { g: Game; speed: number }) {
   const [last, setLast] = useState(1);
   useEffect(() => { if (speed) setLast(speed); }, [speed]);
-  const worth = netWorth(g), share = Math.min(100, (worth / CONFIG.goal) * 100);
+  const worth = netWorth(g), { now, next, share } = rank(g);
+  const left = next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : 'Top level';
   return (
     <footer class="player">
       <div class="purse"><span>Cash</span><b>{money(g.cash)}</b></div>
@@ -20,11 +21,14 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
           </button>
           <span class="rates">{[1, 3, 8].map(s => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}</span>
         </div>
-        <div class="goal" role="progressbar" aria-label="Progress to $1,000" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
-          <i style={{ width: `${share}%` }} />
+        <div class="rank">
+          <span>{now.name}</span>
+          <div class="goal" role="progressbar" aria-label="Progress to the next reputation level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(share)}
+            aria-valuetext={left}><i style={{ width: `${share}%` }} /></div>
+          <span>{left}</span>
         </div>
       </div>
-      <div class="purse worth"><span>Cash and cards</span><b>{money(worth)}</b></div>
+      <div class="purse worth"><span>Cash and cards</span><b>{money(worth)}{worth < CONFIG.goal && <small> of {money(CONFIG.goal).replace('.00', '')}</small>}</b></div>
     </footer>
   );
 }

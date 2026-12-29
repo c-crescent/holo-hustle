@@ -1,8 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
-import { CONFIG } from '../engine/config';
-import { bulkPrice, buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, sellBulk, slots, spares, type Game, type Item, type Listing } from '../engine/game';
+import { bulkPrice, buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, rank, sellBulk, slots, spares, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
 import { Backup } from './Backup';
 import { Detail, type Selection } from './Detail';
@@ -165,11 +164,9 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
 
 /** The current level, and what the next one takes and brings. */
 function Reputation({ g }: { g: Game }) {
-  const lv = level(g), now = CONFIG.reputation[lv], next = CONFIG.reputation[lv + 1];
-  const share = next ? ((g.sold - now.sold) / (next.sold - now.sold)) * 100 : 100;
+  const { lv, now, next } = rank(g);
   return <section class="rep" aria-label="Reputation">
     <p><b>{now.name}</b><span>Level {lv + 1}</span></p>
-    <div class="goal" role="progressbar" aria-label="Progress to the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(share)}><i style={{ width: `${share}%` }} /></div>
     <small>{next ? `Sell ${money(next.sold - g.sold)} more for ${packsPerWeek(lv + 1)} packs a week and ${next.slots} selling places.` : `${packsPerWeek(lv)} packs a week and ${now.slots} selling places. This is the top level for now.`}</small>
   </section>;
 }
