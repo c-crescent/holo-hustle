@@ -98,3 +98,26 @@ test('a second tab takes over without overwriting the first', async ({ page, con
   await expect(tab(page, 'My cards (1)')).toBeVisible();
   await expect(other.getByText('Playing in another tab')).toBeVisible();
 });
+
+test('open two packs, one card at a time and then all at once', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page));
+  save.items = [1, 2].map(n => ({ id: save.nextId + n, product: `base${n}-pack`, condition: 1, cost: 400, arrives: 0 }));
+  await openWith(page, JSON.stringify(save));
+  await tab(page, 'My cards (2)').click();
+  await rows(page).first().click();
+  await page.getByRole('button', { name: '1×' }).click();
+  await page.getByRole('button', { name: 'Open this pack' }).click();
+  for (let i = 1; i <= 11; i++) {
+    await expect(page.getByText(`Card ${i} of 11`)).toBeVisible();
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByRole('heading', { name: /^Your pack is worth/ })).toBeVisible();
+  await expect(page.locator('.pulls li')).toHaveCount(11);
+  await page.getByRole('button', { name: 'Open another (1 left)' }).click();
+  await page.getByRole('button', { name: 'Skip to the end' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(tab(page, 'My cards (22)')).toBeVisible();
+  await expect(page.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true');
+});

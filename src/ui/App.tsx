@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import { guidePrice, isMine, myListings, netWorth, type Game } from '../engine/game';
+import { guidePrice, isMine, myListings, netWorth, openPack, type Game, type Item } from '../engine/game';
 import { Art } from './Art';
+import { Reveal } from './Reveal';
 import { Detail, type Selection } from './Detail';
 import { ago, day, fullDay, inDays, money, RARITY } from './format';
 import { Backup } from './Backup';
-import { playHere, restart, setSpeed, useStore } from './store';
+import { act, playHere, restart, setSpeed, useStore } from './store';
 
 type Tab = 'market' | 'cards' | 'selling' | 'history';
 type Pick = (s: Selection) => void;
@@ -18,6 +19,15 @@ export function App() {
   const [sel, setSel] = useState<Selection | null>(null);
   const [asking, setAsking] = useState(false);
   const [seenWin, setSeenWin] = useState(g.wonAt !== null);
+  const [pulled, setPulled] = useState<{ cards: Item[]; paid: number; speed: number } | null>(null);
+  // The clock waits while a pack is being opened, then carries on at the speed it had.
+  const open = (itemId: number) => {
+    const paid = g.items.find(x => x.id === itemId)?.cost ?? 0, cards = openPack(g, itemId);
+    if (typeof cards === 'string') return void act(cards);
+    act(null);
+    setPulled({ cards, paid, speed: pulled?.speed ?? speed });
+    setSpeed(0); setSel(null); setTab('cards');
+  };
   const worth = netWorth(g), selling = myListings(g);
   const tabs: [Tab, string][] = [
     ['market', 'Marketplace'], ['cards', `My cards (${g.items.length})`],
@@ -50,7 +60,7 @@ export function App() {
       <div class="list">
         {!g.log.some(e => e.kind === 'sold') && g.hour < 24 * 60 && <p class="tip">
           <b>Turn $100 into $1,000.</b> Find something priced below its guide price, buy it, wait for it to arrive, then sell it for more.
-          Every sale costs you a 10% fee. {speed === 0 && 'The clock is paused, so take your time and press 1× to start.'}
+          Every sale costs you a 10% fee. You can also buy sealed packs and open them. {speed === 0 && 'The clock is paused, so take your time and press 1× to start.'}
         </p>}
         {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} />}
         {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} />}
@@ -64,8 +74,10 @@ export function App() {
           <Backup onRestored={() => { setSel(null); setTab('market'); setSeenWin(true); }} />
         </footer>
       </div>
-      {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} />}
+      {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} onOpen={open} />}
     </main>
+    {!elsewhere && pulled && <Reveal key={pulled.cards[0].id} g={g} {...pulled} onOpen={open}
+      onClose={() => { setPulled(null); setSpeed(pulled.speed); }} />}
 
     <div class="toast" role="status" data-on={message ? '' : undefined}>{message}</div>
     {elsewhere && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Open in another tab">
@@ -73,7 +85,7 @@ export function App() {
       <p>This tab is paused, so the two games can’t overwrite each other.</p>
       <button class="primary" autofocus onClick={() => { playHere(); setSel(null); }}>Play here instead</button>
     </div></div>}
-    {!elsewhere && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
+    {!elsewhere && !pulled && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
       <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. A shop of your own comes in a later version.</p>
       <button class="primary" autofocus onClick={() => setSeenWin(true)}>Keep playing</button>
@@ -136,7 +148,7 @@ function Cards({ g, sel, onPick }: { g: Game; sel: Selection | null; onPick: Pic
   return <ul class="rows">{items.map(it => (
     <RowButton key={it.id} product={it.product} on={sel?.kind === 'item' && sel.id === it.id}
       onClick={() => onPick({ kind: 'item', id: it.id, product: it.product })}
-      sub={it.arrives > g.hour ? `In the post, arrives ${day(it.arrives)}` : 'In your binder'}
+      sub={it.arrives > g.hour ? `In the post, arrives ${day(it.arrives)}` : BY_ID.get(it.product)!.rarity === 'pack' ? 'Ready to open' : 'In your binder'}
       price={money(guidePrice(g, it.product))} note={`You paid ${money(it.cost)}`} />
   ))}</ul>;
 }

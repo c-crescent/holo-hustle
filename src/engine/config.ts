@@ -14,6 +14,11 @@ export const CONFIG = {
   pocketMoney: 200,
   deliveryDays: [2, 4],
 
+  /** What is inside a pack. The last card is a holo at this chance, otherwise a plain rare. */
+  pack: { common: 7, uncommon: 3, holoChance: 1 / 3 },
+  /** A soft start: if none of the first packs held a holo, the last of them always does. */
+  protectedPacks: 3,
+
   /** New listings by simulated sellers. */
   arrivalsPerDay: 22,
   listingLifeDays: [7, 21],

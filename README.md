@@ -2,7 +2,7 @@
 
 A free, open-source browser game about dealing trading cards. It is 1999, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
 
-**Status:** early. You can buy and sell on the simulated marketplace. Pack opening and offers come next.
+**Status:** early. You can buy and sell on the simulated marketplace and open packs. Offers come next.
 
 ## First version
 

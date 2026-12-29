@@ -11,7 +11,8 @@ import { act } from './store';
 /** What the side panel shows: someone's listing, or something you own. */
 export type Selection = { kind: 'listing' | 'item'; id: number; product: string };
 
-export function Detail({ g, sel, onSelect }: { g: Game; sel: Selection; onSelect: (s: Selection | null) => void }) {
+export function Detail({ g, sel, onSelect, onOpen }:
+  { g: Game; sel: Selection; onSelect: (s: Selection | null) => void; onOpen: (itemId: number) => void }) {
   const p = BY_ID.get(sel.product)!, m = g.markets[sel.product];
   const listing = sel.kind === 'listing' ? g.listings.find(l => l.id === sel.id) : undefined;
   const item = sel.kind === 'item' ? g.items.find(i => i.id === sel.id) : undefined;
@@ -31,7 +32,7 @@ export function Detail({ g, sel, onSelect }: { g: Game; sel: Selection; onSelect
 
       {listing && isMine(listing) ? <Mine g={g} l={listing} onSelect={onSelect} />
         : listing ? <Buy g={g} l={listing} onSelect={onSelect} />
-        : item ? <Sell g={g} item={item} onSelect={onSelect} />
+        : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
         : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : 'You no longer have this.'}</p>}
 
       <Chart g={g} product={p.id} />
@@ -89,17 +90,27 @@ function PriceForm({ g, product, start, label, cost, onSubmit }:
   );
 }
 
-function Sell({ g, item, onSelect }: { g: Game; item: Item; onSelect: (s: Selection | null) => void }) {
+function Sell({ g, item, onSelect, onOpen }:
+  { g: Game; item: Item; onSelect: (s: Selection | null) => void; onOpen: (itemId: number) => void }) {
   // The first suggestion stays put while the clock runs, so it never changes under the player's hands.
   const [start] = useState(() => guidePrice(g, item.product));
   if (item.arrives > g.hour)
     return <div class="action"><p><b>In the post.</b> It arrives on {day(item.arrives)}. You paid {money(item.cost)}.</p></div>;
-  return <PriceForm key={item.id} g={g} product={item.product} start={start} cost={item.cost} label="Put up for sale" onSubmit={cents => {
+  const form = <PriceForm key={item.id} g={g} product={item.product} start={start} cost={item.cost} label="Put up for sale" onSubmit={cents => {
     if (act(sell(g, item.id, cents), 'It’s up for sale.')) {
       const l = g.listings[g.listings.length - 1];
       onSelect({ kind: 'listing', id: l.id, product: l.product });
     }
   }} />;
+  if (BY_ID.get(item.product)!.rarity !== 'pack') return form;
+  return <>
+    <div class="action">
+      <button class="primary" onClick={() => onOpen(item.id)}>Open this pack</button>
+      <p class="muted">11 cards: 7 common, 3 uncommon and 1 rare. About 1 pack in 3 has a holo.</p>
+    </div>
+    <h3>Or sell it sealed</h3>
+    {form}
+  </>;
 }
 
 function Mine({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection | null) => void }) {

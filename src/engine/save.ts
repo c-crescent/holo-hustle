@@ -5,6 +5,8 @@ export const serialize = (g: Game): string => JSON.stringify(g);
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** Added after the first release, so older saves don't have these. */
+const count = (x: unknown): number => (Number.isInteger(x) && (x as number) > 0 ? x as number : 0);
 const positive = (x: unknown): x is number => isNumber(x) && x > 0;
 
 /**
@@ -21,7 +23,8 @@ export function restore(text: string): Game | null {
 
   const g: Game = {
     version: 1, rng: s.rng as number, hour: s.hour as number, cash: s.cash as number, nextId: s.nextId as number,
-    wonAt: isNumber(s.wonAt) ? s.wonAt : null, markets: {}, listings: [], items: [],
+    wonAt: isNumber(s.wonAt) ? s.wonAt : null,
+    packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string') : [],
   };
   for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
