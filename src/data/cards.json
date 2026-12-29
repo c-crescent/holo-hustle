@@ -1,4 +1,4 @@
-{"sets":[{"id": "base1", "name": "Base Set", "packCents": 499}, {"id": "base2", "name": "Jungle", "packCents": 349}, {"id": "base3", "name": "Fossil", "packCents": 349}],
+{"sets":[{"id": "base1", "name": "Base Set", "year": 1999, "packCents": 499}, {"id": "base2", "name": "Jungle", "year": 1999, "packCents": 349}, {"id": "base3", "name": "Fossil", "year": 1999, "packCents": 349}],
 "cards":[
 {"id": "base1-1", "set": "base1", "num": 1, "name": "Alakazam", "rarity": "holo", "type": "Psychic", "art": "https://assets.tcgdex.net/en/base/base1/1", "cents": 511},
 {"id": "base1-2", "set": "base1", "num": 2, "name": "Blastoise", "rarity": "holo", "type": "Water", "art": "https://assets.tcgdex.net/en/base/base1/2", "cents": 1692},

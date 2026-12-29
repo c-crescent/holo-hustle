@@ -38,7 +38,8 @@ for set_id, group, set_name, pack in SETS:
         found = next((price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price), None)
         if number and found and field(p, "Rarity") in RARITY:
             today[number.split("/")[0].lstrip("0")] = (found, RARITY[field(p, "Rarity")])
-    listed = get(f"https://api.tcgdex.net/v2/en/sets/{set_id}")["cards"]
+    info = get(f"https://api.tcgdex.net/v2/en/sets/{set_id}")
+    listed = info["cards"]
     with cf.ThreadPoolExecutor(4) as pool:
         details = list(pool.map(lambda c: get(f"https://api.tcgdex.net/v2/en/cards/{c['id']}"), listed))
     for d in details:
@@ -54,7 +55,7 @@ for set_id, group, set_name, pack in SETS:
     mean = lambda r: statistics.mean(c["cents"] for c in cards if c["set"] == set_id and c["rarity"] == r)
     value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3
     print(f"{set_name}: pack {pack} cents, average contents {value:.0f} cents")
-    sets.append({"id": set_id, "name": set_name, "packCents": pack})
+    sets.append({"id": set_id, "name": set_name, "year": int(info["releaseDate"][:4]), "packCents": pack})
 
 OUT.write_text('{"sets":' + json.dumps(sets) + ',\n"cards":[\n' +
                ",\n".join(json.dumps(c, ensure_ascii=False) for c in cards) + "\n]}\n")

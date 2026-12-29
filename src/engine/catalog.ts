@@ -32,4 +32,4 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
-export const SETS = data.sets.map(s => ({ id: s.id, name: s.name }));
+export const SETS = data.sets.map(s => ({ id: s.id, name: s.name, year: s.year }));
