@@ -44,7 +44,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
         <div>
           <h2>{p.name}</h2>
           <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br /><Mark r={p.rarity} /> {RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
-          <p class="guide"><span>{item?.exposed ? 'Worth' : 'Guide price'}{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
+          <p class="guide"><span>{item?.exposed ? 'Worth' : 'Market price'}{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
         </div>
       </div>
 
@@ -121,7 +121,7 @@ function PriceForm({ g, x, start, label, cost, onSubmit }:
       </div>
       <p class="muted">{cents === null ? 'Enter a price such as 4.50.' : <>
         You keep {money(cents - fee(cents))} after the 10% fee, {cents - fee(cents) >= cost ? 'a profit' : 'a loss'} of {money(Math.abs(cents - fee(cents) - cost))}.{' '}
-        {days > 45 ? 'It may never sell at this price.' : `At the guide price shown, it should sell in about ${inDays(days * 24)}.`}
+        {days > 45 ? 'It may never sell at this price.' : `At the market price shown, it should sell in about ${inDays(days * 24)}.`}
       </>}</p>
     </form>
   );

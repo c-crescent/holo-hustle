@@ -30,9 +30,9 @@ export function Chart({ g, product }: { g: Game; product: string }) {
 
   return (
     <figure class="chart">
-      <figcaption>{shown ? <><b>{money(shown.cents)}</b> on {day(shown.hour)}</> : 'Guide price'}</figcaption>
+      <figcaption>{shown ? <><b>{money(shown.cents)}</b> on {day(shown.hour)}</> : 'Market price'}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={key}
-        aria-label={`Guide price from ${money(values[0])} on ${day(h0)} to ${money(values[values.length - 1])} on ${day(h1)}`}>
+        aria-label={`Market price from ${money(values[0])} on ${day(h0)} to ${money(values[values.length - 1])} on ${day(h1)}`}>
         {ticks.map(t => <g key={t}>
           <line class="grid" x1={L} x2={W - R} y1={y(t)} y2={y(t)} />
           <text x={L - 6} y={y(t) + 4} text-anchor="end">{money(Math.round(t))}</text>

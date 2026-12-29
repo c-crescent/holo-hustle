@@ -131,16 +131,35 @@ it('brings fair offers for good cards over time, and none for worthless ones', (
   for (let h = 0; h < 24 * 60; h++) { step(poor); expect(poor.offers.some(o => o.item !== undefined)).toBe(false); }
 });
 
-it('accepts small offers by itself only when told to', () => {
-  const run = (auto: number) => {
-    const g = fresh(), small = [...BY_ID.values()].find(p => p.rarity === 'rare' && guidePrice(g, p.id) > 120 && guidePrice(g, p.id) < 250)!;
-    g.autoAccept = auto;
-    for (let i = 0; i < 6; i++) own(g, small.id);
-    for (let h = 0; h < 24 * 60; h++) step(g);
-    return g.items.filter(x => x.product === small.id).length;
-  };
-  expect(run(0)).toBe(6);
-  expect(run(90)).toBeLessThan(6);
+/** Plays two months with six cards worth about $2 and these rules. Returns what was bought and sold without asking. */
+function rules(set: Partial<Game>) {
+  const g = Object.assign(fresh(), set), small = [...BY_ID.values()].find(p => p.rarity === 'rare' && guidePrice(g, p.id) > 120 && guidePrice(g, p.id) < 250)!;
+  for (let i = 0; i < 6; i++) own(g, small.id);
+  for (let h = 0; h < 24 * 60; h++) step(g);
+  return { g, done: (kind: string) => g.log.filter(e => e.kind === kind) };
+}
+
+it('buys and sells small cards by itself only when told to', () => {
+  const off = rules({}), sell = rules({ autoSell: 80 }), buy = rules({ autoBuy: 100 });
+  for (const kind of ['bought', 'sold', 'traded']) expect(off.done(kind)).toHaveLength(0);
+  expect(sell.done('sold').length).toBeGreaterThan(0);
+  expect(sell.done('bought')).toHaveLength(0);
+  expect(buy.done('bought').length).toBeGreaterThan(0);
+  expect(buy.done('sold')).toHaveLength(0);
+  for (const e of buy.done('bought')) expect(-e.cents).toBeLessThan(CONFIG.offers.big);
+  // Swaps wait for the player, whatever the rules say.
+  expect([...sell.done('traded'), ...buy.done('traded')]).toHaveLength(0);
+});
+
+it('leaves the money for the next bills alone when it buys', () => {
+  const loan = { left: 100_000, weekly: 20_000, due: 1e6, late: 0 };
+  expect(rules({ autoBuy: 100, loan, cash: 10_000 }).done('bought')).toHaveLength(0);
+  expect(rules({ autoBuy: 100, loan, cash: 100_000 }).done('bought').length).toBeGreaterThan(0);
+});
+
+it('turns the old rule for small offers into auto-sell', () => {
+  const { autoBuy, autoSell, ...old } = JSON.parse(serialize(fresh()));
+  expect(restore(JSON.stringify({ ...old, autoAccept: 90 }))).toMatchObject({ autoBuy: 0, autoSell: 90 });
 });
 
 it('keeps offers in saves, drops damaged ones, and opens saves from before offers', () => {
@@ -151,6 +170,6 @@ it('keeps offers in saves, drops damaged ones, and opens saves from before offer
   const s = JSON.parse(serialize(g));
   s.offers.push(null, { id: 1 }, { ...s.offers[0], cards: ['gone'] });
   expect(restore(JSON.stringify(s))!.offers).toEqual(g.offers);
-  const { offers, patience, autoAccept, ...old } = JSON.parse(serialize(g));
-  expect(restore(JSON.stringify(old))).toMatchObject({ offers: [], patience: {}, autoAccept: 0 });
+  const { offers, patience, autoBuy, autoSell, ...old } = JSON.parse(serialize(g));
+  expect(restore(JSON.stringify(old))).toMatchObject({ offers: [], patience: {}, autoBuy: 0, autoSell: 0 });
 });

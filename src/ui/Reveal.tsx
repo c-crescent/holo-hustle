@@ -53,7 +53,7 @@ export function Reveal({ g, packs, paid, onOpen, onClose }:
       <div key={at} class={`frame reveal-card ${p.rarity}`}><Art p={p} big /></div>
       <div aria-live="polite">
         <h2>{p.name}</h2>
-        <p><Mark r={p.rarity} /> {RARITY[p.rarity]}, guide price {money(guidePrice(g, p.id))}</p>
+        <p><Mark r={p.rarity} /> {RARITY[p.rarity]}, market price {money(guidePrice(g, p.id))}</p>
       </div>
       <button class="primary" ref={focus} onClick={() => setAt(at + 1)}>{at + 1 < cards.length ? 'Next card' : 'See all cards'}</button>
       <button class="link" style={{ visibility: at + 1 < cards.length ? 'visible' : 'hidden' }} onClick={() => setAt(cards.length)}>Skip to the end</button>

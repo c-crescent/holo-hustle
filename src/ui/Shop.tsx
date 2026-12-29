@@ -58,7 +58,7 @@ function Pitch({ g, onSigned }: { g: Game; onSigned: () => void }) {
     <Heading title="Open your own shop" />
     <div class="scroll"><div class="settings">
       <section>
-        <p>There’s an empty shop to rent on the corner. You buy sealed boxes at {Math.round((1 - S.wholesale) * 100)}% below the guide price, choose what each shelf holds and what it costs, and customers come in while you carry on trading and opening packs. Nothing sold here has a fee.</p>
+        <p>There’s an empty shop to rent on the corner. You buy sealed boxes at {Math.round((1 - S.wholesale) * 100)}% below the market price, choose what each shelf holds and what it costs, and customers come in while you carry on trading and opening packs. Nothing sold here has a fee.</p>
         <table class="terms"><tbody>
           <tr><th scope="row">Rent, paid every week</th><td>{money(S.rent)}</td></tr>
           <tr><th scope="row">Deposit, back when you leave</th><td>{money(S.deposit)}</td></tr>
@@ -152,14 +152,14 @@ function Shelves({ g, s, chosen }: { g: Game; s: TheShop; chosen: number | null 
       </select>
       <span class="fill"><i style={{ width: `${Math.min(100, (x.left / room(x.kind)) * 100)}%` }} /><span>{x.left} of {room(x.kind)}</span></span>
       <select aria-label={`Price on shelf ${i + 1}`} value={x.percent} onChange={e => act(setPercent(g, i, Number(e.currentTarget.value)))}>
-        {[...new Set([...PERCENTS, x.percent])].sort((a, b) => a - b).map(p => <option key={p} value={p}>{money(shelfPrice(g, { ...x, percent: p }))}, {p}% of guide</option>)}
+        {[...new Set([...PERCENTS, x.percent])].sort((a, b) => a - b).map(p => <option key={p} value={p}>{money(shelfPrice(g, { ...x, percent: p }))}, {p}% of market</option>)}
       </select>
       <span class="muted"><span>You paid {money(Math.round(wholesale(g, x.set) / (x.kind === 'box' ? 1 : S.packsPerBox)))}</span><span title="In the last 7 days">{week.by[`${x.set} ${x.kind}`]?.sold ?? 0} sold, {week.by[`${x.set} ${x.kind}`]?.dear ?? 0} said no</span></span>
     </li>)}</ul>
     <p class="store-foot"><label class="auto">Price every shelf <select value={same} onChange={e => act(setAllPercents(g, Number(e.currentTarget.value)), 'Prices changed.')}>
-        {same === '' && <option value="">separately</option>}{[...new Set([...PERCENTS, ...(same === '' ? [] : [same])])].sort((a, b) => a - b).map(p => <option key={p} value={p}>at {p}% of guide</option>)}</select></label>
+        {same === '' && <option value="">separately</option>}{[...new Set([...PERCENTS, ...(same === '' ? [] : [same])])].sort((a, b) => a - b).map(p => <option key={p} value={p}>at {p}% of market</option>)}</select></label>
       {s.shelves.length < S.mostShelves && <button class="secondary" disabled={g.cash < S.shelfCost} onClick={() => act(addShelf(g), 'Your new shelf is in.')}>Add a shelf for {money(S.shelfCost)}</button>}</p>
-    <p class="muted">Prices follow the guide by themselves. Sold and turned down are for the last 7 days. Shelves refill from the stock room when you open, and more kinds of stock bring in more people.</p>
+    <p class="muted">Prices follow the market by themselves. Sold and turned down are for the last 7 days. Shelves refill from the stock room when you open, and more kinds of stock bring in more people.</p>
   </>;
 }
 
@@ -195,7 +195,7 @@ function AskCard({ g, a, s }: { g: Game; a: Ask; s: TheShop }) {
   return <li class="deal">
     <p class="deal-top"><b>{a.from}</b><span class="muted">Leaves in {timeLeft(a.ends - g.hour)}</span></p>
     <p class="said">{a.said}</p>
-    <p><b class="cash">{money(a.cash)}</b> <span class="muted">for {item ? `${BY_ID.get(item.product)!.name}${item.grade ? `, grade ${item.grade}` : ''}` : `a box of ${set}`}, guide {money(item ? worth(g, item) : guideFor(g, a.set, 'box'))}</span></p>
+    <p><b class="cash">{money(a.cash)}</b> <span class="muted">for {item ? `${BY_ID.get(item.product)!.name}${item.grade ? `, grade ${item.grade}` : ''}` : `a box of ${set}`}, market {money(item ? worth(g, item) : guideFor(g, a.set, 'box'))}</span></p>
     {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{money(Math.abs(gain))} {gain >= 0 ? 'more' : 'less'} than {item ? 'you paid' : 'a box costs you'}</p> : <label class="gain" for={id}><b>Cash you want</b></label>}
     {text === null ? <p class="buttons">
       <button class="primary" disabled={!has} onClick={() => act(acceptAsk(g, a.id), 'Deal.')}>{has ? 'Accept' : 'Sold already'}</button>

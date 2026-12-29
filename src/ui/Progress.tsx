@@ -57,9 +57,9 @@ function Sets({ g, onFind }: { g: Game; onFind: (name: string) => void }) {
       <button class="chip" aria-pressed={!all} onClick={() => setAll(!all)}>Only missing</button>
       <button class="chip" aria-pressed={g.keepOne} title="Commons and uncommons sold together leave one of each" onClick={() => { g.keepOne = !g.keepOne; act(null, g.keepOne ? 'Selling commons and uncommons together now keeps one of each.' : 'Selling commons and uncommons together now sells every copy.'); }}>Keep one of each</button>
     </div>
-    <div class="setline"><Bar share={p.have / p.all} /><p class="muted">{p.missing.length ? `You have ${p.have} of ${p.all}. The missing ones cost about ${money(p.cost)} at guide prices. Pick one to look for it on the market.` : `All ${p.all} cards. This set is complete.`}{extra.length > 0 && ` You have ${extra.filter(c => have.has(c.id)).length} of its ${extra.length} shining cards, which are extra.`}</p></div>
+    <div class="setline"><Bar share={p.have / p.all} /><p class="muted">{p.missing.length ? `You have ${p.have} of ${p.all}. The missing ones cost about ${money(p.cost)} at market prices. Pick one to look for it on the market.` : `All ${p.all} cards. This set is complete.`}{extra.length > 0 && ` You have ${extra.filter(c => have.has(c.id)).length} of its ${extra.length} shining cards, which are extra.`}</p></div>
     <div class="scroll"><ul class="album">{shown.map(c => { const got = have.has(c.id); return <li key={c.id}>
-      <button data-got={got ? '' : undefined} aria-label={`${c.name}, ${got ? 'you have it' : `missing, guide ${money(guidePrice(g, c.id))}`}`} title={c.name} disabled={got} onClick={() => onFind(c.name)}><span class={`frame ${got ? c.rarity : ''}`}><Art p={c} /></span><span>{got ? c.name : money(guidePrice(g, c.id))}</span></button>
+      <button data-got={got ? '' : undefined} aria-label={`${c.name}, ${got ? 'you have it' : `missing, market price ${money(guidePrice(g, c.id))}`}`} title={c.name} disabled={got} onClick={() => onFind(c.name)}><span class={`frame ${got ? c.rarity : ''}`}><Art p={c} /></span><span>{got ? c.name : money(guidePrice(g, c.id))}</span></button>
     </li>; })}</ul></div>
   </>;
 }

@@ -14,7 +14,7 @@ const share = (g: Game, a: Auction) => (a.price || a.start) / worth(g, a);
 const SORTS = {
   soon: ['Ending soonest', () => (a: Auction, b: Auction) => a.ends - b.ends],
   new: ['Newest first', () => (a: Auction, b: Auction) => b.listed - a.listed || b.id - a.id],
-  deal: ['Lowest against guide', (g: Game) => (a: Auction, b: Auction) => share(g, a) - share(g, b)],
+  deal: ['Lowest against market', (g: Game) => (a: Auction, b: Auction) => share(g, a) - share(g, b)],
   high: ['Most valuable', (g: Game) => (a: Auction, b: Auction) => worth(g, b) - worth(g, a)],
 } as const;
 const bids = (a: Auction) => a.bids === 0 ? 'No bids' : a.bids === 1 ? '1 bid' : `${a.bids} bids`;

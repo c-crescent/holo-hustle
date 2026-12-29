@@ -68,7 +68,7 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
       <button class="secondary" disabled={!all.some(can)} onClick={() => { onPick(null); setPicked([]); }}>List several</button>
       {extra.length > 1 && <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
         Sell all {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>}
-      {extra.length > 1 && <span class="muted" title="Selling them together is instant, at 75% of the guide price and with no fee.">Instant, at 75% of guide with no fee.</span>}
+      {extra.length > 1 && <span class="muted" title="Selling them together is instant, at 75% of the market price and with no fee.">Instant, at 75% of market with no fee.</span>}
     </p>}
     {picked && <Together label="List" n={chosen.length} hint={`Tap cards to pick. ${free} ${free === 1 ? 'place' : 'places'} free.`} blocked={chosen.length > free && `Only ${free} ${free === 1 ? 'place' : 'places'} free.`}
       total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x, percent); return sum + c - fee(c); }, 0)}
@@ -117,7 +117,7 @@ function Together({ label, n, hint, blocked = false, total, onGo, onDone, childr
   return <div class="together" role="group" aria-label={`${label} several`}>
     <button class="primary" disabled={!n || !!blocked} onClick={() => { if (onGo(percent)) onDone(); }}>{label} {n || ''}</button>
     <select id="share" aria-label="Price each at" value={percent} onChange={e => setPercent(Number(e.currentTarget.value))}>
-      {[70, 80, 90, 95, 100, 105, 110, 125, 150].map(x => <option key={x} value={x}>at {x}% of guide</option>)}</select>
+      {[70, 80, 90, 95, 100, 105, 110, 125, 150].map(x => <option key={x} value={x}>at {x}% of market</option>)}</select>
     <p class="muted" aria-live="polite">{blocked ? `${n} picked. ${blocked}` : n ? `${n} picked, ${money(total(percent))} after fees` : hint}</p>
     {children}
     <button class="close" aria-label="Cancel" title="Cancel" onClick={onDone}>×</button>

@@ -17,13 +17,13 @@ const TREND = { up: ['▲', 'rising'], down: ['▼', 'falling'] } as const;
 /** The guide price, with an arrow when it has moved over the last few weeks. */
 export function Guide({ g, x, small = false }: { g: Game; x: Priced; small?: boolean }) {
   const t = trend(g, x.product);
-  return <>{small ? 'guide' : 'Guide'} {money(worth(g, x))}{t && <i class={`trend ${t}`} role="img" aria-label={TREND[t][1]} title={`Guide price ${TREND[t][1]} this month`}>{TREND[t][0]}</i>}</>;
+  return <>{small ? 'market' : 'Market'} {money(worth(g, x))}{t && <i class={`trend ${t}`} role="img" aria-label={TREND[t][1]} title={`Market price ${TREND[t][1]} this month`}>{TREND[t][0]}</i>}</>;
 }
 
 /** How a price compares with the guide. Green means it would still pay after the fee if sold on at the guide price. */
 export function Compare({ g, x, cents, long = false }: { g: Game; x: Priced; cents: number; long?: boolean }) {
   const guide = worth(g, x), off = Math.round((1 - cents / guide) * 100);
-  return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At guide' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'}${long ? ' guide' : ''}`}</span>;
+  return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At market' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'}${long ? ' market' : ''}`}</span>;
 }
 
 /** Brings in what is new. It lights up when there is something. */

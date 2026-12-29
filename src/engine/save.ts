@@ -40,7 +40,7 @@ export function restore(text: string): Game | null {
     version: 1, rng: s.rng as number, hour: s.hour as number, cash: s.cash as number, nextId: s.nextId as number,
     wonAt: isNumber(s.wonAt) ? s.wonAt : null,
     packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), prices: 2,
-    offers: [], auctions: [], patience: {}, autoAccept: count(s.autoAccept),
+    offers: [], auctions: [], patience: {}, autoBuy: count(s.autoBuy), autoSell: count(s.autoSell ?? s.autoAccept),
     goals: {}, keepOne: s.keepOne === true,
     store: {}, sold: 0, markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string' && (e.product === undefined || BY_ID.has(e.product as string))) : [],

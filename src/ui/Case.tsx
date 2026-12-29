@@ -38,7 +38,7 @@ export function Case({ g, s, sel, onPick }: { g: Game; s: Shop; sel: Selection |
     {c.cards.length ? <ul class="tiles">{[...c.cards].sort((a, b) => worth(g, b) - worth(g, a)).map(x => <Tile key={x.id} x={x} on={sel?.kind === 'case' && sel.id === x.id} onClick={() => onPick({ kind: 'case', id: x.id, product: x.product })}
       badge={s.asks.some(a => a.item === x.id) ? 'Has an offer' : undefined} good price={money(casePrice(g, x))} compare={<span class="compare">{c.prices[bandOf(worth(g, x))]}%</span>} note={<Guide g={g} x={x} />} />)}</ul>
       : <p class="empty">The case is empty. Cards worth {money(S.least)} or more sell here without a fee, and people pay a little more than online.</p>}
-    <p class="muted">All percentages are of the guide price. People also bring cards in. Ones worth less than {money(S.talk)} follow your buying rule. For better ones and whole collections, they wait under Offers.</p>
+    <p class="muted">All percentages are of the market price. People also bring cards in. Ones worth less than {money(S.talk)} follow your buying rule. For better ones and whole collections, they wait under Offers.</p>
   </>;
 }
 
@@ -67,7 +67,7 @@ export function SellerCard({ g, x }: { g: Game; x: Seller }) {
     <ul class="shown">{shown.map((c, i) => { const p = BY_ID.get(c.product)!; return <li key={i} title={p.name}><Card p={p} x={c} /><small><Mark r={p.rarity} alone /> {money(worth(g, c))}</small></li>; })}
       {rest > 0 && <li class="rest"><b>+{rest}</b><small>unseen</small></li>}</ul>
     <Doubts cards={shown} />
-    {text === null ? <p><b class="cash">{money(x.cash)}</b> <span class="muted">{one ? `guide ${money(sum)}` : `for all ${x.cards.length}. These ${x.shown} are worth ${money(sum)}.`}</span></p>
+    {text === null ? <p><b class="cash">{money(x.cash)}</b> <span class="muted">{one ? `market ${money(sum)}` : `for all ${x.cards.length}. These ${x.shown} are worth ${money(sum)}.`}</span></p>
       : <label class="gain" for={id}><b>What you’d pay</b></label>}
     {text === null ? <p class="buttons">
       <button class="primary" disabled={x.cash > g.cash} onClick={() => act(acceptSeller(g, x.id), one ? 'It’s in your inventory.' : `${x.cards.length} cards are in your inventory.`)}>{x.cash > g.cash ? 'Not enough cash' : 'Buy'}</button>

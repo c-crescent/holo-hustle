@@ -1,5 +1,6 @@
 import { useId, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
+import { CONFIG } from '../engine/config';
 import { type Game, type Listing } from '../engine/game';
 import {
   acceptOffer, counterOffer, declineOffer, describe, makeOffer, offerItem, offerValue, patienceLeft, sellerTaste, type Offer,
@@ -19,20 +20,24 @@ const Mood = ({ left }: { left: number }) => (
   <span class="mood"><i aria-hidden="true">{[1, 2, 3].map(n => <u key={n} data-on={n <= left ? '' : undefined} />)}</i>{MOOD[left]}</span>
 );
 
+/** What the two rules can be set to, as a percentage of the market price. */
+const BUY_AT = [75, 80, 85, 90, 95, 100], SELL_AT = [80, 90, 95, 100, 105, 110, 120];
+
 export function Offers({ g }: { g: Game }) {
   const [part, setPart] = useKept<string>('offers.part', 'deals', ['deals', 'copies']), open = canCopy(g) || !!g.shady, copies = open && part === 'copies';
   const parts = open && <div class="seg two" role="group" aria-label="Kinds of deals"><button aria-pressed={!copies} onClick={() => setPart('deals')}>Offers</button><button aria-pressed={copies} onClick={() => setPart('copies')}>Copies</button></div>;
   if (copies) return <><div class="heading"><h2>Copies</h2></div>{parts}<Copies g={g} /></>;
   return <>
     <div class="heading"><h2>Offers</h2>
-      <label class="auto">Accept small offers for me
-        <select id="auto" value={g.autoAccept} onChange={e => { g.autoAccept = Number(e.currentTarget.value); act(null); }}>
-          <option value="0">Never</option><option value="90">At 90% of guide or more</option>
-          <option value="100">At guide or more</option><option value="110">At 110% of guide or more</option>
-        </select></label>
     </div>
     {parts}
-    <p class="muted">Deals here have no fee. Small means worth less than $5.</p>
+    <div class="autos">
+      <label class="auto">Auto-buy at<select data-on={g.autoBuy ? '' : undefined} value={g.autoBuy} onChange={e => { g.autoBuy = Number(e.currentTarget.value); act(null); }}>
+        <option value="0">Off</option>{BUY_AT.map(x => <option key={x} value={x}>≤ {x}%</option>)}</select></label>
+      <label class="auto">Auto-sell at<select data-on={g.autoSell ? '' : undefined} value={g.autoSell} onChange={e => { g.autoSell = Number(e.currentTarget.value); act(null); }}>
+        <option value="0">Off</option>{SELL_AT.map(x => <option key={x} value={x}>≥ {x}%</option>)}</select></label>
+    </div>
+    <p class="muted">Percent of the market price, for new cash offers under {money(CONFIG.offers.big)}. Swaps and bigger deals wait for you. No fees here.</p>
     <div class="scroll">{g.offers.length ? <ul class="deals">{[...g.offers].reverse().map(o => <Deal key={o.id} g={g} o={o} />)}</ul>
       : <p class="empty">No offers right now. People get in touch about cards worth $1 or more, whether they’re in your inventory or up for sale.</p>}</div>
   </>;
@@ -41,7 +46,7 @@ export function Offers({ g }: { g: Game }) {
 const Side = ({ g, title, cards, cash }: { g: Game; title: string; cards: Priced[]; cash: number }) => (
   <div class="deal-side"><h3>{title}</h3>
     <div>{cards.map((x, i) => { const p = BY_ID.get(x.product)!; return (
-      <figure key={i}><Card p={p} x={x} /><figcaption>{p.name}{x.grade && `, grade\u00a0${x.grade}`}<span>Guide {money(worth(g, x))}</span></figcaption></figure>
+      <figure key={i}><Card p={p} x={x} /><figcaption>{p.name}{x.grade && `, grade\u00a0${x.grade}`}<span>Market {money(worth(g, x))}</span></figcaption></figure>
     ); })}
       {cash > 0 && <b class="cash">{money(cash)}</b>}</div>
   </div>
@@ -74,7 +79,7 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
       <Side g={g} title="You get" cards={o.cards.map(product => ({ product }))} cash={Math.max(0, o.cash)} />
     </div>
     <Doubts cards={o.cards.map((product, i) => ({ product, ...o.looks?.[i] }))} />
-    {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{gain === 0 ? 'Even at guide prices' : `${money(Math.abs(gain))} ${gain > 0 ? 'better' : 'worse'} than guide prices`}</p>
+    {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{gain === 0 ? 'Even at market prices' : `${money(Math.abs(gain))} ${gain > 0 ? 'better' : 'worse'} than market prices`}</p>
       : <label class="gain" for={id}><b>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</b></label>}
     {text === null ? <p class="buttons">
       <button class="primary" disabled={short} onClick={() => act(acceptOffer(g, o.id), 'Deal.')}>{short ? 'Not enough cash' : 'Accept'}</button>
@@ -113,12 +118,12 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
       <label for="offer">Cash</label>
       <input id="offer" inputMode="decimal" autocomplete="off" value={text} onInput={e => { setText(e.currentTarget.value); setReply(null); }} />
       {mine.length > 0 && <fieldset><legend>Add cards</legend><div class="picks">{mine.map(x => { const p = BY_ID.get(x.product)!; return (
-        <button type="button" key={x.id} aria-pressed={picked.includes(x.id)} title={p.name} aria-label={`${p.name}${x.grade ? `, grade ${x.grade}` : ''}, guide ${money(worth(g, x))}`}
+        <button type="button" key={x.id} aria-pressed={picked.includes(x.id)} title={p.name} aria-label={`${p.name}${x.grade ? `, grade ${x.grade}` : ''}, market ${money(worth(g, x))}`}
           onClick={() => { setReply(null); setPicked(picked.includes(x.id) ? picked.filter(i => i !== x.id) : [...picked, x.id]); }}>
           <Card p={p} x={x} /><span>{money(worth(g, x))}</span></button>
       ); })}</div></fieldset>}
       <p class="muted">{cents === null ? 'Enter an amount such as 4.50.' : cents > g.cash ? 'You don’t have that much cash.'
-        : `Your offer is worth ${money(total)} at guide prices. They ask ${money(l.cents)}.`}</p>
+        : `Your offer is worth ${money(total)} at market prices. They ask ${money(l.cents)}.`}</p>
     </>}
     </div>
   </form>;
