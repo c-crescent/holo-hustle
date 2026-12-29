@@ -7,7 +7,7 @@ import { CONFIG } from './config';
 import { launch, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import { GOALS } from './goals';
 import type { Offer } from './offers';
-import { readShop } from './shop';
+import { newInShop, readShop } from './shop';
 
 export const serialize = (g: Game): string => JSON.stringify(g);
 
@@ -48,7 +48,8 @@ export function restore(text: string): Game | null {
   const now = out(g), markets = s.markets;
   for (const p of now.products) g.markets[p.id] = readMarket(markets[p.id]) ?? newMarket(p.cents);
   // A set that came out between the save and this version starts fresh, as it does during a game.
-  for (const { id } of now.sets) if (markets[`${id}-pack`] === undefined) launch(g, id);
+  const missed = now.sets.filter(o => markets[`${o.id}-pack`] === undefined);
+  for (const { id } of missed) launch(g, id);
 
   // Games from before the kinder packs keep their price moves, on top of the new starting prices.
   if (s.prices !== 2) for (const p of now.products) if (markets[p.id] !== undefined) {
@@ -108,7 +109,7 @@ export function restore(text: string): Game | null {
     && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)) && (o.looks === undefined || (Array.isArray(o.looks) && o.looks.length === o.cards.length && o.looks.every(l => isObject(l) && isNumber(l.condition)))));
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
   const shop = readShop(s.shop, g.hour);
-  if (shop) g.shop = shop;
+  if (shop) { g.shop = shop; for (const o of missed) newInShop(g, o, now.sets[now.sets.indexOf(o) - CONFIG.stockedSets]); }
   const cup = readCup(s.cup);
   if (cup) g.cup = cup;
   const shady = readShady(s.shady);

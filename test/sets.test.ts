@@ -96,3 +96,15 @@ it('gives an older save the sets that came out in the meantime', () => {
   step(back); step(back);
   expect(Object.keys(back.store)).toContain('base5');
 });
+
+it('carries the shop’s weekly orders over several sets an older save missed', () => {
+  const g = before(SETS[7], true);
+  step(g);
+  // As if the last three sets were added by an update: the save knows nothing about them.
+  const old = JSON.parse(serialize(g)), known = SETS.slice(0, 5);
+  for (const id of Object.keys(old.markets)) if (!known.some(o => o.id === BY_ID.get(id)!.set)) delete old.markets[id];
+  old.shop.repeat = { base1: 0, base2: 1, base3: 2, base4: 3, base5: 1 };
+  const back = restore(JSON.stringify(old))!;
+  expect(back.shop!.repeat).toMatchObject({ base2: 0, base3: 0, base4: 0, base5: 1, gym1: 1, gym2: 2, neo1: 3 });
+  expect(Object.keys(back.store).sort()).toEqual(['base5', 'gym1', 'gym2', 'neo1']);
+});

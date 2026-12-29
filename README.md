@@ -7,7 +7,7 @@ You can buy, sell and trade on the simulated marketplace, follow new sets as the
 ## What’s in it
 
 - A simulated marketplace with listings and offers in cash, cards or both
-- Three classic sets at the start, with five more coming out while you play
+- Three classic sets at the start, with ten more coming out while you play, up to September 2002
 - A market that moves differently in every game
 - A goal of $1,000 in cash and cards, then a shop of your own and bigger goals
 
