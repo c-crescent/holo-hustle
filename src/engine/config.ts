@@ -33,16 +33,16 @@ export const CONFIG = {
 
   /**
    * Reputation grows with everything the player sells, counted in cents of value, so dumping cheap
-   * cards earns little. It never drops. Each level sets the weekly delivery to the local game shop, which
-   * sells at guide price, and how many things can be up for sale at once.
+   * cards earns little. It never drops. Each level sets how many packs of every set the local game
+   * shop gets each week, which it sells at guide price, and how many things can be up for sale at once.
    */
   reputation: [
-    { name: 'Newcomer', sold: 0, packs: { base1: 2, base2: 3, base3: 2 }, slots: 10 },
-    { name: 'Regular', sold: 25_000, packs: { base1: 3, base2: 4, base3: 3 }, slots: 12 },
-    { name: 'Trusted seller', sold: 75_000, packs: { base1: 4, base2: 6, base3: 4 }, slots: 15 },
-    { name: 'Power seller', sold: 200_000, packs: { base1: 6, base2: 9, base3: 6 }, slots: 20 },
-    { name: 'Top dealer', sold: 500_000, packs: { base1: 8, base2: 12, base3: 8 }, slots: 25 },
-  ] as { name: string; sold: number; packs: Record<string, number>; slots: number }[],
+    { name: 'Newcomer', sold: 0, packs: 2, slots: 10 },
+    { name: 'Regular', sold: 25_000, packs: 3, slots: 12 },
+    { name: 'Trusted seller', sold: 75_000, packs: 5, slots: 15 },
+    { name: 'Power seller', sold: 200_000, packs: 7, slots: 20 },
+    { name: 'Top dealer', sold: 500_000, packs: 9, slots: 25 },
+  ],
 
   /** New listings by simulated sellers. */
   arrivalsPerDay: 22,

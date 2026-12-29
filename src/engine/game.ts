@@ -1,4 +1,4 @@
-import { BY_ID, PRODUCTS, type Rarity } from './catalog';
+import { BY_ID, PRODUCTS, SETS, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
 import { strangers, type Offer } from './offers';
@@ -105,13 +105,14 @@ export function rank(g: Game) {
   return { lv, now, next };
 }
 export const slots = (g: Game) => C.reputation[level(g)].slots;
-export const packsPerWeek = (lv: number) => Object.values(C.reputation[lv].packs).reduce((a, b) => a + b);
+/** A full week's delivery to the shop: the same number of packs of every set. */
+export const weekly = (lv: number): Record<string, number> => Object.fromEntries(SETS.map(s => [s.id, C.reputation[lv].packs]));
 
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
     log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], patience: {}, autoAccept: 0,
-    store: { ...C.reputation[0].packs }, sold: 0,
+    store: weekly(0), sold: 0,
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   for (const p of byRarity.pack) {
@@ -142,7 +143,7 @@ export function step(g: Game): void {
   if (g.hour % 24 === 0) {
     const weekEnds = g.hour % 168 === 0;
     movePrices(g, weekEnds);
-    if (weekEnds) g.store = { ...C.reputation[level(g)].packs };
+    if (weekEnds) g.store = weekly(level(g));
     if (weekEnds) { g.cash += C.pocketMoney; note(g, 'money', 'Pocket money', C.pocketMoney); }
   }
   if (g.wonAt === null && netWorth(g) >= C.goal) {
@@ -183,8 +184,8 @@ export function credit(g: Game, cents: number): void {
   g.sold += Math.max(0, cents);
   const now = level(g);
   if (now === before) return;
-  const old = C.reputation[before].packs, { name, packs } = C.reputation[now];
-  for (const set in packs) g.store[set] = (g.store[set] ?? 0) + packs[set] - (old[set] ?? 0);
+  const { name, packs } = C.reputation[now], more = packs - C.reputation[before].packs;
+  for (const s of SETS) g.store[s.id] = (g.store[s.id] ?? 0) + more;
   note(g, 'goal', `Reputation level ${now + 1}: ${name}`, 0);
 }
 

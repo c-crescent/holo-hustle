@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
-import { level, newGame, packsPerWeek, slots, step, week, type Game, type Refusal } from '../engine/game';
+import { level, newGame, rank, slots, step, week, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
 import { money } from './format';
 
@@ -79,7 +79,7 @@ let levelSeen = level(store.game);
 /** Celebrates a new reputation level, whichever way it was earned. */
 function announce() {
   const now = level(store.game);
-  if (now > levelSeen) say(`Reputation level ${now + 1}! ${packsPerWeek(now)} packs a week and ${slots(store.game)} selling places.`);
+  if (now > levelSeen) say(`Reputation level ${now + 1}! ${rank(store.game).now.packs} packs of each set a week and ${slots(store.game)} selling places.`);
   levelSeen = now;
 }
 

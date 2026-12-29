@@ -1,6 +1,5 @@
 import { BY_ID, PRODUCTS } from './catalog';
-import { CONFIG } from './config';
-import { level, newMarket, type Game, type Item, type Listing, type Market } from './game';
+import { level, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import type { Offer } from './offers';
 
 export const serialize = (g: Game): string => JSON.stringify(g);
@@ -65,8 +64,9 @@ export function restore(text: string): Game | null {
   }
   // Games from before reputation start with what their history shows as sold.
   g.sold = s.sold === undefined ? g.log.reduce((sum, e) => sum + (e.kind === 'sold' ? Math.max(0, Math.round(e.cents)) : 0), 0) : count(s.sold);
-  const { packs } = CONFIG.reputation[level(g)], left = s.store;
-  g.store = isObject(left) ? Object.fromEntries(Object.keys(packs).map(set => [set, count(left[set])])) : { ...packs };
+  // A set that came out after the save starts with a full delivery.
+  const full = weekly(level(g)), left = isObject(s.store) ? s.store : {};
+  g.store = Object.fromEntries(Object.keys(full).map(set => [set, set in left ? count(left[set]) : full[set]]));
   if (Array.isArray(s.offers)) g.offers = s.offers.filter((o): o is Offer => isObject(o)
     && [o.id, o.cash, o.limit, o.patience, o.ends].every(isNumber) && (o.item === undefined || isNumber(o.item))
     && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)));

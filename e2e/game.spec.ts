@@ -197,16 +197,16 @@ test('answer offers from strangers', async ({ page }) => {
 test('buy packs from the store and open them all', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
-  await page.getByRole('button', { name: 'Buy 3 Jungle packs' }).click();
+  await page.getByRole('button', { name: 'Buy 2 Jungle packs' }).click();
   await expect(page.locator('.store li').nth(1)).toContainText('Sold out');
-  await page.getByRole('button', { name: 'Open all 4' }).click();
-  await expect(page.getByRole('heading', { name: /^Your 4 packs are worth/ })).toBeVisible();
-  await expect(page.locator('.pulls li')).toHaveCount(4);
-  await page.getByRole('button', { name: /^Sell the 40 commons and uncommons for/ }).click();
+  await page.getByRole('button', { name: 'Open all 3' }).click();
+  await expect(page.getByRole('heading', { name: /^Your 3 packs are worth/ })).toBeVisible();
+  await expect(page.locator('.pulls li')).toHaveCount(3);
+  await page.getByRole('button', { name: /^Sell the 30 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(tab(page, 'Inventory 4')).toBeVisible();
+  await expect(tab(page, 'Inventory 3')).toBeVisible();
   await tab(page, 'Selling').click();
-  await expect(page.getByRole('main').getByLabel('Reputation')).toContainText(/Level 1.*Sell \$2\d\d\.\d\d more for 10 packs a week/);
+  await expect(page.getByRole('main').getByLabel('Reputation')).toContainText(/Level 1.*Sell \$2\d\d\.\d\d more for 3 packs of each set a week/);
 });
 
 test('cards keep their size when details open, and the chosen one stays in view', async ({ page }) => {
@@ -344,8 +344,8 @@ test('an offer for a card also shows in its details', async ({ page }) => {
 for (const height of [720, 900]) test(`filters stay in place while the lists scroll, ${height} high`, async ({ page }) => {
   await page.setViewportSize({ width: page.viewportSize()!.width, height });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Buy 3 Jungle packs' }).click();
-  await page.getByRole('button', { name: 'Open all 3' }).click();
+  await page.getByRole('button', { name: 'Buy 2 Jungle packs' }).click();
+  await page.getByRole('button', { name: 'Open all 2' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   for (const name of ['Inventory', 'Market']) {
     await tab(page, name).click();
