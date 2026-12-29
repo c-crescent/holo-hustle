@@ -30,11 +30,11 @@ export interface Offer {
 }
 
 const TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Colorless'];
-const likes = (t: Taste, p: Product) => 'set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : p.rarity === 'holo';
+export const likes = (t: Taste, p: Product) => 'set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : p.rarity === 'holo';
 export const describe = (t: Taste) =>
   'set' in t ? `Collects ${SETS.find(s => s.id === t.set)!.name}` : 'type' in t ? `Loves ${t.type} cards` : 'Hunts for holos';
 
-function randomTaste(s: HasRng, g: Game): Taste {
+export function randomTaste(s: HasRng, g: Game): Taste {
   const r = rand(s);
   return r < 0.45 ? { set: pick(s, out(g).sets).id } : r < 0.8 ? { type: pick(s, TYPES) } : { holo: true };
 }

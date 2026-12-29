@@ -1,5 +1,6 @@
 import { openAuctions, YOU, type Auction } from './auctions';
 import { BY_ID, out } from './catalog';
+import { readCup } from './community';
 import { companyOf } from './grading';
 import { launch, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import { GOALS } from './goals';
@@ -106,6 +107,8 @@ export function restore(text: string): Game | null {
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
   const shop = readShop(s.shop, g.hour);
   if (shop) g.shop = shop;
+  const cup = readCup(s.cup);
+  if (cup) g.cup = cup;
   const loan = s.loan;
   if (isObject(loan) && [loan.left, loan.weekly, loan.due, loan.late].every(x => Number.isInteger(x) && (x as number) >= 0))
     g.loan = { left: loan.left as number, weekly: loan.weekly as number, due: loan.due as number, late: loan.late as number };
@@ -113,7 +116,7 @@ export function restore(text: string): Game | null {
   if (isNumber(s.bankruptAt)) g.bankruptAt = s.bankruptAt;
   if (isObject(s.goals)) for (const { id } of GOALS) if (isNumber(s.goals[id])) g.goals[id] = s.goals[id] as number;
   if (isObject(s.best) && BY_ID.has(s.best.product as string) && positive(s.best.cents)) g.best = { product: s.best.product as string, cents: s.best.cents };
-  const ids = [...(shop ? [...shop.asks, ...shop.visits, ...shop.counter.cards, ...shop.counter.sellers] : []), ...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
+  const ids = [...(shop ? [...shop.asks, ...shop.visits, ...shop.counter.cards, ...shop.counter.sellers, ...shop.club.regulars] : []), ...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
   g.nextId = ids.reduce((max, id) => Math.max(max, id + 1), g.nextId);
   if (!Array.isArray(s.auctions)) openAuctions(g);   // saves from before there were auctions
   return g;

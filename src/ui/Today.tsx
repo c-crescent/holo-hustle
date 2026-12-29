@@ -4,6 +4,7 @@ import { graceLeft, overdue } from '../engine/bank';
 import { BY_ID, out } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
+import { Coming } from './Events';
 import { ago, inDays, money } from './format';
 import { GoalRow, nextGoals } from './Progress';
 import { isPack } from './Tile';
@@ -40,6 +41,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
         <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
     {nextGoals(g, 2).length > 0 && <section><h3>Next milestones</h3><ul class="goals">{nextGoals(g, 2).map(goal => <GoalRow key={goal.id} g={g} goal={goal} />)}</ul></section>}
+    <section><h3>Coming up</h3><Coming g={g} /></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
     <section><h3>Latest sales</h3>
       {sales.length ? <ul class="sales">{sales.map((e, i) => <li key={i}><span>{e.text.replace('Sold ', '')}<small>{ago(g.hour - e.hour)}</small></span><b class="up">+{money(e.cents)}</b></li>)}</ul>
@@ -69,6 +71,10 @@ const HINTS: Hint[] = [
     text: 'Shops no longer have packs of the oldest set. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',
     text: 'Customers buy sealed packs from your shelves while you carry on trading. It has a weekly rent, so keep it stocked.', go: ['See the shop to rent', 'shop'] },
+  { id: 'events', when: g => !!g.shop && g.shop.days.length >= 7, title: 'Plan something in your shop',
+    text: 'A trade night brings in cards, buyers and people who become regulars. Plan it for a weekend, a few days ahead. You’ll find the calendar under Events.', go: ['Go to your shop', 'shop'] },
+  { id: 'cup', when: g => !!g.cup, title: 'A big tournament is coming',
+    text: 'Everyone wants cards of one type before it. Their prices climb for about two weeks, then come down again. Your day and your progress show what’s coming up.' },
   { id: 'stock', when: g => !!g.shop && !g.shop.orders.length && !g.shop.shelves.some(x => x.left) && !Object.values(g.shop.back).some(Boolean), title: 'Your shelves are empty',
     text: 'Order a box of each set under Stock, and choose a weekly order so the shop keeps going by itself.', go: ['Go to your shop', 'shop'] },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',

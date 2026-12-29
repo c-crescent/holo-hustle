@@ -1,5 +1,6 @@
 import { debt, runBank, type Loan } from './bank';
 import { checkGoals } from './goals';
+import { pull, runCommunity, type Cup } from './community';
 import { auctions, held, myAuctions, openAuctions, type Auction } from './auctions';
 import { BY_ID, out, PRODUCTS, SETS, type CardSet, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
@@ -47,7 +48,7 @@ export interface Listing extends Traits {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'event' | 'regular' | 'cup' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
 
 export interface Game extends HasRng {
   version: 1;
@@ -68,6 +69,8 @@ export interface Game extends HasRng {
   /** The player's own shop, once they rent one. */
   shop?: Shop;
   loan?: Loan;
+  /** The next big tournament elsewhere. */
+  cup?: Cup;
   /** When bills first went unpaid. Gone once everything is paid. */
   lateSince?: number;
   /** When the player last went bankrupt. */
@@ -175,6 +178,7 @@ export function step(g: Game): void {
   trade(g);
   auctions(g);
   runShop(g);
+  runCommunity(g);
   runBank(g);
   strangers(g);
   if (g.hour % 24 === 0) {
@@ -228,7 +232,7 @@ function movePrices(g: Game, weekEnds: boolean): void {
       if (retired.some(s => s.id === p.set)) m.base *= (1 + C.retiredPerYear) ** (1 / 365);
       else m.base += (packPrice(g, p.set) - m.base) * C.packPricePull;
     }
-    m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g);
+    m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g) + pull(g, p);
     if (rand(g) < C.spikesPerDay)
       m.move += between(g, C.spikeSize[0], C.spikeSize[1]) * (rand(g) < C.spikeUpShare ? 1 : -1);
     m.guide += (truePrice(m) - m.guide) / C.guideLagDays;

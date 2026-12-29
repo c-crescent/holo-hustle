@@ -1,7 +1,8 @@
 /** Shows what the player's own shop earns under different play styles. Usage: npm run shop */
 import { BY_ID } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
-import { buyPacks, guidePrice, myListings, netWorth, newGame, openPack, reprice, sell, sellBulk, slots, slotsUsed, spares, step, type Game } from '../src/engine/game';
+import { grant, plan, today, type EventKind } from '../src/engine/community';
+import { buy, buyPacks, guidePrice, level, myListings, netWorth, newGame, openPack, reprice, sell, sellBulk, slots, slotsUsed, spares, step, type Game } from '../src/engine/game';
 import { GOALS } from '../src/engine/goals';
 import { worth } from '../src/engine/grading';
 import { borrow, loanLimit } from '../src/engine/bank';
@@ -14,7 +15,7 @@ interface Style {
   home?: 'spare' | 'all';
   packs: boolean; everyDays: number;
   /** Runs the display case, and pays this percentage for cards people bring. */ singles?: number;
-  /** Advertises like this whenever nothing else runs. */ ad?: AdKind; /** Borrows all the bank gives, on the first day. */ borrows?: boolean; /** Starting cash, if not $1,000. */ cash?: number;
+  /** Advertises like this whenever nothing else runs. */ ad?: AdKind; /** Plans an event every week, and finds the cards regulars ask for. */ events?: 'plans' | 'all'; /** Borrows all the bank gives, on the first day. */ borrows?: boolean; /** Starting cash, if not $1,000. */ cash?: number;
 }
 const STYLES: Style[] = [
   { name: 'no shop, opens the packs from the local game shop', shop: false, packs: true, everyDays: 1 },
@@ -30,6 +31,9 @@ const STYLES: Style[] = [
   { name: 'relaxed with singles, buying at 60%', shop: true, repeat: 1, singles: 60, packs: true, everyDays: 2 },
   { name: 'careful with singles, buying at 60%', shop: true, repeat: 3, shelves: 6, haggles: true, singles: 60, packs: true, everyDays: 1 },
   { name: 'careful with singles, buying at 75%', shop: true, repeat: 3, shelves: 6, haggles: true, singles: 75, packs: true, everyDays: 1 },
+  { name: 'events only: careful with singles, plans a weekly event', shop: true, repeat: 3, shelves: 6, haggles: true, singles: 60, events: 'plans', packs: true, everyDays: 1 },
+  { name: 'community: careful with singles, plans events and serves regulars', shop: true, repeat: 3, shelves: 6, haggles: true, singles: 60, events: 'all', packs: true, everyDays: 1 },
+  { name: 'relaxed community: relaxed with singles, plans events and serves regulars', shop: true, repeat: 1, singles: 60, events: 'all', packs: true, everyDays: 2 },
   { name: 'flyers with empty shelves', shop: true, repeat: 0, ad: 'flyers', packs: true, everyDays: 1 },
   { name: 'relaxed, starting with $400', shop: true, repeat: 1, packs: true, everyDays: 2, cash: 40_000 },
   { name: 'relaxed, starting with $400 and a full loan', shop: true, repeat: 1, borrows: true, packs: true, everyDays: 2, cash: 40_000 },
@@ -47,6 +51,16 @@ function act(g: Game, s: Style): void {
         if (x.cash < guess * 0.7) acceptSeller(g, x.id); else counterSeller(g, x.id, Math.round(guess * 0.68));
       }
     }
+    if (s.events) {
+      const day = today(g) + 5;
+      if (day % 7 > 3) for (const kind of ['party', level(g) >= 4 && Math.floor(day / 7) % 2 ? 'cup' : 'trade', 'trade'] as EventKind[])
+        if (!g.shop.club.plans.some(p => Math.abs(p.day - day) < 6) && plan(g, kind, day) === null) break;
+    }
+    if (s.events === 'all') for (const r of g.shop.club.regulars) if (r.wish) {
+      grant(g, r.id);
+      const wish = r.wish, l = wish && g.listings.filter(x => x.product === wish.product && !x.item && x.cents <= wish.cents * 0.95).sort((a, b) => a.cents - b.cents)[0];
+      if (l && !g.items.some(x => x.product === wish!.product)) buy(g, l.id);
+    }
     if (s.ad && !g.shop.ad) advertise(g, s.ad);
     if (s.home) for (const set of Object.keys(g.shop.back))
       while (g.shop.back[set] && g.shop.taken < CONFIG.shop.homeAWeek && (s.home === 'all' || slotsUsed(g) + g.items.length < slots(g) / 2)) takeBox(g, set);
@@ -58,7 +72,8 @@ function act(g: Game, s: Style): void {
   for (const x of [...g.items]) if (BY_ID.get(x.product)!.rarity === 'pack') openPack(g, x.id);
   sellBulk(g, spares(g).map(x => x.id));
   if (s.singles) fillCase(g);
-  for (const x of [...g.items].sort((a, b) => worth(g, b) - worth(g, a))) if (x.arrives <= g.hour) sell(g, x.id, worth(g, x));
+  const wanted = new Set(s.events === 'all' ? g.shop?.club.regulars.map(r => r.wish?.product) : []);
+  for (const x of [...g.items].sort((a, b) => worth(g, b) - worth(g, a))) if (x.arrives <= g.hour && !wanted.has(x.product)) sell(g, x.id, worth(g, x));
   for (const l of myListings(g)) if (g.hour - l.listed > 240) reprice(g, l.id, Math.round(worth(g, l) * 0.92));
 }
 

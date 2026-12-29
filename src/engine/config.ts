@@ -196,6 +196,40 @@ export const CONFIG = {
     collection: { sizes: [20, 40, 50, 60, 120], shown: 5, guess: 70 },
   },
 
+  /** Evenings in the player's shop, regulars, and big tournaments elsewhere. */
+  events: {
+    /**
+     * What each costs, how many people come on a good day, how many more walk in that day, the chance for each person
+     * to become a regular, and how many cards in the case people look at, for each of them.
+     */
+    kinds: {
+      trade: { name: 'Trade night', level: 3, cost: 1_000, people: 12, crowd: 1.25, meets: 0.1, browse: 0.35 },
+      party: { name: 'Release party', level: 3, cost: 2_000, people: 18, crowd: 1.8, meets: 0.06, browse: 0.2 },
+      cup: { name: 'Tournament', level: 4, cost: 1_500, people: 14, crowd: 1.35, meets: 0.06, browse: 0.2 },
+    },
+    /** The hour they start, how many days ahead they can be planned, and how long a new set is worth a party. */
+    hour: 16, ahead: 14, partyDays: 10,
+    /** Share of people who come without notice, and what each day of notice adds. */
+    notice: [0.5, 0.1] as [number, number],
+    /** The same event within this many days draws fewer people, by this factor. */
+    rest: 7, tired: 0.55,
+    byDay: [0.8, 0.8, 0.85, 0.9, 1.1, 1.3, 1.1],
+    /** What players can be asked to pay for a tournament, and how that changes how many come. */
+    fees: [300, 500, 800], feeTurnout: [1.15, 1, 0.65], playersPerPrize: 2,
+    /** How much more people at an event pay for packs, on top of what customers usually do. */
+    keen: 0.15,
+    /** Cards people bring to a trade night, for each of them, and the most who wait at the counter then. */
+    bring: 1, tradeSellers: 6,
+    /** Regulars: how many there can be by level, how fast the player meets them, and how often each comes by. */
+    mostRegulars: [0, 0, 0, 5, 8], meetADay: 0.07, visitsAWeek: 2, regularsCome: 0.4,
+    /** What they pay against the guide without a heart, and what each heart adds. */
+    pays: [1.2, 0.05] as [number, number], buys: 0.6,
+    /** The chance they ask for a card when nothing in the case suits them, and what such cards are worth, by level. */
+    asks: 0.5, mostWishes: 3, wishDays: 14, wishes: [[0, 0], [0, 0], [0, 0], [200, 2_000], [300, 6_000]] as [number, number][],
+    /** Days between big tournaments on average, how early people hear, and the last days in which prices climb each day. */
+    cupEvery: 30, cupNotice: 14, cupBuild: 12, cupPull: 0.022,
+  },
+
   /** Loans, in cents. Limits are by reputation level. */
   loans: {
     limits: [0, 0, 0, 40_000, 100_000], smallest: 5_000, weeks: 8,

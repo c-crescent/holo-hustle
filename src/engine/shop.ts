@@ -2,6 +2,7 @@
 import { BY_ID, out, SETS, type CardSet } from './catalog';
 import { nextPayment, overdue } from './bank';
 import { CONFIG as C } from './config';
+import { eventCrowd, forWish, newClub, planned, prizes, readClub, spare, today, turnout, type Club } from './community';
 import { caught } from './fakes';
 import { worth } from './grading';
 import { credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
@@ -37,6 +38,7 @@ export interface Shop {
   repeat: Record<string, number>;
   asks: Ask[];
   counter: Counter;
+  club: Club;
   visits: Visit[];
   /** The campaign that is running. */
   ad?: { kind: AdKind; ends: number };
@@ -133,7 +135,7 @@ export function signLease(g: Game): Refusal {
   g.shop = {
     rentDue: g.hour + 168, owes: 0, opens: 10, closes: 19, back: perSet(0), loose: perSet(0), taken: 0, orders: [], supply: boxes(g), repeat: perSet(0),
     shelves: out(g).stocked.slice(-S.shelves).map(s => ({ set: s.id, kind: 'pack', left: 0, percent: S.percent })),
-    asks: [], counter: newCounter(), visits: [], today: emptyTally(), days: [],
+    asks: [], counter: newCounter(), club: newClub(), visits: [], today: emptyTally(), days: [],
   };
   note(g, 'shop', 'Signed the lease on your shop', -(S.deposit + S.rent));
   return null;
@@ -261,7 +263,8 @@ export function seen(g: Game, shelf: number, outcome: Outcome, cents = 0): void 
   if (visits.length > 12) visits.shift();
 }
 
-function customer(g: Game, s: Shop): void {
+/** Someone who came in. `keen` is how much more than usual they pay, for people at an event. */
+export function customer(g: Game, s: Shop, keen = 0): void {
   s.today.visitors++;
   const kind: Kind = rand(g) < S.boxBuyers * (ad(g)?.boxes ?? 1) ? 'box' : 'pack', wish = pick(g, setsFor(g, s)).id;
   const stocked = (x: Shelf) => x.kind === kind && x.left > 0;
@@ -274,7 +277,7 @@ function customer(g: Game, s: Shop): void {
     if (kind === 'pack') seen(g, Math.max(0, s.shelves.findIndex(x => x.set === wish)), 'empty');
     return;
   }
-  const x = s.shelves[at], price = shelfPrice(g, x), most = guideFor(g, x.set, kind) * (S.pays[0] + S.pays[1] * normal(g));
+  const x = s.shelves[at], price = shelfPrice(g, x), most = guideFor(g, x.set, kind) * (S.pays[0] + keen + S.pays[1] * normal(g));
   if (price <= most) {
     const count = kind === 'box' ? 1 : Math.min(x.left, 1 + Math.floor(rand(g) ** 2 * S.mostPacks));
     sold(g, x, count, price * count);
@@ -293,12 +296,12 @@ function customer(g: Game, s: Shop): void {
 }
 
 /** How busy this hour is, as a share of an ordinary day. */
-export const crowd = (g: Game) => ((S.byHour[hourOf(g.hour) - 9] ?? 0) / 9) * S.byDay[Math.floor(g.hour / 24) % 7] * (ad(g)?.crowd ?? 1);
+export const crowd = (g: Game) => ((S.byHour[hourOf(g.hour) - 9] ?? 0) / 9) * S.byDay[Math.floor(g.hour / 24) % 7] * (ad(g)?.crowd ?? 1) * eventCrowd(g);
 
 /** How many people walk by and come in, at this hour of the week. */
 export function traffic(g: Game, s: Shop): number {
   const day = Math.floor(g.hour / 24) % 7, variety = new Set(s.shelves.filter(x => x.left > 0).map(x => `${x.set} ${x.kind}`)).size;
-  return S.customers * (S.byHour[hourOf(g.hour) - 9] ?? 0) * S.byDay[day] * (S.variety[0] + S.variety[1] * variety) * (ad(g)?.crowd ?? 1);
+  return S.customers * (S.byHour[hourOf(g.hour) - 9] ?? 0) * S.byDay[day] * (S.variety[0] + S.variety[1] * variety) * (ad(g)?.crowd ?? 1) * eventCrowd(g);
 }
 
 /** One hour in the shop. */
@@ -345,7 +348,7 @@ export function runShop(g: Game): void {
   }
 }
 
-export type Need = { kind: 'owed' } | { kind: 'rent' } | { kind: 'asks' } | { kind: 'empty' | 'low'; shelf: number; set: string };
+export type Need = { kind: 'owed' } | { kind: 'rent' } | { kind: 'asks' } | { kind: 'wish'; regular: number } | { kind: 'prizes'; day: number; packs: number } | { kind: 'empty' | 'low'; shelf: number; set: string };
 /** What the player should look at, most pressing first. */
 export function needs(g: Game): Need[] {
   const s = g.shop;
@@ -357,6 +360,10 @@ export function needs(g: Game): Need[] {
   for (const { x, shelf } of thin) if (!x.left) all.push({ kind: 'empty', shelf, set: x.set });
   if (!s.owes && g.cash < bills(g, 72)) all.push({ kind: 'rent' });
   if (s.asks.length + s.counter.sellers.length) all.push({ kind: 'asks' });
+  const cup = [0, 1, 2, 3].map(n => planned(g, today(g) + n)).find(p => p?.kind === 'cup'), need = cup && prizes(turnout(g, cup) * 1.2);
+  if (cup && need! > spare(s)) all.push({ kind: 'prizes', day: cup.day, packs: need! });
+  const wish = s.club.regulars.find(r => forWish(g, r));
+  if (wish) all.push({ kind: 'wish', regular: wish.id });
   // Low means it would sell out before a new box could arrive.
   for (const { x, shelf } of thin) if (x.left && (x.left * days) / Math.max(1, week.by[`${x.set} ${x.kind}`]?.sold ?? 0) <= C.deliveryDays[1] && s.days.length >= 2) all.push({ kind: 'low', shelf, set: x.set });
   return all;
@@ -459,7 +466,7 @@ export function readShop(x: unknown, hour: number): Shop | undefined {
     back: counts(x.back, 0), loose: counts(x.loose, 0), taken: whole(x.taken) ? x.taken : 0, supply: counts(x.supply, 0), repeat: counts(x.repeat, 0),
     orders: list(x.orders).filter((o): o is Shop['orders'][number] => isObject(o) && known(o.set) && whole(o.arrives)),
     asks: list(x.asks).filter((a): a is Ask => isObject(a) && known(a.set) && [a.id, a.cash, a.limit, a.patience, a.ends].every(whole) && typeof a.from === 'string' && typeof a.said === 'string'),
-    counter: readCounter(x.counter),
+    counter: readCounter(x.counter), club: readClub(x.club),
     visits: list(x.visits).filter((v): v is Visit => isObject(v) && [v.id, v.hour, v.shelf, v.cents].every(whole) && typeof v.outcome === 'string'),
     ...(isObject(x.ad) && AD_KINDS.includes(x.ad.kind) && whole(x.ad.ends) && { ad: { kind: x.ad.kind, ends: x.ad.ends } }),
     today: tally(x.today) ?? emptyTally(), days: list(x.days).map(tally).filter(d => d !== null).slice(-DAYS_KEPT),

@@ -6,6 +6,7 @@ import { Art } from './Art';
 import { day, money } from './format';
 import { act } from './store';
 import { Heading } from './Tile';
+import { Coming } from './Events';
 import { Weeks } from './Today';
 import { useKept } from './view';
 
@@ -19,7 +20,7 @@ export function Progress({ g, onFind, onSettings }: { g: Game; /** Looks for a c
     <div class="seg three" role="group" aria-label="Parts of this page">{(Object.keys(PARTS) as Part[]).map(id => <button key={id} aria-pressed={part === id} onClick={() => setPart(id)}>{PARTS[id]}</button>)}</div>
     {part === 'goals' && <div class="scroll"><Goals g={g} /></div>}
     {part === 'sets' && <Sets g={g} onFind={onFind} />}
-    {part === 'history' && <><Weeks g={g} /><div class="scroll">{g.log.length ? <ul class="log">{g.log.map((e, i) => (
+    {part === 'history' && <><div class="small-only" style={{ placeContent: 'stretch' }}><Coming g={g} /></div><Weeks g={g} /><div class="scroll">{g.log.length ? <ul class="log">{g.log.map((e, i) => (
       <li key={g.log.length - i}><span>{day(e.hour)}</span><span>{e.text}</span><b class={e.cents > 0 ? 'up' : ''}>{e.cents ? (e.cents > 0 ? '+' : '') + money(e.cents) : ''}</b></li>
     ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}</div></>}
   </>;

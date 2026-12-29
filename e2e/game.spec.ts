@@ -747,6 +747,37 @@ test('the bottom bar keeps its height when the next goal is $10,000', async ({ p
   expect((await page.locator('.player').boundingBox())!.height).toBe(before);
 });
 
+test('plan a trade night, hold it, and sell a regular the card they want', async ({ page }) => {
+  await openRich(page, save => { save.hour = 24 * 3 + 9; save.listings = []; save.auctions = []; save.offers = []; });
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease/ }).click();
+  await page.locator('.parts').getByRole('button', { name: 'Events' }).click();
+  await expect(page.locator('.events')).toContainText('Nobody yet.');
+  const tomorrow = page.locator('.month button').first();
+  await tomorrow.click();
+  await page.locator('.ads li', { hasText: 'Trade night' }).getByRole('button', { name: 'Plan it' }).click();
+  await expect(tomorrow).toContainText('Yours');
+  await expect(page.locator('.events .coming')).toContainText('Trade night');
+  await page.getByRole('button', { name: '1×' }).click();
+  await expect(page.locator('.events .coming li', { hasText: 'Trade night' })).toHaveCount(0, { timeout: 25_000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await tab(page, 'Progress').click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.locator('.log').getByText(/^Trade night: \d+ people came$/)).toBeVisible();
+
+  const save = JSON.parse(await stored(page)), id = save.nextId + 50;
+  save.shop.club.regulars = [{ id, name: 'mall_kid7', taste: { holo: true }, visits: 3, hearts: 2, wish: { product: 'base1-4', cents: 6000, ends: save.hour + 200 } }];
+  save.items = [{ id: id + 1, product: 'base1-4', condition: 0.8, cost: 100, arrives: 0 }]; save.shop.asks = []; save.shop.counter.sellers = [];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  await page.locator('.parts').getByRole('button', { name: 'Events' }).click();
+  await expect(page.locator('.regulars')).toContainText('Looking for Charizard');
+  await page.getByRole('button', { name: 'Sell yours' }).click();
+  await expect(page.locator('.wish')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Sold to mall_kid7 for $60.00');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('sell single cards from the case, and buy a collection', async ({ page }) => {
   await openRich(page);
   await tab(page, /^Shop/).click();

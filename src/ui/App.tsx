@@ -92,7 +92,7 @@ export function App() {
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
-          {tab === 'shop' && <Shop g={g} speed={speed} sel={sel} onPick={setSel} />}
+          {tab === 'shop' && <Shop g={g} speed={speed} sel={sel} onPick={setSel} onFind={name => { searchMarket(name); setTab('market'); }} />}
           {tab === 'progress' && <Progress g={g} onFind={name => { searchMarket(name); setTab('market'); }} onSettings={shop ? () => setTab('settings') : undefined} />}
           {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); setSeenFortune(won); setSeenBroke(store.game.bankruptAt); }} />}
         </div>

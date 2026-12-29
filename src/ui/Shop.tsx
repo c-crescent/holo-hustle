@@ -12,19 +12,20 @@ import { Art } from './Art';
 import { Bank } from './Bank';
 import { Case, SellerCard } from './Case';
 import type { Selection } from './Detail';
+import { Events } from './Events';
 import { Floor } from './Floor';
-import { clock, inDays, money, parseMoney, timeLeft } from './format';
+import { clock, day, inDays, money, parseMoney, timeLeft } from './format';
 import { act } from './store';
 import { Heading } from './Tile';
 import { useKept } from './view';
 
 const S = CONFIG.shop;
 const PERCENTS = [80, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150];
-const PARTS = { shelves: 'Shelves', stock: 'Stock', case: 'Case', offers: 'Offers', results: 'Results', lease: 'Manage' } as const;
+const PARTS = { shelves: 'Shelves', stock: 'Stock', case: 'Case', offers: 'Offers', events: 'Events', results: 'Results', lease: 'Manage' } as const;
 type Part = keyof typeof PARTS;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function Shop({ g, speed, sel, onPick }: { g: Game; speed: number; sel: Selection | null; onPick: (x: Selection | null) => void }) {
+export function Shop({ g, speed, sel, onPick, onFind }: { g: Game; speed: number; sel: Selection | null; onPick: (x: Selection | null) => void; onFind: (name: string) => void }) {
   const s = g.shop, [part, setPart] = useKept<Part>('shop.part', 'stock', Object.keys(PARTS)), [chosen, choose] = useState<number | null>(null);
   const toShelf = (i: number) => { choose(i); setPart('shelves'); };
   if (!s) return <Pitch g={g} onSigned={() => setPart('stock')} />;
@@ -44,6 +45,7 @@ export function Shop({ g, speed, sel, onPick }: { g: Game; speed: number; sel: S
       {part === 'stock' && <Stock g={g} s={s} />}
       {part === 'case' && <Case g={g} s={s} sel={sel} onPick={onPick} />}
       {part === 'offers' && <Asks g={g} s={s} />}
+      {part === 'events' && <Events g={g} s={s} onFind={onFind} />}
       {part === 'results' && <Results s={s} />}
       {part === 'lease' && <Lease g={g} s={s} />}
     </div>
@@ -92,6 +94,8 @@ function Notice({ g, s, onPart, onShelf }: { g: Game; s: TheShop; onPart: (p: Pa
     if (x.kind === 'owed') return `You owe ${money(overdue(g))}. You go bankrupt in ${inDays(graceLeft(g) ?? 0)}.`;
     if (x.kind === 'rent') return `Bills of ${money(bills(g, 72))} are due within 3 days, and you’re ${money(bills(g, 72) - g.cash)} short.`;
     if (x.kind === 'asks') return s.asks.length + s.counter.sellers.length === 1 ? 'Someone is waiting to make a deal.' : `${s.asks.length + s.counter.sellers.length} people are waiting to make a deal.`;
+    if (x.kind === 'wish') { const r = s.club.regulars.find(o => o.id === x.regular)!; return `${r.name} wants your ${BY_ID.get(r.wish!.product)!.name} for ${money(r.wish!.cents)}.`; }
+    if (x.kind === 'prizes') return `The tournament on ${day(x.day * 24)} needs about ${x.packs} packs for prizes.`;
     return x.kind === 'empty' ? `Shelf ${x.shelf + 1} is empty, and no ${name(x.set)} boxes are on the way.` : `Shelf ${x.shelf + 1} will be empty soon, and no ${name(x.set)} boxes are on the way.`;
   };
   const button = (label: string, go: () => void, off = false) => <button class="chip" disabled={off} onClick={go}>{label}</button>;
@@ -100,6 +104,8 @@ function Notice({ g, s, onPart, onShelf }: { g: Game; s: TheShop; onPart: (p: Pa
   return <div class="notice" data-kind={n?.kind}><p>{n ? says(n) : 'Nothing needs your attention.'}{all.length > 1 && <span class="muted more"> {all.length - 1} more to look at.</span>}</p>
     {n?.kind === 'owed' && button(`Pay ${money(Math.min(g.cash, overdue(g)))}`, () => act(payOverdue(g)), !g.cash)}
     {n?.kind === 'asks' && button('See offers', () => onPart('offers'))}
+    {n?.kind === 'wish' && button('See regulars', () => onPart('events'))}
+    {n?.kind === 'prizes' && button('See stock', () => onPart('stock'))}
     {(n?.kind === 'empty' || n?.kind === 'low') && box(n.set, n.shelf)}
   </div>;
 }

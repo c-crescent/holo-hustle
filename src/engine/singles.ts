@@ -137,10 +137,10 @@ function draw(g: Game, mix: Partial<Record<Rarity, number>>): { product: string 
 }
 
 /** Someone brings one card. Cheap ones follow the player's rule. Good ones are worth a talk. */
-function oneCard(g: Game, c: Counter): void {
+export function oneCard(g: Game, c: Counter, most = S.mostSellers): void {
   const card = draw(g, S.brings), guide = guidePrice(g, card.product), p = BY_ID.get(card.product)!;
   if (guide >= S.talk) {
-    if (c.sellers.length >= S.mostSellers) return;
+    if (c.sellers.length >= most) return;
     const cash = Math.round(guide * between(g, ...(card.fake ? C.fakes.sale : [0.7, 0.95] as [number, number])));
     c.sellers.push({ id: g.nextId++, from: stranger(g), cards: [card], shown: 1, cash, limit: Math.round(cash * between(g, 0.78, 0.92)), patience: 3, said: `Would you buy my ${p.name}?`, ends: g.hour + 48 });
     return;

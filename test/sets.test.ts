@@ -36,6 +36,7 @@ it('brings a new set to the shop, with prices that start high and settle', () =>
   const cards = out(g).products.filter(p => p.set === fourth.id && p.rarity !== 'pack'), sum = () => cards.reduce((n, p) => n + guidePrice(g, p.id), 0), first = sum();
   expect(buyPacks(g, fourth.id, 1)).toBeNull();
   expect(restore(serialize(g))).toEqual(g);
+  g.cup = { name: '', type: '', day: 1e6 };   // no tournament, which would push prices up again
   for (let h = 0; h < 24 * 60; h++) step(g);
   expect(sum()).toBeLessThan(first * 0.95);
   expect(g.listings.some(l => BY_ID.get(l.product)!.set === fourth.id)).toBe(true);
