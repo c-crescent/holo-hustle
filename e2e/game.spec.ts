@@ -14,7 +14,7 @@ const test = base.extend<{ errors: string[] }>({
 });
 
 const rows = (page: Page) => page.locator('.list .row');
-const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });
+const tab = (page: Page, name: string | RegExp) => page.getByRole('navigation').getByRole('button', { name });
 const stored = (page: Page) => page.evaluate(k => localStorage.getItem(k)!, KEY);
 /** Opens the game with this text as the saved game. */
 async function openWith(page: Page, save: string) {
@@ -43,9 +43,9 @@ test('buy a card, wait for it, sell it, and keep the game after a reload', async
   await tab(page, 'History').click();
   await expect(page.getByText(/^Sold /).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Pause' }).click();
-  const cash = await page.locator('.purse b').first().textContent();
+  const cash = await page.locator('.player .purse b').first().textContent();
   await page.reload();
-  await expect(page.locator('.purse b').first()).toHaveText(cash!);
+  await expect(page.locator('.player .purse b').first()).toHaveText(cash!);
 });
 
 test('nothing is wider than the screen', async ({ page }) => {
@@ -67,7 +67,7 @@ test('a save from before a card set existed still opens', async ({ page }) => {
   const save = JSON.parse(await stored(page));
   for (const id in save.markets) if (id.startsWith('base3')) delete save.markets[id];
   await openWith(page, JSON.stringify(save));
-  await expect(tab(page, 'My cards (1)')).toBeVisible();
+  await expect(tab(page, 'My cards 1')).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
 });
 
@@ -75,17 +75,18 @@ test('a backup can be downloaded and loaded, and a wrong file changes nothing', 
   await page.goto('/');
   await buyFirst(page);
   await page.getByRole('button', { name: 'Close details' }).click();
-  await page.getByText('Back up or move your game').click();
+  await tab(page, 'Settings').click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
   const path = await file.path();
   await page.getByRole('button', { name: 'Start a new game' }).click();
   await page.getByRole('button', { name: 'Yes, start again' }).click();
-  await expect(tab(page, 'My cards (0)')).toBeVisible();
+  await expect(tab(page, /^My cards$/)).toBeVisible();
+  await tab(page, 'Settings').click();
   await page.getByLabel('Or paste a copied one').fill('hello');
   await page.getByRole('button', { name: 'Load pasted backup' }).click();
   await expect(page.getByRole('status')).toContainText('unchanged');
   await page.getByLabel(/^Load a backup file/).setInputFiles(path);
-  await expect(tab(page, 'My cards (1)')).toBeVisible();
+  await expect(tab(page, 'My cards 1')).toBeVisible();
 });
 
 test('a second tab takes over without overwriting the first', async ({ page, context }) => {
@@ -95,6 +96,51 @@ test('a second tab takes over without overwriting the first', async ({ page, con
   await buyFirst(other);
   await expect(page.getByText('Playing in another tab')).toBeVisible();
   await page.getByRole('button', { name: 'Play here instead' }).click();
-  await expect(tab(page, 'My cards (1)')).toBeVisible();
+  await expect(tab(page, 'My cards 1')).toBeVisible();
   await expect(other.getByText('Playing in another tab')).toBeVisible();
+});
+
+test('open two packs, one card at a time and then all at once', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page));
+  save.items = [1, 2].map(n => ({ id: save.nextId + n, product: `base${n}-pack`, condition: 1, cost: 400, arrives: 0 }));
+  await openWith(page, JSON.stringify(save));
+  await tab(page, 'My cards 2').click();
+  await rows(page).first().click();
+  await page.getByRole('button', { name: '1×' }).click();
+  await page.getByRole('button', { name: 'Open this pack' }).click();
+  for (let i = 1; i <= 11; i++) {
+    await expect(page.getByText(`Card ${i} of 11`)).toBeVisible();
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByRole('heading', { name: /^Your pack is worth/ })).toBeVisible();
+  await expect(page.locator('.pulls li')).toHaveCount(11);
+  await page.getByRole('button', { name: 'Open another (1 left)' }).click();
+  await page.getByRole('button', { name: 'Skip to the end' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(tab(page, 'My cards 22')).toBeVisible();
+  await expect(page.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('listings stay put while the clock runs, until the player asks for new ones', async ({ page }) => {
+  await page.goto('/');
+  const names = () => page.locator('.list .name').allTextContents();
+  const before = await names();
+  await page.getByRole('button', { name: '8×' }).click();
+  const more = page.getByRole('button', { name: /^Show \d+ new$/ });
+  await expect(more).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  expect(await names()).toEqual(before);
+  await more.click();
+  await expect(page.getByRole('button', { name: 'Up to date' })).toBeVisible();
+  expect(await names()).not.toEqual(before);
+});
+
+test('searching from any page shows matching listings', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'History').click();
+  await page.getByLabel('Search the market').fill('booster');
+  await expect(page.getByRole('heading', { name: 'Results for “booster”' })).toBeVisible();
+  for (const name of await page.locator('.list .name').allTextContents()) expect(name).toContain('booster');
 });

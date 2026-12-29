@@ -95,7 +95,7 @@ setInterval(() => {
   const before = store.game.log[0], won = store.game.wonAt;
   for (; owed >= 1; owed--) step(store.game);
   const top = store.game.log[0];
-  if (top !== before && top.kind === 'sold') say(top.text);
+  if (top !== before && (top.kind === 'sold' || top.kind === 'arrived')) say(top.text);
   if (won === null && store.game.wonAt !== null) store.speed = 0;
   if (now - lastSave > 1000) save();
   changed();

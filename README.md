@@ -2,7 +2,7 @@
 
 A free, open-source browser game about dealing trading cards. It is 1999, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
 
-**Status:** early. You can buy and sell on the simulated marketplace. Pack opening and offers come next.
+**Status:** early. You can buy and sell on the simulated marketplace and open packs. Offers come next.
 
 ## First version
 
@@ -34,6 +34,7 @@ npm run test:browser  # play the built game in Chromium (first: npx playwright i
 
 - Card names, set lists and art links come from [TCGdex](https://tcgdex.dev). Art is loaded by link and is not stored in this repository.
 - Relative card values are based on TCGplayer prices published by [TCGCSV](https://tcgcsv.com). The 1999 prices in the game are invented.
+- The typeface is [Figtree](https://github.com/erikdkennedy/figtree), under the SIL Open Font License.
 
 ## License and rights
 

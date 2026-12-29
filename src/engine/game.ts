@@ -38,7 +38,7 @@ export interface Listing {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
 
 export interface Game extends HasRng {
   version: 1;
@@ -50,6 +50,8 @@ export interface Game extends HasRng {
   log: Entry[];
   nextId: number;
   wonAt: number | null;
+  packsOpened: number;
+  holosPulled: number;
 }
 
 const PLAYER = 'You';
@@ -86,7 +88,7 @@ export const newMarket = (cents: number): Market =>
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
-    log: [], nextId: 1, wonAt: null,
+    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0,
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   // Give every product a past, so charts and the listings page are full from the first minute.
@@ -198,6 +200,34 @@ export function buy(g: Game, listingId: number): Refusal {
   });
   note(g, 'bought', `Bought ${BY_ID.get(l.product)!.name}`, -l.cents);
   return null;
+}
+
+/** Opens a sealed pack. Returns its cards in reveal order, with the rare last, or why it was refused. */
+export function openPack(g: Game, itemId: number): Item[] | string {
+  const pack = g.items.find(x => x.id === itemId), p = pack && BY_ID.get(pack.product)!;
+  if (!pack || p?.rarity !== 'pack') return 'You don’t have that pack any more.';
+  if (pack.arrives > g.hour) return 'It hasn’t arrived yet.';
+  g.packsOpened++;
+  const due = g.packsOpened === C.protectedPacks && g.holosPulled === 0;
+  const holo = rand(g) < C.pack.holoChance || due;
+  if (holo) g.holosPulled++;
+
+  const draw = (rarity: Rarity, count: number) => {
+    const pool = byRarity[rarity].filter(c => c.set === p.set);
+    return Array.from({ length: count }, () => pool.splice(Math.floor(rand(g) * pool.length), 1)[0]);
+  };
+  const cards = [...draw('common', C.pack.common), ...draw('uncommon', C.pack.uncommon), ...draw(holo ? 'holo' : 'rare', 1)];
+
+  // Split what the pack cost by what each card is worth, so profit on every card stays honest.
+  let cost = pack.cost, worth = cards.reduce((sum, c) => sum + guidePrice(g, c.id), 0);
+  const pulled = cards.map((c): Item => {
+    const value = guidePrice(g, c.id), share = Math.round((cost * value) / worth);
+    cost -= share; worth -= value;
+    return { id: g.nextId++, product: c.id, condition: between(g, 0.6, 1), cost: share, arrives: g.hour };
+  });
+  g.items = [...g.items.filter(x => x !== pack), ...pulled];
+  note(g, 'opened', `Opened ${p.name}, with ${cards[cards.length - 1].name}`, 0);
+  return pulled;
 }
 
 export function sell(g: Game, itemId: number, cents: number): Refusal {

@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'preact/hooks';
+import { BY_ID } from '../engine/catalog';
+import { guidePrice, type Game, type Item } from '../engine/game';
+import { Art } from './Art';
+import { money, RARITY } from './format';
+
+/** Shows the cards from a pack one at a time, then all of them together. */
+export function Reveal({ g, cards, paid, onOpen, onClose }:
+  { g: Game; cards: Item[]; paid: number; onOpen: (itemId: number) => void; onClose: () => void }) {
+  const [at, setAt] = useState(0);
+  const products = cards.map(c => BY_ID.get(c.product)!), done = at >= cards.length;
+  const worth = cards.reduce((sum, c) => sum + guidePrice(g, c.product), 0);
+  const waiting = g.items.filter(x => BY_ID.get(x.product)!.rarity === 'pack' && x.arrives <= g.hour);
+
+  // Fetch the pictures ahead of time, so each card is there when it turns over.
+  useEffect(() => { for (const p of products) if (p.art) new Image().src = `${p.art}/high.webp`; }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') done ? onClose() : setAt(cards.length); };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [done, onClose]);
+
+  if (done) return (
+    <div class="veil"><div class="reveal" role="dialog" aria-modal="true" aria-label="Pack opened">
+      <h2>Your pack is worth {money(worth)}</h2>
+      <p>You paid {money(paid)} for it. The cards are in your binder.</p>
+      <ul class="pulls">{products.map(p => (
+        <li key={p.id}><div class={`frame ${p.rarity}`}><Art p={p} /></div>{money(guidePrice(g, p.id))}</li>
+      ))}</ul>
+      <div class="reveal-buttons">
+        {waiting.length > 0 && <button class="secondary" onClick={() => onOpen(waiting[0].id)}>Open another ({waiting.length} left)</button>}
+        <button class="primary" ref={focus} onClick={onClose}>Done</button>
+      </div>
+    </div></div>
+  );
+
+  const p = products[at];
+  return (
+    <div class="veil"><div class="reveal" role="dialog" aria-modal="true" aria-label="Opening a pack">
+      <p>Card {at + 1} of {cards.length}</p>
+      <div key={at} class={`frame reveal-card ${p.rarity}`}><Art p={p} big /></div>
+      <div aria-live="polite">
+        <h2>{p.name}</h2>
+        <p>{RARITY[p.rarity]}, guide price {money(guidePrice(g, p.id))}</p>
+      </div>
+      <button class="primary" ref={focus} onClick={() => setAt(at + 1)}>{at + 1 < cards.length ? 'Next card' : 'See all cards'}</button>
+      <button class="link" style={{ visibility: at + 1 < cards.length ? 'visible' : 'hidden' }} onClick={() => setAt(cards.length)}>Skip to the end</button>
+    </div></div>
+  );
+}
+
+/** Moves keyboard focus to the main button when it first appears. */
+const focus = (el: HTMLButtonElement | null) => el?.focus();

@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
 import type { Product } from '../engine/catalog';
 
-const TYPE: Record<string, string> = {
+export const TYPE: Record<string, string> = {
   Grass: '#4c8c3f', Fire: '#d4502a', Water: '#2f79b5', Lightning: '#d9a514', Psychic: '#8a4f9e',
   Fighting: '#a0603a', Colorless: '#8b8579', Trainer: '#55657a', Energy: '#3f4552',
 };
-const PACK: Record<string, string> = { base1: '#c9442f', base2: '#3b7d46', base3: '#3a6f94' };
+export const PACK: Record<string, string> = { base1: '#c9442f', base2: '#3b7d46', base3: '#3a6f94' };
 
 // Images that failed once this session, so lists don't keep retrying them.
 const failed = new Set<string>();

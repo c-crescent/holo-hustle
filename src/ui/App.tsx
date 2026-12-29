@@ -1,79 +1,96 @@
+import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import { guidePrice, isMine, myListings, netWorth, type Game } from '../engine/game';
+import { guidePrice, isMine, myListings, openPack, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
+import { Backup } from './Backup';
 import { Detail, type Selection } from './Detail';
 import { ago, day, fullDay, inDays, money, RARITY } from './format';
-import { Backup } from './Backup';
-import { playHere, restart, setSpeed, useStore } from './store';
+import { Icon, type IconName } from './Icon';
+import { Player } from './Player';
+import { Reveal } from './Reveal';
+import { act, playHere, restart, setSpeed, useStore } from './store';
 
-type Tab = 'market' | 'cards' | 'selling' | 'history';
+type Tab = 'market' | 'cards' | 'selling' | 'history' | 'settings';
 type Pick = (s: Selection) => void;
-const SPEEDS: [number, string][] = [[0, 'Pause'], [1, '1×'], [3, '3×'], [8, '8×']];
+
+const isPack = (product: string) => BY_ID.get(product)!.rarity === 'pack';
+/** Everything owned: packs first, then the most valuable cards. */
+const binder = (g: Game) => [...g.items].sort((a, b) =>
+  Number(isPack(b.product)) - Number(isPack(a.product)) || guidePrice(g, b.product) - guidePrice(g, a.product));
+const where = (g: Game, it: Item) =>
+  it.arrives > g.hour ? `In the post, arrives ${day(it.arrives)}` : isPack(it.product) ? 'Ready to open' : 'In your binder';
 
 export function App() {
   const { game: g, speed, message, elsewhere } = useStore();
   const [tab, setTab] = useState<Tab>('market');
+  const [search, setSearch] = useState('');
   const [sel, setSel] = useState<Selection | null>(null);
-  const [asking, setAsking] = useState(false);
   const [seenWin, setSeenWin] = useState(g.wonAt !== null);
-  const worth = netWorth(g), selling = myListings(g);
-  const tabs: [Tab, string][] = [
-    ['market', 'Marketplace'], ['cards', `My cards (${g.items.length})`],
-    ['selling', `Selling (${selling.length}/${CONFIG.listingSlots})`], ['history', 'History'],
+  const [pulled, setPulled] = useState<{ cards: Item[]; paid: number; speed: number } | null>(null);
+  // The clock waits while a pack is being opened, then carries on at the speed it had.
+  const open = (itemId: number) => {
+    const paid = g.items.find(x => x.id === itemId)?.cost ?? 0, cards = openPack(g, itemId);
+    if (typeof cards === 'string') return void act(cards);
+    act(null);
+    setPulled({ cards, paid, speed: pulled?.speed ?? speed });
+    setSpeed(0); setSel(null); setTab('cards');
+  };
+  const tabs: [Tab, string, IconName, number?][] = [
+    ['market', 'Market', 'market'], ['cards', 'My cards', 'cards', g.items.length],
+    ['selling', 'Selling', 'tag', myListings(g).length], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
   ];
 
   return <>
-    <header>
-      <div class="bar">
+    <div class="app" data-detail={sel ? '' : undefined}>
+      <div class="side">
         <h1>Holo Hustle</h1>
-        <div class="clock">
-          <span class="date">{fullDay(g.hour)}</span>
-          <div class="speeds" role="group" aria-label="Game speed">
-            {SPEEDS.map(([s, label]) => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{label}</button>)}
-          </div>
-        </div>
-        <div class="purse">
-          <p><span>Cash</span><b>{money(g.cash)}</b></p>
-          <p><span>Cash and cards</span><b>{money(worth)}</b></p>
-          <div class="goal" role="progressbar" aria-label="Progress to $1,000" aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={Math.min(100, Math.round((worth / CONFIG.goal) * 100))}>
-            <i style={{ width: `${Math.min(100, (worth / CONFIG.goal) * 100)}%` }} />
-          </div>
-        </div>
+        <nav>{tabs.map(([id, label, icon, count]) => (
+          <button key={id} aria-current={tab === id ? 'page' : undefined} title={label} onClick={() => setTab(id)}>
+            <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
+          </button>
+        ))}</nav>
+        <section class="shelf" aria-label="Your binder">
+          <h2>Your binder</h2>
+          {g.items.length ? <ul>{binder(g).slice(0, 30).map(it => <li key={it.id}>
+            <button aria-pressed={sel?.kind === 'item' && sel.id === it.id} onClick={() => setSel({ kind: 'item', id: it.id, product: it.product })}>
+              <span class="mini"><Art p={BY_ID.get(it.product)!} /></span>
+              <span><b>{BY_ID.get(it.product)!.name}</b><small>{it.arrives > g.hour ? 'In the post' : isPack(it.product) ? 'Ready to open' : money(guidePrice(g, it.product))}</small></span>
+            </button></li>)}</ul> : <p>What you buy lands here.</p>}
+        </section>
+        <p class="legal">Unofficial fan game. See Settings.</p>
       </div>
-      <nav>{tabs.map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}</nav>
-    </header>
 
-    <main class={sel ? 'split' : ''}>
-      <div class="list">
-        {!g.log.some(e => e.kind === 'sold') && g.hour < 24 * 60 && <p class="tip">
-          <b>Turn $100 into $1,000.</b> Find something priced below its guide price, buy it, wait for it to arrive, then sell it for more.
-          Every sale costs you a 10% fee. {speed === 0 && 'The clock is paused, so take your time and press 1× to start.'}
-        </p>}
-        {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} />}
-        {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} />}
-        {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
-        {tab === 'history' && <History g={g} />}
-        <footer>
-          <p>An unofficial fan game, not affiliated with Nintendo, The Pokémon Company or Wizards of the Coast. Card art loads from <a href="https://tcgdex.dev">TCGdex</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>
-          {asking
-            ? <p>Lose this game and start again? <button class="link" onClick={() => { restart(); setSel(null); setTab('market'); setAsking(false); setSeenWin(false); }}>Yes, start again</button> <button class="link" onClick={() => setAsking(false)}>Keep playing</button></p>
-            : <button class="link" onClick={() => setAsking(true)}>Start a new game</button>}
-          <Backup onRestored={() => { setSel(null); setTab('market'); setSeenWin(true); }} />
-        </footer>
-      </div>
-      {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} />}
-    </main>
+      <main>
+        <div class="top">
+          <label class="search"><Icon name="search" />
+            <input id="search" type="search" placeholder="Search for a card or pack" aria-label="Search the market" value={search}
+              onInput={e => { setSearch(e.currentTarget.value); setTab('market'); }} />
+          </label>
+        </div>
+        <div class="page list">
+          {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => setSearch('')} />}
+          {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} />}
+          {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
+          {tab === 'history' && <History g={g} />}
+          {tab === 'settings' && <Settings onReset={won => { setSel(null); setSearch(''); setTab('market'); setSeenWin(won); }} />}
+        </div>
+      </main>
 
+      {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} onOpen={open} />}
+      <Player g={g} speed={speed} />
+    </div>
+
+    {!elsewhere && pulled && <Reveal key={pulled.cards[0].id} g={g} {...pulled} onOpen={open}
+      onClose={() => { setPulled(null); setSpeed(pulled.speed); }} />}
     <div class="toast" role="status" data-on={message ? '' : undefined}>{message}</div>
     {elsewhere && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Open in another tab">
       <h2>Playing in another tab</h2>
       <p>This tab is paused, so the two games can’t overwrite each other.</p>
       <button class="primary" autofocus onClick={() => { playHere(); setSel(null); }}>Play here instead</button>
     </div></div>}
-    {!elsewhere && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
+    {!elsewhere && !pulled && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
       <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. A shop of your own comes in a later version.</p>
       <button class="primary" autofocus onClick={() => setSeenWin(true)}>Keep playing</button>
@@ -82,78 +99,129 @@ export function App() {
 }
 
 const SORTS = {
-  new: ['Newest first', (a: Row, b: Row) => b.l.listed - a.l.listed || b.l.id - a.l.id],
-  low: ['Lowest price', (a: Row, b: Row) => a.l.cents - b.l.cents],
-  high: ['Highest price', (a: Row, b: Row) => b.l.cents - a.l.cents],
-  name: ['Name', (a: Row, b: Row) => a.name.localeCompare(b.name)],
+  new: ['Newest first', (a: Listing, b: Listing) => b.listed - a.listed || b.id - a.id],
+  low: ['Lowest price', (a: Listing, b: Listing) => a.cents - b.cents],
+  high: ['Highest price', (a: Listing, b: Listing) => b.cents - a.cents],
+  name: ['Name', (a: Listing, b: Listing) => BY_ID.get(a.product)!.name.localeCompare(BY_ID.get(b.product)!.name)],
 } as const;
-type Row = { l: Game['listings'][number]; name: string };
 
-function Market({ g, sel, onPick }: { g: Game; sel: Selection | null; onPick: Pick }) {
-  const [text, setText] = useState(''), [set, setSet] = useState(''), [rarity, setRarity] = useState('');
+function Market({ g, sel, onPick, search, clear }:
+  { g: Game; sel: Selection | null; onPick: Pick; search: string; clear: () => void }) {
+  const [set, setSet] = useState(''), [rarity, setRarity] = useState('');
   const [sort, setSort] = useState<keyof typeof SORTS>('new'), [afford, setAfford] = useState(false);
-  const words = useMemo(() => text.trim().toLowerCase(), [text]);
-  const rows = g.listings
-    .map(l => ({ l, p: BY_ID.get(l.product)!, name: BY_ID.get(l.product)!.name }))
-    .filter(({ l, p }) => !isMine(l) && (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set)
-      && (!rarity || p.rarity === rarity) && (!afford || l.cents <= g.cash))
-    .sort(SORTS[sort][1]);
+  const [loads, setLoads] = useState(0);
+  const words = search.trim().toLowerCase(), plain = !words && !set && !rarity && !afford;
+  const matches = (l: Listing) => {
+    const p = BY_ID.get(l.product)!;
+    return !isMine(l) && (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set)
+      && (!rarity || p.rarity === rarity) && (!afford || l.cents <= g.cash);
+  };
+  // The page holds still while the clock runs, so nothing moves under the pointer.
+  // New listings wait behind a button, and ones that are gone stay in place, dimmed.
+  const { shown, upTo } = useMemo(
+    () => ({ shown: g.listings.filter(matches).sort(SORTS[sort][1]), upTo: g.nextId }),
+    [g, words, set, rarity, sort, afford, loads]);
+  const live = new Set(g.listings), waiting = g.listings.filter(l => l.id >= upTo && matches(l)).length;
+  const tile = (l: Listing) => (
+    <Tile key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} product={l.product} gone={!live.has(l)}
+      badge={g.hour - l.listed < 12 ? 'New' : undefined} onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
+      price={money(l.cents)} note={`Guide ${money(guidePrice(g, l.product))}`} />
+  );
+  const packs = plain && sort === 'new' ? shown.filter(l => isPack(l.product)) : [];
+
   return <>
     <div class="filters">
-      <input id="search" type="search" placeholder="Search listings" aria-label="Search listings" value={text} onInput={e => setText(e.currentTarget.value)} />
-      <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>
-        <option value="">All sets</option>{SETS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
+      <div class="chips" role="group" aria-label="Set">
+        {[{ id: '', name: 'All sets' }, ...SETS].map(s => <button key={s.id} class="chip" aria-pressed={set === s.id} onClick={() => setSet(s.id)}>{s.name}</button>)}
+      </div>
       <select id="rarity" aria-label="Rarity" value={rarity} onChange={e => setRarity(e.currentTarget.value)}>
         <option value="">Cards and packs</option>{(Object.keys(RARITY) as Rarity[]).map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
       </select>
       <select id="sort" aria-label="Sort by" value={sort} onChange={e => setSort(e.currentTarget.value as keyof typeof SORTS)}>
         {Object.entries(SORTS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
       </select>
-      <label class="check"><input id="afford" type="checkbox" checked={afford} onChange={e => setAfford(e.currentTarget.checked)} /> I can afford</label>
+      <button class="chip" aria-pressed={afford} onClick={() => setAfford(!afford)}>I can afford</button>
     </div>
-    {rows.length ? <ul class="rows">{rows.map(({ l, p }) => (
-      <RowButton key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} product={p.id}
-        fresh={g.hour - l.listed < 12} onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
-        sub={`${l.seller}, listed ${ago(g.hour - l.listed)}`} price={money(l.cents)} note={`Guide ${money(guidePrice(g, p.id))}`} />
-    ))}</ul> : <p class="empty">Nothing matches. New listings appear all day, so check back or clear a filter.</p>}
+    {!g.log.some(e => e.kind === 'sold') && g.hour < 24 * 60 && <div class="tip">
+      <h2>Turn $100 into $1,000</h2>
+      <p>Find something priced below its guide price, buy it, wait for it to arrive, then sell it for more. Every sale costs you a 10% fee.
+        You can also buy sealed packs and open them. The clock starts when you press play.</p>
+    </div>}
+    {packs.length > 0 && <>
+      <Heading title="Sealed packs"><button class="more" onClick={() => setRarity('pack')}>Show all</button></Heading>
+      <ul class="tiles one-row">{packs.slice(0, 8).map(tile)}</ul>
+    </>}
+    <Heading title={words ? `Results for “${search.trim()}”` : rarity ? RARITY[rarity as Rarity] + (rarity === 'pack' ? 's' : ' cards') : 'All listings'}>
+      <button class="fresh" disabled={!waiting} onClick={() => setLoads(n => n + 1)}>{waiting ? `Show ${waiting} new` : 'Up to date'}</button>
+    </Heading>
+    {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
+      : <p class="empty">Nothing matches right now. New listings appear all day. {!plain && <button class="link"
+        onClick={() => { clear(); setSet(''); setRarity(''); setAfford(false); }}>Clear search and filters</button>}</p>}
   </>;
 }
 
-function RowButton({ product, on, fresh, sub, price, note, onClick }:
-  { product: string; on: boolean; fresh?: boolean; sub: string; price: string; note: string; onClick: () => void }) {
+const Heading = ({ title, children }: { title: string; children?: ComponentChildren }) => <div class="heading"><h2>{title}</h2>{children}</div>;
+
+function Tile({ product, on, gone, badge, price, note, sub, onClick }:
+  { product: string; on: boolean; gone?: boolean; badge?: string; price: string; note: string; sub?: string; onClick: () => void }) {
   const p = BY_ID.get(product)!;
-  return <li><button class="row" aria-pressed={on} onClick={onClick}>
-    <span class={`thumb ${p.rarity}`}><Art p={p} /></span>
-    <span class="what"><b>{p.name}</b>{fresh && <em>New</em>}<span>{p.rarity === 'pack' ? 'Sealed pack' : `${p.setName}, ${RARITY[p.rarity].toLowerCase()}`}</span><span class="sub">{sub}</span></span>
+  return <li><button class="row" aria-pressed={on} data-gone={gone ? '' : undefined} onClick={onClick}>
+    <span class={`frame ${p.rarity}`}><Art p={p} />{(gone || badge) && <em>{gone ? 'Gone' : badge}</em>}</span>
+    <b class="name">{p.name}</b>
+    <span class="sub">{sub ?? (p.rarity === 'pack' ? 'Sealed pack' : `${p.setName}, ${RARITY[p.rarity].toLowerCase()}`)}</span>
     <span class="cost"><b>{price}</b><span>{note}</span></span>
   </button></li>;
 }
 
 function Cards({ g, sel, onPick }: { g: Game; sel: Selection | null; onPick: Pick }) {
-  if (!g.items.length) return <p class="empty">You have nothing in your binder. Buy something from the marketplace and it lands here.</p>;
-  const items = [...g.items].sort((a, b) => guidePrice(g, b.product) - guidePrice(g, a.product));
-  return <ul class="rows">{items.map(it => (
-    <RowButton key={it.id} product={it.product} on={sel?.kind === 'item' && sel.id === it.id}
-      onClick={() => onPick({ kind: 'item', id: it.id, product: it.product })}
-      sub={it.arrives > g.hour ? `In the post, arrives ${day(it.arrives)}` : 'In your binder'}
-      price={money(guidePrice(g, it.product))} note={`You paid ${money(it.cost)}`} />
-  ))}</ul>;
+  const total = g.items.reduce((sum, it) => sum + guidePrice(g, it.product), 0);
+  return <>
+    <Heading title="My cards">{g.items.length > 0 && <span class="muted">Worth {money(total)}</span>}</Heading>
+    {g.items.length ? <ul class="tiles">{binder(g).map(it => (
+      <Tile key={it.id} product={it.product} on={sel?.kind === 'item' && sel.id === it.id} sub={where(g, it)}
+        onClick={() => onPick({ kind: 'item', id: it.id, product: it.product })}
+        price={money(guidePrice(g, it.product))} note={`You paid ${money(it.cost)}`} />
+    ))}</ul> : <p class="empty">You have nothing in your binder. Buy something from the market and it lands here.</p>}
+  </>;
 }
 
 function Selling({ g, sel, onPick }: { g: Game; sel: Selection | null; onPick: Pick }) {
   const mine = myListings(g);
-  if (!mine.length) return <p class="empty">You aren’t selling anything. Open “My cards”, choose one and set a price.</p>;
-  return <ul class="rows">{mine.map(l => (
-    <RowButton key={l.id} product={l.product} on={sel?.kind === 'listing' && sel.id === l.id}
-      onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
-      sub={`Listed ${ago(g.hour - l.listed)}, you paid ${money(l.item!.cost)}`} price={money(l.cents)} note={`Guide ${money(guidePrice(g, l.product))}`} />
-  ))}</ul>;
+  return <>
+    <Heading title="Selling"><span class="muted">{mine.length} of {CONFIG.listingSlots} places used</span></Heading>
+    {mine.length ? <ul class="tiles">{mine.map(l => (
+      <Tile key={l.id} product={l.product} on={sel?.kind === 'listing' && sel.id === l.id} sub={`Listed ${ago(g.hour - l.listed)}`}
+        onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
+        price={money(l.cents)} note={`Guide ${money(guidePrice(g, l.product))}`} />
+    ))}</ul> : <p class="empty">You aren’t selling anything. Open “My cards”, choose one and set a price.</p>}
+  </>;
 }
 
 function History({ g }: { g: Game }) {
-  if (!g.log.length) return <p class="empty">Your purchases, deliveries and sales will be listed here.</p>;
-  return <ul class="log">{g.log.map((e, i) => (
-    <li key={g.log.length - i}><span>{day(e.hour)}</span><span>{e.text}</span><b>{e.cents ? (e.cents > 0 ? '+' : '') + money(e.cents) : ''}</b></li>
-  ))}</ul>;
+  return <>
+    <Heading title="History" />
+    {g.log.length ? <ul class="log">{g.log.map((e, i) => (
+      <li key={g.log.length - i}><span>{day(e.hour)}</span><span>{e.text}</span><b class={e.cents > 0 ? 'up' : ''}>{e.cents ? (e.cents > 0 ? '+' : '') + money(e.cents) : ''}</b></li>
+    ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}
+  </>;
+}
+
+function Settings({ onReset }: { onReset: (won: boolean) => void }) {
+  const [asking, setAsking] = useState(false);
+  return <div class="settings">
+    <Heading title="Settings" />
+    <section><Backup onRestored={() => onReset(true)} /></section>
+    <section>
+      <h3>Start over</h3>
+      {asking
+        ? <><p>Lose this game and start again?</p><p class="buttons"><button class="primary" onClick={() => { restart(); onReset(false); }}>Yes, start again</button>
+          <button class="secondary" onClick={() => setAsking(false)}>Keep playing</button></p></>
+        : <p class="buttons"><button class="secondary" onClick={() => setAsking(true)}>Start a new game</button></p>}
+    </section>
+    <section>
+      <h3>About</h3>
+      <p>Holo Hustle is free and <a href="https://github.com/c-crescent/holo-hustle">open source</a>. It is an unofficial fan game, not affiliated with Nintendo, The Pokémon Company or Wizards of the Coast.</p>
+      <p>Card art loads from <a href="https://tcgdex.dev">TCGdex</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>
+    </section>
+  </div>;
 }
