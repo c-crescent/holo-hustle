@@ -1,0 +1,59 @@
+import { BY_ID, PRODUCTS } from './catalog';
+import { newMarket, type Game, type Item, type Listing, type Market } from './game';
+
+export const serialize = (g: Game): string => JSON.stringify(g);
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const positive = (x: unknown): x is number => isNumber(x) && x > 0;
+
+/**
+ * Reads a saved game and repairs what it can, so an update never costs anyone their progress.
+ * Products added since the save get a fresh market. Anything unreadable is dropped, and things
+ * the player owned that no longer exist are refunded. Returns null if the save can't be used.
+ */
+export function restore(text: string): Game | null {
+  let s: unknown;
+  try { s = JSON.parse(text); } catch { return null; }
+  if (!isObject(s) || s.version !== 1) return null;
+  if (![s.rng, s.hour, s.cash, s.nextId].every(Number.isInteger) || (s.cash as number) < 0) return null;
+  if (!Array.isArray(s.items) || !Array.isArray(s.listings) || !isObject(s.markets)) return null;
+
+  const g: Game = {
+    version: 1, rng: s.rng as number, hour: s.hour as number, cash: s.cash as number, nextId: s.nextId as number,
+    wonAt: isNumber(s.wonAt) ? s.wonAt : null, markets: {}, listings: [], items: [],
+    log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string') : [],
+  };
+  for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
+
+  const readItem = (x: unknown): Item | null => {
+    if (!isObject(x) || !isNumber(x.id) || typeof x.product !== 'string' || !isNumber(x.cost)) return null;
+    if (!BY_ID.has(x.product)) { g.cash += Math.max(0, Math.round(x.cost)); return null; }
+    return { id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives: isNumber(x.arrives) ? x.arrives : g.hour };
+  };
+  for (const x of s.items) { const item = readItem(x); if (item) g.items.push(item); }
+  for (const x of s.listings) {
+    if (!isObject(x)) continue;
+    const item = x.item === undefined ? undefined : readItem(x.item);
+    if (item === null || !isNumber(x.id) || !positive(x.cents) || !isNumber(x.listed) || !BY_ID.has(x.product as string)) {
+      if (item) g.items.push(item);
+      continue;
+    }
+    const l: Listing = {
+      id: x.id, product: x.product as string, cents: Math.round(x.cents), condition: isNumber(x.condition) ? x.condition : 0.5,
+      seller: String(x.seller), listed: x.listed, ends: item ? Infinity : isNumber(x.ends) ? x.ends : g.hour,
+    };
+    if (item) l.item = item;
+    g.listings.push(l);
+  }
+  const ids = [...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
+  g.nextId = ids.reduce((max, id) => Math.max(max, id + 1), g.nextId);
+  return g;
+}
+
+function readMarket(x: unknown): Market | null {
+  if (!isObject(x) || !positive(x.base) || !isNumber(x.move) || !positive(x.guide)) return null;
+  if (!Array.isArray(x.history) || x.history.length < 2 || !x.history.every(positive)) return null;
+  const sales = Array.isArray(x.sales) ? x.sales.filter(e => Array.isArray(e) && isNumber(e[0]) && isNumber(e[1])) : [];
+  return { base: x.base, move: x.move, guide: x.guide, history: x.history, sales };
+}
