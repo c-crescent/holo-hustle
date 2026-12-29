@@ -3,7 +3,7 @@ import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, rank, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
 import { Backup } from './Backup';
-import { Cards, OpenPacks, Selling, stacks } from './Binder';
+import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
 import { day, fullDay, inDays, money, RARITY } from './format';
 import { Icon, type IconName } from './Icon';
@@ -38,8 +38,9 @@ export function App() {
   const go = (id: Tab) => { if (id !== tab) { setSearch(''); setTab(id); } };
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
+  const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
   const tabs: [Tab, string, IconName, number?][] = [
-    ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'My cards', 'cards', g.items.length],
+    ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
     ['selling', 'Selling', 'tag', myListings(g).length], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
   ];
 
@@ -52,14 +53,13 @@ export function App() {
             <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
           </button>
         ))}</nav>
-        <Reputation g={g} />
-        <section class="shelf" aria-label="Your binder">
-          <h2>Your binder</h2>
-          {g.items.length ? <ul>{stacks(g).slice(0, 30).map(({ key, product, items: [it], items, waiting }) => <li key={key}>
-            <button aria-pressed={sel?.kind === 'item' && items.some(x => x.id === sel.id)} onClick={() => setSel({ kind: 'item', id: it.id, product })}>
-              <span class="mini"><Art p={BY_ID.get(product)!} /></span>
-              <span><b>{BY_ID.get(product)!.name}</b><small>{waiting ? `In the post, ${inDays(it.arrives - g.hour)} left` : isPack(product) ? 'Ready to open' : money(guidePrice(g, product))}{items.length > 1 ? ` × ${items.length}` : ''}</small></span>
-            </button></li>)}</ul> : <p>What you buy lands here.</p>}
+        <section class="shelf" aria-label="Shipping">
+          <h2>Shipping</h2>
+          {posted.length ? <ul>{posted.map(it => <li key={it.id}>
+            <button aria-pressed={sel?.kind === 'item' && sel.id === it.id} onClick={() => setSel({ kind: 'item', id: it.id, product: it.product })}>
+              <span class="mini"><Art p={BY_ID.get(it.product)!} /></span>
+              <span><b>{BY_ID.get(it.product)!.name}</b><small>{inDays(it.arrives - g.hour)} left</small></span>
+            </button></li>)}</ul> : <p>Nothing on its way. What you buy online shows here until it arrives.</p>}
         </section>
         <p class="legal">Unofficial fan game. See Settings.</p>
       </div>
@@ -67,7 +67,7 @@ export function App() {
       <main>
         <div class="top">
           <label class="search"><Icon name="search" />
-            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your cards' : 'Search for a card'} aria-label={tab === 'cards' ? 'Search your cards' : 'Search the market'} value={search}
+            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : 'Search for a card'} aria-label={tab === 'cards' ? 'Search your inventory' : 'Search the market'} value={search}
               onInput={e => { setSearch(e.currentTarget.value); if (tab !== 'cards') setTab('market'); }} />
           </label>
         </div>

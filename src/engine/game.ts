@@ -99,10 +99,10 @@ export const newMarket = (cents: number): Market =>
 
 /** The player's reputation level, as a place in the list in the config. */
 export const level = (g: Game) => C.reputation.findLastIndex(l => g.sold >= l.sold);
-/** Where the player stands: this level, the next one if there is one, and the share of the way there in percent. */
+/** Where the player stands: this level, and the next one if there is one. */
 export function rank(g: Game) {
   const lv = level(g), now = C.reputation[lv], next = C.reputation[lv + 1];
-  return { lv, now, next, share: next ? ((g.sold - now.sold) / (next.sold - now.sold)) * 100 : 100 };
+  return { lv, now, next };
 }
 export const slots = (g: Game) => C.reputation[level(g)].slots;
 export const packsPerWeek = (lv: number) => Object.values(C.reputation[lv].packs).reduce((a, b) => a + b);

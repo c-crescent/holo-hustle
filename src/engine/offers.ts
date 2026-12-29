@@ -48,7 +48,7 @@ export const patienceLeft = (g: Game, l: Listing) => g.patience[l.id] ?? C.offer
 export const valueTo = (g: Game, t: Taste, items: Item[]) => items.reduce((sum, x) =>
   sum + Math.round(guidePrice(g, x.product) * (likes(t, BY_ID.get(x.product)!) ? C.offers.liked : C.offers.other)), 0);
 
-/** Takes things out of the binder, or off the marketplace if they were up for sale. */
+/** Takes things out of the inventory, or off the marketplace if they were up for sale. */
 function handOver(g: Game, ids: number[]): Item[] {
   const owned = [...g.items, ...myListings(g).map(l => l.item!)].filter(x => ids.includes(x.id));
   g.items = g.items.filter(x => !ids.includes(x.id));

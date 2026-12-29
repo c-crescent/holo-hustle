@@ -7,7 +7,7 @@ A free, open-source browser game about dealing trading cards. It is 1999, you ha
 ## First version
 
 - A simulated marketplace with listings and offers in cash, cards or both
-- Three classic sets, pack opening and a binder
+- Three classic sets, pack opening and an inventory
 - A market that moves differently in every game
 - A goal of $1,000 in cash and cards
 

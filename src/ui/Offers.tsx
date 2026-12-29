@@ -24,7 +24,7 @@ export function Offers({ g }: { g: Game }) {
     </div>
     <p class="muted">Deals here have no fee. Small means worth less than $5.</p>
     {g.offers.length ? <ul class="deals">{[...g.offers].reverse().map(o => <Deal key={o.id} g={g} o={o} />)}</ul>
-      : <p class="empty">No offers right now. People get in touch about cards worth $1 or more, whether they’re in your binder or up for sale.</p>}
+      : <p class="empty">No offers right now. People get in touch about cards worth $1 or more, whether they’re in your inventory or up for sale.</p>}
   </>;
 }
 

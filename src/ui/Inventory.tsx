@@ -55,7 +55,7 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
   const best = shown.filter(can).sort(byValue(g)).flatMap(s => s.items.map(x => x.id)).slice(0, Math.max(0, free));
 
   return <>
-    <Heading title={words ? `Your cards matching “${search.trim()}”` : 'My cards'}>{g.items.length > 0 && <span class="muted">Worth {money(total)}</span>}</Heading>
+    <Heading title={words ? `Inventory matching “${search.trim()}”` : 'Inventory'}>{g.items.length > 0 && <span class="muted">Worth {money(total)}</span>}</Heading>
     {g.items.length > 0 && <Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} />}
     {picked ? <Together label="List" n={chosen.length} hint={`Tap cards to pick them. You have ${free} selling ${free === 1 ? 'place' : 'places'} free.`} blocked={chosen.length > free}
       total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x.product, percent); return sum + c - fee(c); }, 0)}
@@ -75,8 +75,8 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
         sub={s.waiting ? `In the post, ${inDays(it.arrives - g.hour)} left` : isPack(s.product) ? 'Ready to open' : undefined}
         onClick={() => picked ? tap(s) : onPick({ kind: 'item', id: it.id, product: s.product })}
         price={money(guidePrice(g, s.product))} note={`Paid ${money(paid(s))}${n > 1 ? ' each' : ''}`} />;
-    })}</ul> : g.items.length ? <p class="empty">None of your cards match. <button class="link" onClick={() => { clear(); setSet(''); setRarity(''); }}>Clear search and filters</button></p>
-      : <p class="empty">You have nothing in your binder. Buy something from the market and it lands here.</p>}
+    })}</ul> : g.items.length ? <p class="empty">Nothing in your inventory matches. <button class="link" onClick={() => { clear(); setSet(''); setRarity(''); }}>Clear search and filters</button></p>
+      : <p class="empty">You have nothing in your inventory. Buy something from the market and it lands here.</p>}
   </>;
 }
 
@@ -96,7 +96,7 @@ export function Selling({ g, sel, onPick, children }: Props & { children: Compon
         badge={picked?.includes(l.id) ? 'Picked' : undefined}
         onClick={() => picked ? setPicked(picked.includes(l.id) ? picked.filter(id => id !== l.id) : [...picked, l.id]) : onPick({ kind: 'listing', id: l.id, product: l.product })}
         price={money(l.cents)} note={<Guide g={g} product={l.product} />} compare={<Compare g={g} product={l.product} cents={l.cents} />} />
-    ))}</ul> : <p class="empty">You aren’t selling anything. Open “My cards”, choose one and set a price.</p>}
+    ))}</ul> : <p class="empty">You aren’t selling anything. Open your inventory, choose one and set a price.</p>}
   </>;
 }
 
