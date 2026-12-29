@@ -123,6 +123,32 @@ export const CONFIG = {
     handError: 0.05, photoError: 0.15,
   },
 
+  /** The player's own shop. `level` is the reputation level that opens it, counted from 0. */
+  shop: {
+    level: 3, deposit: 20_000, rent: 4_500,
+    /** Every hour the shop is open costs this much for lights and heating. */
+    hourCost: 30, openFrom: [9, 10, 11, 12], openTo: [17, 18, 19, 20, 21],
+    packsPerBox: 36, packsPerShelf: 72, boxesPerShelf: 4,
+    shelves: 3, mostShelves: 6, shelfCost: 6_000,
+    /** Boxes of every set the distributor sells the player each week, by reputation level. */
+    boxes: [0, 0, 1, 2, 3], mostStored: 6,
+    /** Boxes the player may take home to open each week. More would beat selling them every time. */
+    homeAWeek: 1,
+    /** What a box costs, and what it sells for, against the guide price of its packs. */
+    wholesale: 0.8, boxRate: 0.95,
+    /** The price a new shelf starts with, as a percentage of the guide. */
+    percent: 120,
+    /** What customers will pay against the guide: the average, and how much it differs between people. */
+    pays: [1.25, 0.15] as [number, number],
+    /** Customers in an ordinary hour, then how busy each hour from 9 AM and each day from Monday is. */
+    customers: 1.2, byHour: [0.4, 0.6, 0.8, 1.1, 1, 0.9, 1.1, 1.4, 1.4, 1.1, 0.8, 0.5], byDay: [0.8, 0.8, 0.85, 0.9, 1.3, 1.8, 1.5],
+    /** More kinds of stock on the shelves bring more people: a base, and more for each kind. */
+    variety: [0.7, 0.1] as [number, number],
+    boxBuyers: 0.08, flexible: 0.5, mostPacks: 5,
+    /** Box buyers who would pay at least this share of the price leave an offer. */
+    askFrom: 0.75, mostAsks: 3,
+  },
+
   /** Prices. Holos grow fastest, so lucky packs pay more as time passes. Packs follow their contents. */
   growthPerYear: { common: 0.105, uncommon: 0.105, rare: 0.105, holo: 0.25, pack: 0 } as Record<Rarity, number>,
   growthSpread: 0.25,
