@@ -34,6 +34,7 @@ npm run test:browser  # play the built game in Chromium (first: npx playwright i
 ## Data and art
 
 - Card names, set lists and art links come from [TCGdex](https://tcgdex.dev). Art is loaded by link and is not stored in this repository.
+- Booster packs are drawn by the game from the set logo and one card picture, both loaded by link from the same place.
 - Relative card values are based on TCGplayer prices published by [TCGCSV](https://tcgcsv.com). The 1999 prices in the game are invented.
 - The typeface is [Figtree](https://github.com/erikdkennedy/figtree), under the SIL Open Font License.
 
