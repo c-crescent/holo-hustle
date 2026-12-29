@@ -3,7 +3,7 @@ import { BY_ID } from '../engine/catalog';
 import {
   bulkPrice, buy, expectedDays, fee, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
-import { Art, Mark, PACK, TYPE } from './Art';
+import { Mark, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
 import type { Auction } from '../engine/auctions';
@@ -13,6 +13,7 @@ import { Bid, HowToSell, MyAuction } from './Auctions';
 import { InCase, ToCase } from './Case';
 import { Copy, Fake, Inspect } from './Inspect';
 import { Deal, Haggle } from './Offers';
+import { Card } from './Slab';
 import { act, say, setSpeed, store } from './store';
 import { Compare } from './Tile';
 
@@ -37,7 +38,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
     <aside class="detail" style={{ '--tone': PACK[p.rarity === 'pack' ? p.set : ''] ?? TYPE[p.type] }} aria-label={p.name}>
       <button class="close" onClick={() => onSelect(null)} aria-label="Close details">×</button>
       <div class="detail-head">
-        <div class={`frame ${p.rarity}`}><Art p={p} big /></div>
+        <Card p={p} x={x} big />
         <div>
           <h2>{p.name}</h2>
           <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br /><Mark r={p.rarity} /> {RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>

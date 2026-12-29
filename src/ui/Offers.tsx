@@ -6,7 +6,7 @@ import {
 } from '../engine/offers';
 import { signs, type Traits } from '../engine/fakes';
 import { worth, type Priced } from '../engine/grading';
-import { Art } from './Art';
+import { Card } from './Slab';
 import { inDays, money, parseMoney } from './format';
 import { canCopy } from '../engine/copies';
 import { Copies } from './Copies';
@@ -41,7 +41,7 @@ export function Offers({ g }: { g: Game }) {
 const Side = ({ g, title, cards, cash }: { g: Game; title: string; cards: Priced[]; cash: number }) => (
   <div class="deal-side"><h3>{title}</h3>
     <div>{cards.map((x, i) => { const p = BY_ID.get(x.product)!; return (
-      <figure key={i}><div class={`frame ${p.rarity}`}><Art p={p} /></div><figcaption>{p.name}{x.grade && `, grade ${x.grade}`}<span>Guide {money(worth(g, x))}</span></figcaption></figure>
+      <figure key={i}><Card p={p} x={x} /><figcaption>{p.name}{x.grade && `, grade\u00a0${x.grade}`}<span>Guide {money(worth(g, x))}</span></figcaption></figure>
     ); })}
       {cash > 0 && <b class="cash">{money(cash)}</b>}</div>
   </div>
@@ -115,7 +115,7 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
       {mine.length > 0 && <fieldset><legend>Add cards</legend><div class="picks">{mine.map(x => { const p = BY_ID.get(x.product)!; return (
         <button type="button" key={x.id} aria-pressed={picked.includes(x.id)} title={p.name} aria-label={`${p.name}${x.grade ? `, grade ${x.grade}` : ''}, guide ${money(worth(g, x))}`}
           onClick={() => { setReply(null); setPicked(picked.includes(x.id) ? picked.filter(i => i !== x.id) : [...picked, x.id]); }}>
-          <Art p={p} /><span>{money(worth(g, x))}</span></button>
+          <Card p={p} x={x} /><span>{money(worth(g, x))}</span></button>
       ); })}</div></fieldset>}
       <p class="muted">{cents === null ? 'Enter an amount such as 4.50.' : cents > g.cash ? 'You don’t have that much cash.'
         : `Your offer is worth ${money(total)} at guide prices. They ask ${money(l.cents)}.`}</p>
