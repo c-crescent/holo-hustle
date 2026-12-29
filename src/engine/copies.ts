@@ -58,8 +58,8 @@ export function punish(g: Game, item: Item): void {
   s.suspicion = Math.min(banned(g) ? K.banAt - 1 : 100, s.suspicion + K.suspicion[0] + K.suspicion[1] * (value / 1000));
   if (s.suspicion < K.banAt) return;
   s.bans++;
-  // Whatever was up for sale comes back. Nobody has paid for it yet.
-  for (const { item: x } of [...g.listings, ...g.auctions]) if (x && !g.items.includes(x)) g.items.push(x);
+  // Whatever is up for sale comes back. A mark below 0 means it sold a moment ago, in this same hour.
+  for (const x of [...g.listings.filter(l => l.listed >= 0), ...g.auctions.filter(a => a.ends >= 0)]) if (x.item && !g.items.includes(x.item)) g.items.push(x.item);
   for (const l of g.listings) if (l.item) l.listed = -1;
   g.listings = g.listings.filter(l => !l.item);
   for (const a of g.auctions) if (a.item) a.ends = -1;

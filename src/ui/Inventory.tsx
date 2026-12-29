@@ -23,7 +23,7 @@ export function stacks(g: Game): Stack[] {
     const s = all.get(key);
     if (s) s.items.push(it); else all.set(key, { key, product: it.product, ...(it.grade && { grade: it.grade, by: it.by }), ...(it.exposed && { exposed: true as const }), items: [it], waiting });
   }
-  return [...all.values()].sort((a, b) => packsFirst(a, b) || byValue(g)(a, b));
+  return [...all.values()];
 }
 const packsFirst = (a: Stack, b: Stack) => Number(isPack(b.product)) - Number(isPack(a.product));
 const byValue = (g: Game) => (a: Stack, b: Stack) => worth(g, b) - worth(g, a);
@@ -47,10 +47,10 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
   const [picked, setPicked] = useState<number[] | null>(null);
   const words = search.trim().toLowerCase();
   const can = (s: Stack) => !s.waiting && !s.exposed && !isPack(s.product);
-  const shown = stacks(g).filter(s => {
+  const all = stacks(g), shown = all.filter(s => {
     const p = BY_ID.get(s.product)!;
     return (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set) && (!rarity || p.rarity === rarity);
-  }).sort((a, b) => packsFirst(a, b) || SORTS[sort][1](g)(a, b));
+  }).sort((a, b) => packsFirst(a, b) || SORTS[sort][1](g)(a, b) || byValue(g)(a, b));
   const chosen = picked ? g.items.filter(x => picked.includes(x.id)) : [];
   const total = g.items.reduce((sum, it) => sum + asset(g, it), 0), extra = spares(g), free = slots(g) - slotsUsed(g);
   // Each tap picks one more copy. After the last copy, the next tap clears them.
@@ -65,7 +65,7 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
     <div class="stuck">{g.items.length > 0 && <Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} />}</div>
     <div class="tools">{g.items.length > 0 && <p class="bulk">
       <OpenPacks ready={g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id)} onOpen={onOpen} />
-      <button class="secondary" disabled={!stacks(g).some(can)} onClick={() => { onPick(null); setPicked([]); }}>List several</button>
+      <button class="secondary" disabled={!all.some(can)} onClick={() => { onPick(null); setPicked([]); }}>List several</button>
       {extra.length > 1 && <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
         Sell all {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>}
       {extra.length > 1 && <span class="muted" title="Selling them together is instant, at 75% of the guide price and with no fee.">Instant, at 75% of guide with no fee.</span>}

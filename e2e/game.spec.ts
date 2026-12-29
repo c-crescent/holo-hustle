@@ -665,6 +665,27 @@ test('sound can be turned off and stays off', async ({ page }) => {
   expect(await notes()).toBe(0);
 });
 
+test('everything can be reached on a phone turned on its side', async ({ page }) => {
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await openRich(page);
+    const player = (await page.locator('.player').boundingBox())!;
+    for (const b of await page.getByRole('navigation').getByRole('button').all()) {
+      const box = (await b.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(player.y + 1);
+    }
+    await tab(page, 'Settings').click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  }
+});
+
+test('says so when the browser can’t save', async ({ page }) => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 1' }).first().click();
+  await expect(page.getByRole('status')).toContainText('can’t save your game');
+});
+
 test('auctions and grading say when they open for a new player', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();

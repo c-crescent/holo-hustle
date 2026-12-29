@@ -182,7 +182,7 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
   nav,.side nav{padding:4px}nav button{position:relative;flex-direction:column;justify-content:center;gap:3px;padding:0;min-height:60px;font-size:12px;font-weight:600}
   nav b{position:absolute;top:4px;right:4px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--act);color:var(--act-ink);font-size:12px;line-height:20px;text-align:center}
 }
-@media(max-width:759px){
+@media(max-width:599px),(max-width:759px) and (min-height:480px){
   .app,.app[data-detail]{grid:minmax(0,1fr) auto auto/minmax(0,1fr);gap:0;padding:0}
   main{grid-area:1/1;border-radius:0;background:var(--base)}.player{grid-row:2}.side{grid-row:3}
   .side nav{display:flex;padding:2px 4px max(4px,env(safe-area-inset-bottom));border-radius:0;background:var(--base)}
@@ -210,7 +210,16 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
   .stuck{position:sticky;z-index:2;top:0;margin:0 -24px;padding:2px 24px 0;background:var(--panel)}
   .row{scroll-margin-top:70px}
 }
-@media(max-width:759px){.page{padding:0 16px 24px}.stuck{margin:0 -16px;padding:2px 16px 0;background:var(--base)}}
+@media(max-width:599px),(max-width:759px) and (min-height:480px){.page{padding:0 16px 24px}.stuck{margin:0 -16px;padding:2px 16px 0;background:var(--base)}}
 @media(min-width:760px) and (max-height:760px){.floor{max-width:640px}}
+/* A phone on its side: the menu shrinks to icons that all fit, and the rest uses the height it has. */
+@media(min-width:600px) and (max-height:479px){
+  .app{grid-template-columns:52px minmax(0,1fr);gap:4px;padding:4px max(4px,env(safe-area-inset-right)) 0 max(4px,env(safe-area-inset-left))}.app[data-detail]{grid-template-columns:52px minmax(0,1fr) minmax(0,44%)}
+  .side,.side nav{min-height:0}.side nav{display:grid;grid-auto-rows:minmax(0,1fr);overflow:hidden}nav button{min-height:0}nav button>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}nav .icon{width:20px;height:20px}nav b{top:0;right:0;min-width:16px;padding:0 4px;font-size:10px;line-height:15px}
+  .top{padding:6px 16px}.search{height:38px}.page{padding:0 16px 16px}.stuck{margin:0 -16px;padding:2px 16px 0}.filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.heading{margin:4px 0}
+  .detail{gap:12px;padding:12px}.detail-head{grid-template-columns:90px minmax(0,1fr);align-items:end}.detail-head .frame{width:100%}.detail h2{font-size:20px}.floor{max-width:420px}
+  .player{padding-top:4px;padding-bottom:4px}.reveal:has(.reveal-card){display:grid;grid-template:repeat(4,auto)/auto minmax(220px,1fr);align-content:center;place-items:center;gap:8px 28px;width:auto}.reveal-card{grid-area:1/1/5/2;width:52vh}
+  .tip{left:auto;right:8px;bottom:6px;max-width:min(440px,calc(100% - 16px));padding:8px 48px 8px 14px;gap:2px;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}.tip h2{font-size:15px}.tip p{grid-row:2;font-size:13px;line-height:1.3}.tip .secondary{grid-area:1/2/3/3;min-height:40px;margin:0;padding:0 14px;font-size:14px}.page:has(.tip)>.scroll,.page.list:has(.tip){padding-bottom:110px}
+}
 @media(prefers-reduced-motion:reduce){.toast,.fresh{transition:none}.reveal-card,.reveal-card.holo::after{animation:none}}
 @media(max-width:359px){.seg.parts button{padding:0 1px;font-size:11px;letter-spacing:-.03em}.parts b{min-width:13px;padding:0 3px;font-size:10px;line-height:14px;margin-left:-4px;top:-8px}nav button{font-size:10px;letter-spacing:-.01em}.deal .buttons{gap:6px}.deal .buttons button{padding:0 10px}.purse p{font-size:14px}.purse small{display:none}.rates button{min-width:27px}.player{column-gap:4px}.play{width:40px;height:40px}}

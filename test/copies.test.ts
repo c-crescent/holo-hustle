@@ -119,3 +119,24 @@ it('never loses or doubles a card when a ban comes from an ordinary sale', () =>
     }
   }
 });
+
+it('never gives back something that sold in the same hour as a ban', () => {
+  let both = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = crook();
+    g.rng = seed * 99; g.listings = []; g.auctions = [];
+    g.shady = { suspicion: K.banAt - 1, bans: 0, until: 0, week: 0, made: 0 };
+    const add = (copy?: number) => { const id = g.nextId++; g.items.push({ id, product: CARD, condition: 0.9, cost: 100, arrives: g.hour, ...(copy !== undefined && { fake: true, copy }) }); return id; };
+    const real = Array.from({ length: 9 }, () => add()), copies = Array.from({ length: 9 }, () => add(0));
+    for (const id of [...real, ...copies]) expect(sell(g, id, 100)).toBeNull();
+    while (!g.shady!.bans && myListings(g).length) {
+      const before = g.log.length;
+      step(g);
+      const sold = g.log.slice(0, g.log.length - before).filter(e => e.kind === 'sold').length;
+      if (g.shady!.bans && sold) both++;
+    }
+    const sales = g.log.filter(e => e.kind === 'sold').length;
+    expect(g.items.filter(x => x.product === CARD).length + myListings(g).length + sales).toBe(18);
+  }
+  expect(both).toBeGreaterThan(0);
+});

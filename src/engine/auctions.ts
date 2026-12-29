@@ -104,7 +104,7 @@ export function auctions(g: Game): void {
       }
     }
     if (a.item && a.ends < 0) continue;   // a ban took it down a moment ago
-    if (g.hour >= a.ends) close(g, a);
+    if (g.hour >= a.ends) { close(g, a); a.ends = -1; }
   }
   g.auctions = g.auctions.filter(a => g.hour < a.ends);
   if (g.hour % 24 === C.arrivalHour)

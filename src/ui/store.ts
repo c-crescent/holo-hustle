@@ -13,7 +13,7 @@ const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
 /** Browser storage can be missing or full. The game still works, it just can't save. */
 const storage = {
   read(key: string) { try { return localStorage.getItem(key); } catch { return null; } },
-  write(key: string, text: string) { try { localStorage.setItem(key, text); } catch { /* see above */ } },
+  write(key: string, text: string) { try { localStorage.setItem(key, text); return true; } catch { return false; } },
 };
 
 function load(): { game: Game; message: string } {
@@ -26,11 +26,13 @@ function load(): { game: Game; message: string } {
 
 export const store = { ...load(), speed: 0, elsewhere: false };
 
-let lastSave = 0;
+let lastSave = 0, warned = false;
 function save() {
   if (store.elsewhere) return;
   lastSave = performance.now();
-  storage.write(KEY, serialize(store.game));
+  if (storage.write(KEY, serialize(store.game)) || warned) return;
+  warned = true;
+  say('This browser can’t save your game. Download a backup in Settings before you close it.');
 }
 
 // Another tab saved, so that one is in charge now. This tab stops until the player picks it.
@@ -118,6 +120,13 @@ export function restart() { store.game = newGame(freshSeed()); store.speed = 0; 
 
 /** Things that happen by themselves and are worth a message. */
 const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'shady', 'event', 'regular', 'cup', 'set', 'fake', 'graded', 'delivered', 'late', 'milestone'];
+let drawn = 0, drawing = 0;
+/** Updates the screen and measures how long that takes. */
+function draw() {
+  const from = performance.now();
+  changed();
+  setTimeout(() => { drawn = performance.now(); drawing = drawn - from; });
+}
 let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();
@@ -141,6 +150,7 @@ setInterval(() => {
   announce();
   if ((won === null && store.game.wonAt !== null) || store.game.goals.fortune !== fortune || store.game.bankruptAt !== broke || isOver(store.game)) store.speed = 0;
   if (now - lastSave > 1000) save();
-  changed();
+  // A long list on a slow phone redraws less often, so taps still get through.
+  if (!store.speed || now - drawn >= drawing * 3) draw();
 }, 50);
 addEventListener('pagehide', save);

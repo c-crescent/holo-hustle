@@ -95,6 +95,8 @@ export interface Game extends HasRng {
 
 const PLAYER = 'You';
 const WARMUP_WEEKS = 26;
+/** Older guide prices are dropped, so a long game still fits in the browser's storage. The chart shows half of this. */
+const HISTORY_WEEKS = 104;
 const NAMES_A = ['holo', 'mint', 'binder', 'pixel', 'dial_up', 'cardboard', 'sleeve', 'lucky', 'attic', 'mall', 'recess', 'garage'];
 const NAMES_B = ['hunter', 'king', 'kid', 'mom', 'trader', 'fan', 'dealer', 'wizard', 'cat', 'collector'];
 
@@ -244,6 +246,7 @@ function movePrices(g: Game, weekEnds: boolean): void {
       m.move += between(g, C.spikeSize[0], C.spikeSize[1]) * (rand(g) < C.spikeUpShare ? 1 : -1);
     m.guide += (truePrice(m) - m.guide) / C.guideLagDays;
     if (weekEnds) m.history.push(Math.round(m.guide));
+    if (m.history.length > HISTORY_WEEKS) m.history.shift();
   }
 }
 
@@ -275,6 +278,7 @@ function trade(g: Game): void {
         g.cash += earned;
         note(g, 'sold', `Sold ${BY_ID.get(l.product)!.name}`, earned);
         credit(g, l.cents);
+        l.listed = -1;   // done, in case a ban comes later this hour
       }
       return false;
     }
@@ -312,7 +316,8 @@ export function recordSale(g: Game, l: Priced & { cents: number }): void {
 
 export function note(g: Game, kind: Entry['kind'], text: string, cents: number, product?: string): void {
   g.log.unshift({ hour: g.hour, kind, text, cents, ...(product && { product }) });
-  if (g.log.length > 400) g.log.length = 400;
+  // Two full weeks always stay, because the weekly totals are added up from them.
+  while (g.log.length > 400 && (g.log.at(-1)!.hour < g.hour - 14 * 24 || g.log.length > 3000)) g.log.pop();
 }
 
 /** Player actions return a message when they are refused, or null when they worked. */
