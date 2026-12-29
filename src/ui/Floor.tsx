@@ -68,7 +68,7 @@ function Person({ v, spot, speed, onGone }: { v: Visit; /** Where they stand at 
 }
 
 /** The shop seen from above. */
-export function Floor({ g, s, speed }: { g: Game; s: Shop; speed: number }) {
+export function Floor({ g, s, speed, chosen, onShelf }: { g: Game; s: Shop; speed: number; chosen: number | null; onShelf: (i: number) => void }) {
   const inside = useRef<{ v: Visit; spot: number }[]>([]), newest = useRef(s.visits.at(-1)?.id ?? 0), [, redraw] = useReducer((n: number) => n + 1, 0), open = isOpen(g);
   useEffect(() => {
     const came = s.visits.filter(v => v.id > newest.current);
@@ -80,25 +80,30 @@ export function Floor({ g, s, speed }: { g: Game; s: Shop; speed: number }) {
     }   // on a busy day at high speed, some are only counted
     redraw(0);
   });
-  return <svg class="floor" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Your shop from above, ${open ? 'open' : 'closed'}. ${s.shelves.length} shelves.`}>
+  return <svg class="floor" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`Your shop from above, ${open ? 'open' : 'closed'}. ${s.shelves.length} shelves.`}>
     <defs><pattern id="boards" width="80" height="26" patternUnits="userSpaceOnUse"><path d="M0 .5H80M0 13.5H80M22 0V13M62 13V26" stroke="#000" stroke-opacity=".22" fill="none" /></pattern></defs>
     <rect width={WIDTH} height={HEIGHT} rx="12" fill="#3a3029" /><rect width={WIDTH} height={HEIGHT} rx="12" fill="url(#boards)" />
     <rect x="640" y={HEIGHT - 26} width="100" height="26" rx="4" fill="#5b2f38" />
     <path d={`M640 ${HEIGHT - 3}H6V6H794V${HEIGHT - 3}H740`} fill="none" stroke="#14161a" stroke-width="12" />
+    <rect x="600" y="226" width="150" height="54" rx="6" fill="#33455a" opacity=".55" /><rect x="608" y="233" width="134" height="40" rx="4" fill="none" stroke="#8fe3ff" stroke-opacity=".25" stroke-width="2" />
+    {[[34, 38], [768, 200]].map(([x, y]) => <g key={x}><circle cx={x} cy={y} r="13" fill="#5a4030" />{[0, 72, 144, 216, 288].map(a => <ellipse key={a} cx={x} cy={y - 10} rx="6" ry="12" fill="#4f8a5b" transform={`rotate(${a} ${x} ${y})`} />)}</g>)}
     <g><rect x="38" y="92" width="52" height="150" rx="8" fill="#7a5a3f" /><rect x="43" y="97" width="42" height="140" rx="5" fill="#8f6c4d" />
       <rect x="50" y="154" width="28" height="24" rx="4" fill="#20242b" /><rect x="54" y="158" width="20" height="8" rx="2" fill={open ? '#6cd0ff' : '#3a424d'} />
       <rect x="50" y="108" width="26" height="34" rx="3" fill="#cfe6f2" opacity=".5" /></g>
     {open && <g transform="translate(24 166) rotate(90)"><ellipse rx="15" ry="9" fill="#f4f6f8" /><circle r="8" fill="#4a2f22" /></g>}
     {s.shelves.map((x, i) => {
       const [left, top] = PLACES[i], full = x.left / room(x.kind), n = x.kind === 'box' ? 4 : 12, shown = Math.ceil(full * n), step = (SHELF - 16) / n;
-      return <g key={i} transform={`translate(${left} ${top})`}>
-        <rect width={SHELF} height="46" rx="6" fill="#20242b" /><rect x="4" y="4" width={SHELF - 8} height="38" rx="4" fill="#2c3138" />
+      const label = `Shelf ${i + 1}, ${SETS.find(o => o.id === x.set)!.name} ${x.kind === 'box' ? 'boxes' : 'packs'}, ${x.left} left`;
+      return <g key={i} class="stand" role="button" tabIndex={0} aria-label={label} data-on={chosen === i ? '' : undefined} transform={`translate(${left} ${top})`}
+        onClick={() => onShelf(i)} onKeyDown={e => { if (e.key === 'Enter') onShelf(i); }}>
+        <title>{label}</title><rect x="-10" y="-10" width={SHELF + 20} height="80" fill="transparent" />
+        <rect class="edge" width={SHELF} height="46" rx="6" fill={x.left ? "#20242b" : "#5a3324"} /><rect x="4" y="4" width={SHELF - 8} height="38" rx="4" fill="#2c3138" />
         {Array.from({ length: shown }, (_, k) => <rect key={k} x={8 + k * step} y="8" width={step - 2} height="30" rx="2" fill={PACK[x.set]} stroke="#fff" stroke-opacity=".25" />)}
         <text class="shelf-name" x={SHELF / 2} y="62" text-anchor="middle">{i + 1}. {SETS.find(o => o.id === x.set)!.name}</text>
         <text class="shelf-count" x={SHELF / 2} y="31" text-anchor="middle">{x.left || 'Empty'}</text>
       </g>;
     })}
-    {!open && <rect width={WIDTH} height={HEIGHT} rx="12" fill="#070a12" opacity=".5" />}
+    {!open && <rect class="night" width={WIDTH} height={HEIGHT} rx="12" fill="#070a12" opacity=".5" />}
     {inside.current.map(({ v, spot }) => <Person key={v.id} v={v} spot={spot} speed={speed} onGone={() => { inside.current = inside.current.filter(o => o.v.id !== v.id); redraw(0); }} />)}
   </svg>;
 }

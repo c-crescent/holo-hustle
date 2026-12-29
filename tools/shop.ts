@@ -51,7 +51,7 @@ for (const s of STYLES) {
     for (let h = 1; h <= WEEKS[1] * 168; h++) {
       step(g);
       if (h % (24 * s.everyDays) === 12) act(g, s);
-      const t = h % 24 === 22 ? g.shop?.yesterday : null;
+      const t = h % 24 === 22 ? g.shop?.days.at(-1) : null;
       if (t) { days++; total.visitors += t.visitors; total.buyers += t.buyers; total.dear += t.dear; total.empty += t.empty; }
       if (g.log.slice(0, 6).some(e => e.kind === 'late' && e.hour === g.hour)) late++;
       WEEKS.forEach((w, i) => { if (h === w * 168) gain[i].push((netWorth(g) - from) / w); });

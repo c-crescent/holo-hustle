@@ -3,7 +3,7 @@ import { CONFIG } from '../src/engine/config';
 import { netWorth, newGame, step, type Game } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 import {
-  acceptAsk, addShelf, counterAsk, endLease, guideFor, isOpen, order, payRent, PER_BOX, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, shopWorth, signLease, takeBox, wholesale,
+  acceptAsk, addShelf, counterAsk, endLease, guideFor, isOpen, lastDays, needs, order, orderAll, profit, total, payRent, PER_BOX, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, shopWorth, signLease, takeBox, wholesale,
 } from '../src/engine/shop';
 
 const S = CONFIG.shop, start = newGame(31);
@@ -63,7 +63,7 @@ it('follows the price rule, and high prices send people away', () => {
     const g = rich();
     let n = 0;
     for (let i = 0; i < 3; i++) setPercent(g, i, percent);
-    for (let h = 0; h < 24 * 28; h++) { for (const s of g.shop!.shelves) s.left = 50; step(g); if (h % 24 === 22) n += g.shop!.yesterday?.buyers ?? 0; }
+    for (let h = 0; h < 24 * 28; h++) { for (const s of g.shop!.shelves) s.left = 50; step(g); if (h % 24 === 22) n += g.shop!.days.at(-1)?.buyers ?? 0; }
     return n;
   };
   const g = rich(), s = g.shop!.shelves[0];
@@ -184,4 +184,37 @@ it('counts stock at cost, so ordering a box changes nothing', () => {
   order(g, 'base3');
   expect(netWorth(g)).toBe(before);
   expect(shopWorth(g)).toBe(S.deposit + wholesale(g, 'base3'));
+});
+
+it('explains its results: what came in, what the stock cost, and what is left', () => {
+  const g = rich(), shop = g.shop!;
+  for (const x of shop.shelves) x.left = 72;
+  const before = netWorth(g), stock = () => shop.shelves.reduce((n, x) => n + x.left, 0), had = stock();
+  g.items = []; g.listings = g.listings.filter(l => l.item === undefined);
+  const worth = netWorth(g);
+  run(g, 24 * 7 + 23);
+  const week = total(shop.days);
+  expect(before).toBeGreaterThanOrEqual(worth);
+  expect(shop.days).toHaveLength(8);
+  expect(Object.values(week.by).reduce((n, x) => n + x.sold, 0)).toBe(had - stock());
+  expect(week.rent).toBe(S.rent);
+  expect(profit(week)).toBe(week.sales - week.goods - week.costs - S.rent);
+  expect(lastDays(shop, 7, 7)).toHaveLength(1);
+  run(g, 24 * 20);
+  expect(shop.days).toHaveLength(14);
+});
+
+it('points out what needs attention', () => {
+  const g = rich(), kinds = () => needs(g).map(n => n.kind);
+  expect(kinds()).toEqual(['empty', 'empty', 'empty']);
+  const cash = g.cash;
+  expect(orderAll(g)).toBeNull();
+  expect(g.cash).toBeLessThan(cash);
+  expect(g.shop!.orders).toHaveLength(3 * S.boxes[S.level]);
+  expect(kinds()).toEqual([]);
+  expect(orderAll(g)).not.toBeNull();
+  g.cash = 0; g.shop!.rentDue = g.hour + 24;
+  expect(kinds()).toEqual(['rent']);
+  g.shop!.owes = 100;
+  expect(kinds()).toEqual(['owed']);
 });
