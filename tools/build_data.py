@@ -7,7 +7,7 @@ their real value relative to each other.
 Usage: python3 tools/build_data.py            every set, which also changes every price
        python3 tools/build_data.py neo2 lc    only these sets, and the rest stays as it is
 """
-import concurrent.futures as cf, json, pathlib, statistics, sys, time, urllib.request
+import concurrent.futures as cf, json, pathlib, statistics, sys, time, urllib.error, urllib.request
 
 PRICE_DIVISOR = 15
 # Later sets had smaller print runs, so they are worth more today than their packs would explain in this game.
@@ -51,6 +51,14 @@ def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
         return json.load(r)
 
+def link(logo):
+    """A logo's address. TCGdex lacks the .png of some."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(logo + ".png", headers=UA, method="HEAD"), timeout=60)
+        return logo + ".png"
+    except urllib.error.HTTPError:
+        return logo + ".webp"
+
 def field(product, name):
     return next((e["value"] for e in product["extendedData"] if e["name"] == name), None)
 
@@ -89,7 +97,7 @@ for set_id, group, set_name, pack, color, cover in SETS:
     value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3
     print(f"{set_name}: pack {pack} cents, average contents {value:.0f} cents")
     sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "packCents": pack,
-                 "color": color, "logo": info["logo"] + ".png", "cover": f"{set_id}-{cover}"})
+                 "color": color, "logo": link(info["logo"]), "cover": f"{set_id}-{cover}"})
 
 types = [{"name": n, "color": c} if loved else {"name": n, "color": c, "loved": False} for n, c, loved in TYPES]
 
