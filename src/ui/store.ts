@@ -1,29 +1,54 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
 import { newGame, step, type Game, type Refusal } from '../engine/game';
+import { restore, serialize } from '../engine/save';
 
-const KEY = 'holo-hustle:save';
+const KEY = 'holo-hustle:save', DAMAGED = 'holo-hustle:damaged-save';
 const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
 
-function load(): Game {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (saved?.version === 1) return saved;
-  } catch { /* no storage, or a damaged save: start over */ }
-  return newGame(freshSeed());
-}
-function save() {
-  try {
-    // Listings that never end carry Infinity, which JSON turns into null. See isMine for why that is safe.
-    localStorage.setItem(KEY, JSON.stringify(store.game));
-  } catch { /* the game still works without saving */ }
+/** Browser storage can be missing or full. The game still works, it just can't save. */
+const storage = {
+  read(key: string) { try { return localStorage.getItem(key); } catch { return null; } },
+  write(key: string, text: string) { try { localStorage.setItem(key, text); } catch { /* see above */ } },
+};
+
+function load(): { game: Game; message: string } {
+  const text = storage.read(KEY);
+  const game = text === null ? null : restore(text);
+  if (game) return { game, message: '' };
+  if (text !== null) storage.write(DAMAGED, text);   // kept, in case it can be rescued by hand
+  return { game: newGame(freshSeed()), message: text === null ? '' : 'Your saved game was damaged, so this is a new one.' };
 }
 
-export const store = {
-  game: load(),
-  speed: 0,
-  message: '',
-};
+export const store = { ...load(), speed: 0, elsewhere: false };
+
+let lastSave = 0;
+function save() {
+  if (store.elsewhere) return;
+  lastSave = performance.now();
+  storage.write(KEY, serialize(store.game));
+}
+
+// Another tab saved, so that one is in charge now. This tab stops until the player picks it.
+addEventListener('storage', e => {
+  if (e.key !== KEY || e.newValue === null) return;
+  store.elsewhere = true; store.speed = 0;
+  changed();
+});
+export function playHere() {
+  store.game = load().game; store.elsewhere = false;
+  save(); changed();
+}
+
+export const backupText = () => serialize(store.game);
+/** Replaces the current game with a backup. Returns false and changes nothing if it can't be read. */
+export function useBackup(text: string): boolean {
+  const game = restore(text);
+  if (!game) return false;
+  store.game = game; store.speed = 0;
+  save(); changed();
+  return true;
+}
 
 const listeners = new Set<() => void>();
 export const changed = () => listeners.forEach(f => f());
@@ -43,9 +68,11 @@ let messageTimer = 0;
 export function say(message: string) {
   store.message = message;
   clearTimeout(messageTimer);
-  messageTimer = window.setTimeout(() => { store.message = ''; changed(); }, 3500);
+  messageTimer = window.setTimeout(() => { store.message = ''; changed(); }, 6000);
   changed();
 }
+
+if (store.message) say(store.message);   // starts the timer for a message from loading
 
 /** Runs a player action, shows why if it was refused, and saves. Returns true if it worked. */
 export function act(result: Refusal, done?: string): boolean {
@@ -57,7 +84,7 @@ export function act(result: Refusal, done?: string): boolean {
 export function setSpeed(speed: number) { store.speed = speed; changed(); }
 export function restart() { store.game = newGame(freshSeed()); store.speed = 0; save(); changed(); }
 
-let last = performance.now(), owed = 0, unsaved = 0;
+let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();
   const passed = Math.min(500, now - last);   // a sleeping tab doesn't fast-forward the game
@@ -70,7 +97,7 @@ setInterval(() => {
   const top = store.game.log[0];
   if (top !== before && top.kind === 'sold') say(top.text);
   if (won === null && store.game.wonAt !== null) store.speed = 0;
-  if ((unsaved += passed) > 1000) { unsaved = 0; save(); }
+  if (now - lastSave > 1000) save();
   changed();
 }, 50);
 addEventListener('pagehide', save);

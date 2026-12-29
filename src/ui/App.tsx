@@ -5,14 +5,15 @@ import { guidePrice, isMine, myListings, netWorth, type Game } from '../engine/g
 import { Art } from './Art';
 import { Detail, type Selection } from './Detail';
 import { ago, day, fullDay, inDays, money, RARITY } from './format';
-import { restart, setSpeed, useStore } from './store';
+import { Backup } from './Backup';
+import { playHere, restart, setSpeed, useStore } from './store';
 
 type Tab = 'market' | 'cards' | 'selling' | 'history';
 type Pick = (s: Selection) => void;
 const SPEEDS: [number, string][] = [[0, 'Pause'], [1, '1×'], [3, '3×'], [8, '8×']];
 
 export function App() {
-  const { game: g, speed, message } = useStore();
+  const { game: g, speed, message, elsewhere } = useStore();
   const [tab, setTab] = useState<Tab>('market');
   const [sel, setSel] = useState<Selection | null>(null);
   const [asking, setAsking] = useState(false);
@@ -60,13 +61,19 @@ export function App() {
           {asking
             ? <p>Lose this game and start again? <button class="link" onClick={() => { restart(); setSel(null); setTab('market'); setAsking(false); setSeenWin(false); }}>Yes, start again</button> <button class="link" onClick={() => setAsking(false)}>Keep playing</button></p>
             : <button class="link" onClick={() => setAsking(true)}>Start a new game</button>}
+          <Backup onRestored={() => { setSel(null); setTab('market'); setSeenWin(true); }} />
         </footer>
       </div>
       {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} />}
     </main>
 
     <div class="toast" role="status" data-on={message ? '' : undefined}>{message}</div>
-    {g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
+    {elsewhere && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Open in another tab">
+      <h2>Playing in another tab</h2>
+      <p>This tab is paused, so the two games can’t overwrite each other.</p>
+      <button class="primary" autofocus onClick={() => { playHere(); setSel(null); }}>Play here instead</button>
+    </div></div>}
+    {!elsewhere && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
       <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. A shop of your own comes in a later version.</p>
       <button class="primary" autofocus onClick={() => setSeenWin(true)}>Keep playing</button>

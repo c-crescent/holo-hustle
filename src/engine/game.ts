@@ -79,12 +79,16 @@ export const saleRate = (ratio: number, rarity: Rarity) =>
 export const expectedDays = (g: Game, product: string, cents: number) =>
   1 / saleRate(cents / guidePrice(g, product), BY_ID.get(product)!.rarity);
 
+/** A market with a flat past, for a product that has no price history yet. */
+export const newMarket = (cents: number): Market =>
+  ({ base: cents, move: 0, guide: cents, history: Array(WARMUP_WEEKS).fill(cents), sales: [] });
+
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
     log: [], nextId: 1, wonAt: null,
   };
-  for (const p of PRODUCTS) g.markets[p.id] = { base: p.cents, move: 0, guide: p.cents, history: [], sales: [] };
+  for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   // Give every product a past, so charts and the listings page are full from the first minute.
   for (let day = 1; day <= WARMUP_WEEKS * 7; day++) movePrices(g, day % 7 === 0);
   for (let h = -14 * 24; h < 0; h++) { g.hour = h; trade(g); }

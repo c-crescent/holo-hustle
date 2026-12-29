@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './ui/App';
+import { Safety } from './ui/Safety';
 import './ui/style.css';
 
-render(<App />, document.getElementById('app')!);
+render(<Safety><App /></Safety>, document.getElementById('app')!);
