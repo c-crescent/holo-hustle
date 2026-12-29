@@ -430,3 +430,39 @@ test('Space pauses and 1, 2 and 3 set the speed, except while typing', async ({ 
   await page.keyboard.press('Space');
   await expect(speed('Play')).toBeVisible();
 });
+
+test('each page keeps its own filters, through other pages and a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 1 Jungle pack' }).click();
+  await page.getByRole('button', { name: 'Open a pack' }).click();
+  await page.getByRole('button', { name: 'Skip to the end' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByLabel('Sort by').selectOption('name');
+  await page.locator('#search').fill('a');
+  await tab(page, 'Market').click();
+  await expect(page.locator('#search')).toHaveValue('');
+  await page.getByLabel('Set', { exact: true }).selectOption('base3');
+  await page.getByLabel('Rarity').selectOption('holo');
+  await page.getByLabel('Highest price').fill('50');
+  const check = async () => {
+    await tab(page, 'Offers').click();
+    await expect(page.locator('#search')).toHaveValue('');
+    await tab(page, /^Inventory/).click();
+    await expect(page.locator('#search')).toHaveValue('a');
+    await expect(page.getByLabel('Sort by')).toHaveValue('name');
+    await expect(page.getByLabel('Set', { exact: true })).toHaveValue('');
+    await tab(page, 'Market').click();
+    await expect(page.getByLabel('Set', { exact: true })).toHaveValue('base3');
+    await expect(page.getByLabel('Rarity')).toHaveValue('holo');
+    await expect(page.getByLabel('Highest price')).toHaveValue('50');
+    await expect(page.locator('.list').getByText('Base Set, ')).toHaveCount(0);
+  };
+  await check();
+  await page.reload();
+  await check();
+  // A new game starts with nothing filtered.
+  await tab(page, 'Settings').click();
+  await page.getByRole('button', { name: 'Start a new game' }).click();
+  await page.getByRole('button', { name: 'Yes, start again' }).click();
+  await expect(page.getByLabel('Set', { exact: true })).toHaveValue('');
+});

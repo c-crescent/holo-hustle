@@ -11,8 +11,9 @@ import { Offers } from './Offers';
 import { Player } from './Player';
 import { Reveal } from './Reveal';
 import { act, playHere, restart, setSpeed, useStore } from './store';
-import { Compare, Filters, Guide, Heading, isPack, Tile } from './Tile';
+import { Compare, Filters, Guide, Heading, isPack, RARITIES, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today, Weeks } from './Today';
+import { resetView, useKept } from './view';
 
 type Tab = 'market' | 'offers' | 'cards' | 'selling' | 'history' | 'settings';
 type Pick = (s: Selection | null) => void;
@@ -21,7 +22,9 @@ type Open = (itemIds: number[]) => void;
 export function App() {
   const { game: g, speed, message, elsewhere } = useStore();
   const [tab, setTab] = useState<Tab>('market');
-  const [search, setSearch] = useState('');
+  // Each list keeps its own search. On the other pages the box is empty, and typing in it searches the market.
+  const [marketSearch, searchMarket] = useKept<string>('market.search', ''), [cardSearch, searchCards] = useKept<string>('cards.search', '');
+  const search = tab === 'market' ? marketSearch : tab === 'cards' ? cardSearch : '';
   const [sel, setSel] = useState<Selection | null>(null);
   const [seenWin, setSeenWin] = useState(g.wonAt !== null);
   const [pulled, setPulled] = useState<{ packs: Item[][]; paid: number; speed: number } | null>(null);
@@ -34,8 +37,6 @@ export function App() {
     setPulled({ packs, paid, speed: pulled?.speed ?? speed });
     setSpeed(0); setSel(null); setTab('cards');
   };
-  // The search box belongs to the page it is on, so it starts empty on the next one.
-  const go = (id: Tab) => { if (id !== tab) { setSearch(''); setTab(id); } };
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
@@ -49,7 +50,7 @@ export function App() {
       <div class="side">
         <h1>Holo Hustle</h1>
         <nav>{tabs.map(([id, label, icon, count]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} title={label} onClick={() => go(id)}>
+          <button key={id} aria-current={tab === id ? 'page' : undefined} title={label} onClick={() => setTab(id)}>
             <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
           </button>
         ))}</nav>
@@ -68,22 +69,22 @@ export function App() {
         <div class="top">
           <label class="search"><Icon name="search" />
             <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : 'Search for a card'} aria-label={tab === 'cards' ? 'Search your inventory' : 'Search the market'} value={search}
-              onInput={e => { setSearch(e.currentTarget.value); if (tab !== 'cards') setTab('market'); }} />
+              onInput={e => { if (tab === 'cards') searchCards(e.currentTarget.value); else { searchMarket(e.currentTarget.value); setTab('market'); } }} />
           </label>
         </div>
         <div class="page list" key={tab}>
-          <Hints g={g} speed={speed} tab={tab} onGo={go} />
-          {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => setSearch('')} onOpen={open} />}
+          <Hints g={g} speed={speed} tab={tab} onGo={setTab} />
+          {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => searchMarket('')} onOpen={open} />}
           {tab === 'offers' && <Offers g={g} />}
-          {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => setSearch('')} onOpen={open} />}
+          {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
           {tab === 'history' && <History g={g} />}
-          {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); setSearch(''); setTab('market'); setSeenWin(won); }} />}
+          {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); resetView(); setTab('market'); setSeenWin(won); }} />}
         </div>
       </main>
 
       {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} onOpen={id => open([id])} />}
-      {!sel && <Today g={g} onGo={go} onOpen={open} />}
+      {!sel && <Today g={g} onGo={setTab} onOpen={open} />}
       <Player g={g} speed={speed} />
     </div>
 
@@ -114,9 +115,9 @@ const SORTS = {
 
 function Market({ g, sel, onPick, search, clear, onOpen }:
   { g: Game; sel: Selection | null; onPick: Pick; search: string; clear: () => void; onOpen: Open }) {
-  const [set, setSet] = useState(''), [rarity, setRarity] = useState('');
-  const [sort, setSort] = useState<keyof typeof SORTS>('new');
-  const [low, setLow] = useState(''), [high, setHigh] = useState('');
+  const [set, setSet] = useKept<string>('market.set', '', SET_IDS), [rarity, setRarity] = useKept<string>('market.rarity', '', RARITIES);
+  const [sort, setSort] = useKept<keyof typeof SORTS>('market.sort', 'new', Object.keys(SORTS));
+  const [low, setLow] = useKept<string>('market.low', ''), [high, setHigh] = useKept<string>('market.high', '');
   // An empty or half-typed price is no limit.
   const min = parseMoney(low) ?? 0, max = parseMoney(high) ?? Infinity;
   const [loads, setLoads] = useState(0);

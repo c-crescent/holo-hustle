@@ -7,7 +7,8 @@ import {
 import type { Selection } from './Detail';
 import { ago, inDays, money } from './format';
 import { act } from './store';
-import { Compare, Filters, Guide, Heading, isPack, Tile } from './Tile';
+import { Compare, Filters, Guide, Heading, isPack, RARITIES, SET_IDS, Tile } from './Tile';
+import { useKept } from './view';
 
 export interface Stack { key: string; product: string; items: Item[]; waiting: boolean }
 /** Everything owned, with copies of the same card together. Copies still in the post stay apart. */
@@ -36,7 +37,8 @@ const SORTS = {
 type Props = { g: Game; sel: Selection | null; onPick: (s: Selection | null) => void };
 
 export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { search: string; clear: () => void; onOpen: (itemIds: number[]) => void }) {
-  const [set, setSet] = useState(''), [rarity, setRarity] = useState(''), [sort, setSort] = useState<keyof typeof SORTS>('value');
+  const [set, setSet] = useKept<string>('cards.set', '', SET_IDS), [rarity, setRarity] = useKept<string>('cards.rarity', '', RARITIES);
+  const [sort, setSort] = useKept<keyof typeof SORTS>('cards.sort', 'value', Object.keys(SORTS));
   // Ids of the cards being picked to list together, or null when not picking.
   const [picked, setPicked] = useState<number[] | null>(null);
   const words = search.trim().toLowerCase();

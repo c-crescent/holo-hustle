@@ -35,6 +35,7 @@ export function Tile({ product, on, gone, off, badge, price, note, sub, compare,
   </button></li>;
 }
 
+export const SET_IDS = SETS.map(s => s.id), RARITIES = (Object.keys(RARITY) as Rarity[]).filter(r => r !== 'pack');
 const YEARS = [...new Set(SETS.map(s => s.year))].sort();
 /** The row of set, rarity and sorting choices above a list of cards. */
 export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, sorts, onSort, also, children }: {
@@ -52,12 +53,12 @@ export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, 
     if (past < 0) (inner ? scroll : page).scrollTop += past;
   }, [set, rarity, sort, also]);
   return <div class="filters" ref={bar}>
-    <select id="set" aria-label="Set" value={set} onChange={e => onSet(e.currentTarget.value)}>
+    <select id="set" data-on={set ? '' : undefined} aria-label="Set" value={set} onChange={e => onSet(e.currentTarget.value)}>
       <option value="">All sets</option>
       {YEARS.map(y => <optgroup key={y} label={`${y}`}>{SETS.filter(s => s.year === y).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
     </select>
-    <select id="rarity" aria-label="Rarity" value={rarity} onChange={e => onRarity(e.currentTarget.value)}>
-      <option value="">Any rarity</option>{(Object.keys(RARITY) as Rarity[]).filter(r => r !== 'pack').map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
+    <select id="rarity" data-on={rarity ? '' : undefined} aria-label="Rarity" value={rarity} onChange={e => onRarity(e.currentTarget.value)}>
+      <option value="">Any rarity</option>{RARITIES.map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
     </select>
     <select id="sort" aria-label="Sort by" value={sort} onChange={e => onSort(e.currentTarget.value as S)}>
       {(Object.keys(sorts) as S[]).map(k => <option key={k} value={k}>{sorts[k][0]}</option>)}
