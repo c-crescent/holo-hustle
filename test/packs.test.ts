@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { BY_ID, SETS, type Rarity } from '../src/engine/catalog';
+import { BY_ID, PRODUCTS, SETS, type Rarity } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
-import { newGame, openPack, type Game, type Item } from '../src/engine/game';
+import { bulkPrice, fee, guidePrice, newGame, openPack, sell, sellBulk, spares, step, type Game, type Item } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 
 const start = newGame(5);
@@ -64,4 +64,43 @@ it('keeps the pack count in saves, and starts it at zero for older saves', () =>
   expect(restore(serialize(g))!.packsOpened).toBe(1);
   const { packsOpened, holosPulled, ...old } = JSON.parse(serialize(g));
   expect(restore(JSON.stringify(old))).toMatchObject({ packsOpened: 0, holosPulled: 0 });
+});
+
+/** What a pack bought at guide price earns after fees, as a share of its price. */
+function profit(g: Game, set: string): number {
+  const price = guidePrice(g, `${set}-pack`), cards = open(g, set, price), top = guidePrice(g, cards[10].product);
+  g.items = [];
+  return (bulkPrice(g, cards.slice(0, 10)) + top - fee(top)) / price - 1;
+}
+
+it('pays off to open packs from every set, now and after two years', () => {
+  const games = [11, 12, 13, 14].map(newGame), packs = 400;
+  for (const years of [0, 2]) {
+    for (const g of games) for (let h = 0; h < years * 8760; h++) step(g);
+    for (const { id } of SETS) {
+      const all = games.flatMap(g => Array.from({ length: packs }, () => profit(g, id)));
+      const days = Array.from({ length: all.length / 5 }, (_, i) => all.slice(i * 5, i * 5 + 5).reduce((a, b) => a + b) / 5).sort((a, b) => a - b);
+      expect(all.reduce((a, b) => a + b) / all.length).toBeGreaterThan(0.1);
+      expect(days[Math.floor(days.length / 10)]).toBeGreaterThan(-0.2);
+    }
+  }
+}, 30_000);
+
+it('sells commons and uncommons in one go, and nothing else', () => {
+  const g = fresh(), cards = open(g), extra = spares(g), price = bulkPrice(g, extra);
+  expect(extra).toEqual(cards.slice(0, 10));
+  expect(sellBulk(g, cards.map(c => c.id))).toBeNull();
+  expect(g.cash).toBe(start.cash + price);
+  expect(g.items).toEqual([cards[10]]);
+  expect(sellBulk(g, cards.map(c => c.id))).not.toBeNull();
+  expect(sell(g, cards[10].id, 500)).toBeNull();
+});
+
+it('moves older saves to the new prices once', () => {
+  const old = JSON.parse(serialize(fresh()));
+  delete old.prices;
+  for (const p of PRODUCTS) for (const k of ['base', 'guide']) old.markets[p.id][k] = p.dataCents;
+  const g = restore(JSON.stringify(old))!;
+  for (const p of PRODUCTS) expect(g.markets[p.id].guide).toBeCloseTo(p.cents, 6);
+  expect(restore(serialize(g))).toEqual(g);
 });

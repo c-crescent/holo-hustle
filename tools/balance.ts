@@ -1,6 +1,6 @@
 /** Automated players that show whether the balance rewards good decisions. Usage: npm run balance [-- bot name] */
 import { BY_ID } from '../src/engine/catalog';
-import { buy, guidePrice, myListings, netWorth, newGame, openPack, reprice, sell, step, type Game } from '../src/engine/game';
+import { buy, guidePrice, myListings, netWorth, newGame, openPack, reprice, sell, sellBulk, spares, step, type Game } from '../src/engine/game';
 import { CONFIG } from '../src/engine/config';
 
 interface Bot { name: string; everyHours: number; maxRatio: number; ask: number; rips?: boolean }
@@ -8,15 +8,14 @@ const BOTS: Bot[] = [
   { name: 'sharp: looks every 6 h, buys under 85%', everyHours: 6, maxRatio: 0.85, ask: 1.08 },
   { name: 'steady: looks once a day, buys under 92%', everyHours: 24, maxRatio: 0.92, ask: 1.05 },
   { name: 'careless: looks once a day, buys anything', everyHours: 24, maxRatio: 9, ask: 1.05 },
-  { name: 'ripper: only buys packs, opens them all', everyHours: 24, maxRatio: 1.05, ask: 1.05, rips: true },
+  { name: 'ripper: only buys packs, opens them all', everyHours: 24, maxRatio: 1.05, ask: 1, rips: true },
 ];
 
 const isPack = (product: string) => BY_ID.get(product)!.rarity === 'pack';
 
 function act(g: Game, b: Bot): void {
   if (b.rips) for (const it of g.items) if (isPack(it.product)) openPack(g, it.id);
-  // Cheap cards would pile up by the thousand and slow the run. They are worth too little to sell.
-  if (b.rips) g.items = g.items.filter(it => isPack(it.product) || guidePrice(g, it.product) >= 25);
+  if (b.rips) sellBulk(g, spares(g).map(it => it.id));
   for (const l of [...g.listings].sort((a, z) => z.cents - a.cents))
     if (!l.item && (!b.rips || isPack(l.product)) && l.cents >= 50 && l.cents <= g.cash * 0.6 && l.cents <= guidePrice(g, l.product) * b.maxRatio
       && (b.rips || g.items.length < 12)) buy(g, l.id);

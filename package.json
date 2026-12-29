@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "balance": "vite-node tools/balance.ts",
+    "packs": "vite-node tools/packs.ts",
     "test:browser": "playwright test --trace off"
   },
   "dependencies": {
