@@ -280,6 +280,42 @@ test('the inventory groups copies and can be searched without leaving the page',
   await expect(page.getByLabel('Search the market')).toHaveValue('');
 });
 
+test('the set filter groups sets by year and filters the list', async ({ page }) => {
+  await page.goto('/');
+  const set = page.getByLabel('Set', { exact: true });
+  await expect(set.locator('optgroup[label="1999"] option')).toHaveText(['Base Set', 'Jungle', 'Fossil']);
+  await set.selectOption('Jungle');
+  await expect(rows(page).first()).toContainText('Jungle');
+  for (const text of await page.locator('.list .sub').allTextContents()) expect(text).toContain('Jungle');
+});
+
+test('listings can be limited to a price range', async ({ page }) => {
+  await page.goto('/');
+  const prices = async () => (await page.locator('.list .cost b').allTextContents()).map(t => Number(t.slice(1)));
+  await page.getByLabel('Lowest price').fill('0.50');
+  await page.getByLabel('Highest price').fill('3');
+  await expect.poll(async () => Math.max(...await prices())).toBeLessThanOrEqual(3);
+  expect(Math.min(...await prices())).toBeGreaterThanOrEqual(0.5);
+  await page.getByLabel('Lowest price').fill('9');
+  await expect(page.getByText('The lowest price is above the highest.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search and filters' }).click();
+  await expect(page.getByLabel('Highest price')).toHaveValue('');
+  await expect(rows(page).first()).toBeVisible();
+});
+
+test('the hour moves on while the clock runs', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('contentinfo')).toContainText('Mon, Nov 1, 1999 12 AM');
+  await page.getByRole('button', { name: '1×' }).click();
+  await expect(page.getByRole('contentinfo')).toContainText('Nov 1, 1999 3 AM');
+  // The date never runs into the money, at any width.
+  for (const width of [320, 390, 760, 900, 1181, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [money, date] = await Promise.all(['.purse p', '.date'].map(async s => (await page.locator(s).boundingBox())!));
+    expect(money.x + money.width <= date.x || date.y + date.height <= money.y + 2, `${width} wide`).toBe(true);
+  }
+});
+
 test('hints follow a new player and stay dismissed', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('note')).toContainText('Turn $100 into $1,000');
@@ -315,7 +351,7 @@ for (const height of [720, 900]) test(`filters stay in place while the lists scr
     await tab(page, name).click();
     await rows(page).last().scrollIntoViewIfNeeded();
     await expect(rows(page).first()).not.toBeInViewport();
-    await expect(page.getByRole('button', { name: 'All sets' })).toBeInViewport();
+    await expect(page.getByLabel('Set', { exact: true })).toBeInViewport();
     await expect(page.locator('#search')).toBeInViewport();
     // A new choice starts the list from the top.
     await page.getByLabel('Sort by').selectOption('name');

@@ -35,10 +35,11 @@ export function Tile({ product, on, gone, badge, price, note, sub, compare, onCl
   </button></li>;
 }
 
+const YEARS = [...new Set(SETS.map(s => s.year))].sort();
 /** The row of set, rarity and sorting choices above a list of cards. */
-export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, sorts, onSort, children }: {
+export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, sorts, onSort, also, children }: {
   set: string; onSet: (id: string) => void; rarity: string; onRarity: (r: string) => void;
-  sort: S; sorts: Record<S, readonly [string, ...unknown[]]>; onSort: (s: S) => void; children?: ComponentChildren;
+  sort: S; sorts: Record<S, readonly [string, ...unknown[]]>; onSort: (s: S) => void; /** Any other choice that changes the list. */ also?: string; children?: ComponentChildren;
 }) {
   const bar = useRef<HTMLDivElement>(null), first = useRef(true);
   // A new choice makes a new list, so go back to its start if the player had scrolled into the old one.
@@ -49,11 +50,12 @@ export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, 
     const inner = getComputedStyle(scroll).overflowY === 'auto', from = inner ? scroll.getBoundingClientRect().top : bar.current!.getBoundingClientRect().bottom;
     const past = tiles.getBoundingClientRect().top - from;
     if (past < 0) (inner ? scroll : page).scrollTop += past;
-  }, [set, rarity, sort]);
+  }, [set, rarity, sort, also]);
   return <div class="filters" ref={bar}>
-    <div class="chips" role="group" aria-label="Set">
-      {[{ id: '', name: 'All sets' }, ...SETS].map(s => <button key={s.id} class="chip" aria-pressed={set === s.id} onClick={() => onSet(s.id)}>{s.name}</button>)}
-    </div>
+    <select id="set" aria-label="Set" value={set} onChange={e => onSet(e.currentTarget.value)}>
+      <option value="">All sets</option>
+      {YEARS.map(y => <optgroup key={y} label={`${y}`}>{SETS.filter(s => s.year === y).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
+    </select>
     <select id="rarity" aria-label="Rarity" value={rarity} onChange={e => onRarity(e.currentTarget.value)}>
       <option value="">Any rarity</option>{(Object.keys(RARITY) as Rarity[]).filter(r => r !== 'pack').map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
     </select>

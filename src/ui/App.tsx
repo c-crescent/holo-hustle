@@ -5,7 +5,7 @@ import { Art } from './Art';
 import { Backup } from './Backup';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
-import { day, fullDay, inDays, money, RARITY } from './format';
+import { day, fullDay, inDays, money, parseMoney, RARITY } from './format';
 import { Icon, type IconName } from './Icon';
 import { Offers } from './Offers';
 import { Player } from './Player';
@@ -115,19 +115,22 @@ const SORTS = {
 function Market({ g, sel, onPick, search, clear, onOpen }:
   { g: Game; sel: Selection | null; onPick: Pick; search: string; clear: () => void; onOpen: Open }) {
   const [set, setSet] = useState(''), [rarity, setRarity] = useState('');
-  const [sort, setSort] = useState<keyof typeof SORTS>('new'), [afford, setAfford] = useState(false);
+  const [sort, setSort] = useState<keyof typeof SORTS>('new');
+  const [low, setLow] = useState(''), [high, setHigh] = useState('');
+  // An empty or half-typed price is no limit.
+  const min = parseMoney(low) ?? 0, max = parseMoney(high) ?? Infinity;
   const [loads, setLoads] = useState(0);
-  const words = search.trim().toLowerCase(), plain = !words && !set && !rarity && !afford;
+  const words = search.trim().toLowerCase(), plain = !words && !set && !rarity && !min && max === Infinity;
   const matches = (l: Listing) => {
     const p = BY_ID.get(l.product)!;
     return !isMine(l) && (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set)
-      && (!rarity || p.rarity === rarity) && (!afford || l.cents <= g.cash);
+      && (!rarity || p.rarity === rarity) && l.cents >= min && l.cents <= max;
   };
   // The page holds still while the clock runs, so nothing moves under the pointer.
   // New listings wait behind a button, and ones that are gone stay in place, dimmed.
   const { shown, upTo } = useMemo(
     () => ({ shown: g.listings.filter(matches).sort(SORTS[sort][1](g)), upTo: g.nextId }),
-    [g, words, set, rarity, sort, afford, loads]);
+    [g, words, set, rarity, sort, min, max, loads]);
   const live = new Set(g.listings), waiting = g.listings.filter(l => l.id >= upTo && matches(l)).length;
   const tile = (l: Listing) => (
     <Tile key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} product={l.product} gone={!live.has(l)}
@@ -136,8 +139,11 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   );
 
   return <>
-    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort}>
-      <button class="chip" aria-pressed={afford} onClick={() => setAfford(!afford)}>I can afford</button>
+    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={`${min}-${max}`}>
+      <span class="range" role="group" aria-label="Price">
+        <span>$</span><input id="low" inputMode="decimal" autocomplete="off" placeholder="Min" aria-label="Lowest price" value={low} onInput={e => setLow(e.currentTarget.value)} />
+        <span>to $</span><input id="high" inputMode="decimal" autocomplete="off" placeholder="Max" aria-label="Highest price" value={high} onInput={e => setHigh(e.currentTarget.value)} />
+      </span>
     </Filters></div>
     <div class="scroll">
     {!words && !rarity && <PackStore g={g} set={set} onOpen={onOpen} />}
@@ -145,8 +151,8 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
       <button class="fresh" disabled={!waiting} onClick={() => setLoads(n => n + 1)}>{waiting ? `Show ${waiting} new` : 'Up to date'}</button>
     </Heading>
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
-      : <p class="empty">Nothing matches right now. New listings appear all day. {!plain && <button class="link"
-        onClick={() => { clear(); setSet(''); setRarity(''); setAfford(false); }}>Clear search and filters</button>}</p>}
+      : <p class="empty">{min > max ? 'The lowest price is above the highest.' : 'Nothing matches right now.'} New listings appear all day. {!plain && <button class="link"
+        onClick={() => { clear(); setSet(''); setRarity(''); setLow(''); setHigh(''); }}>Clear search and filters</button>}</p>}
     </div>
   </>;
 }
