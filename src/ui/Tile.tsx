@@ -16,9 +16,9 @@ export function Guide({ g, product }: { g: Game; product: string }) {
 }
 
 /** How a price compares with the guide. Green means it would still pay after the fee if sold on at the guide price. */
-export function Compare({ g, product, cents }: { g: Game; product: string; cents: number }) {
+export function Compare({ g, product, cents, long = false }: { g: Game; product: string; cents: number; long?: boolean }) {
   const guide = guidePrice(g, product), off = Math.round((1 - cents / guide) * 100);
-  return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At guide price' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'} guide`}</span>;
+  return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At guide' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'}${long ? ' guide' : ''}`}</span>;
 }
 
 export function Tile({ product, on, gone, badge, price, note, sub, compare, onClick }: {
@@ -29,8 +29,8 @@ export function Tile({ product, on, gone, badge, price, note, sub, compare, onCl
     <span class={`frame ${p.rarity}`}><Art p={p} />{(gone || badge) && <em>{gone ? 'Gone' : badge}</em>}</span>
     <b class="name">{p.name}</b>
     <span class="sub">{sub ?? (p.rarity === 'pack' ? 'Sealed pack' : `${p.setName}, ${RARITY[p.rarity].toLowerCase()}`)}</span>
-    <span class="cost"><b>{price}</b><span>{note}</span></span>
-    {compare}
+    <span class="cost"><b>{price}</b>{compare}</span>
+    <span class="note">{note}</span>
   </button></li>;
 }
 

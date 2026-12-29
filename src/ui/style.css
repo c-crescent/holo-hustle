@@ -53,7 +53,7 @@ select{padding-right:10px}option{background:var(--raised)}
 .row .frame{margin-bottom:10px;box-shadow:0 8px 20px #0009}.row[data-gone]>*{opacity:.45}
 .row em{position:absolute;z-index:1;bottom:8px;left:8px;padding:2px 9px;border-radius:11px;background:var(--base);color:var(--ink);font-size:13px;font-style:normal;font-weight:700}
 .name{overflow:hidden;font-weight:700;white-space:nowrap;text-overflow:ellipsis}.row .sub{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cost{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:6px;font-variant-numeric:tabular-nums}.cost b{font-size:18px;font-weight:800}.cost span{color:var(--soft);font-size:13px}
+.cost{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden;margin-top:6px;font-variant-numeric:tabular-nums}.cost b{font-size:18px;font-weight:800}.note{color:var(--soft);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .compare{color:var(--soft);font-size:13px;font-weight:600}.compare.up{color:#7ee2a8}.trend{margin-left:4px;font-size:10px;font-style:normal;color:var(--soft)}.trend.up{color:#7ee2a8}.trend.down{color:#ff9d8a}
 .together{display:grid;gap:10px;margin-bottom:12px;padding:16px;border-radius:12px;background:var(--raised)}.together select{background:var(--hover)}.together .buttons button{padding:0 18px}
 .weeks{width:100%;margin-bottom:10px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.weeks th{color:var(--soft);font-weight:500;text-align:left}.weeks td,.weeks th{padding:6px 10px 6px 0;vertical-align:top}.page .weeks{max-width:560px}

@@ -243,12 +243,12 @@ test('list several cards at once, then change their prices together', async ({ p
   await page.getByRole('button', { name: 'List 2' }).click();
   await expect(tab(page, 'Selling 2')).toBeVisible();
   await tab(page, 'Selling').click();
-  await expect(rows(page).first()).toContainText('% below guide');
+  await expect(rows(page).first()).toContainText('% below');
   await page.getByRole('button', { name: 'Change several prices' }).click();
   await page.getByRole('button', { name: 'Pick all 2' }).click();
   await page.getByLabel('Price each at').selectOption('110');
   await page.getByRole('button', { name: 'Reprice 2' }).click();
-  await expect(rows(page).first()).toContainText('% above guide');
+  await expect(rows(page).first()).toContainText('% above');
 });
 
 test('the binder groups copies and can be searched without leaving the page', async ({ page }) => {

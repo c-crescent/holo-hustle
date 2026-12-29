@@ -81,7 +81,7 @@ function Buy({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection 
     <div class="action">
       <button class="primary" disabled={short > 0} onClick={go}>Buy for {money(l.cents)}</button>
       <button class="secondary" onClick={() => { setPaused(store.speed); setSpeed(0); }}>Make an offer</button>
-      <p><Compare g={g} product={l.product} cents={l.cents} /></p>
+      <p><Compare g={g} product={l.product} cents={l.cents} long /></p>
       <p class="muted">{short > 0 ? `You need ${money(short)} more.` : `Sold by ${l.seller}. Ends in ${inDays(l.ends - g.hour)}.`}</p>
     </div>
   );
