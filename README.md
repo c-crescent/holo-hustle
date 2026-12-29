@@ -2,7 +2,7 @@
 
 A free, open-source browser game about dealing trading cards. It is 1999, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
 
-**Status:** planning. There is nothing to play yet.
+**Status:** early. You can buy and sell on the simulated marketplace. Pack opening and offers come next.
 
 ## First version
 
@@ -12,6 +12,22 @@ A free, open-source browser game about dealing trading cards. It is 1999, you ha
 - A goal of $1,000 in cash and cards
 
 The game runs entirely in the browser, with no accounts and no server.
+
+## Run it
+
+You need Node.js 22 or newer.
+
+```sh
+npm install
+npm run dev       # play while you edit
+npm test          # check the rules
+npm run balance   # let automated players show how hard the game is
+npm run build     # make dist/index.html, one file that runs anywhere
+```
+
+- `src/engine` holds the rules and has no display code. Every balance number is in `src/engine/config.ts`.
+- `src/ui` is the screen, written with Preact.
+- `src/data/cards.json` holds all set data and art links. `python3 tools/build_data.py` rebuilds it.
 
 ## Data and art
 
