@@ -18,20 +18,18 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
     catch { say('Your browser blocked copying. Download the file instead.'); }
   };
   return (
-    <details>
-      <summary>Back up or move your game</summary>
-      <div class="backup">
-        <span>Your game is saved in this browser only. Clearing browser data deletes it.</span>
-        <p><button class="secondary" onClick={download}>Download backup</button><button class="secondary" onClick={copy}>Copy backup</button></p>
-        <label for="backup-file">Load a backup file. This replaces your current game.</label>
-        <input id="backup-file" type="file" accept=".json,application/json" onChange={async e => {
-          const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
-          if (file) load(await file.text());
-        }} />
-        <label for="backup-text">Or paste a copied one</label>
-        <textarea id="backup-text" value={text} onInput={e => setText(e.currentTarget.value)} />
-        <p><button class="secondary" disabled={!text.trim()} onClick={() => load(text)}>Load pasted backup</button></p>
-      </div>
-    </details>
+    <>
+      <h3>Back up or move your game</h3>
+      <p>Your game is saved in this browser only. Clearing browser data deletes it.</p>
+      <p class="buttons"><button class="secondary" onClick={download}>Download backup</button><button class="secondary" onClick={copy}>Copy backup</button></p>
+      <label for="backup-file">Load a backup file. This replaces your current game.</label>
+      <input id="backup-file" type="file" accept=".json,application/json" onChange={async e => {
+        const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
+        if (file) load(await file.text());
+      }} />
+      <label for="backup-text">Or paste a copied one</label>
+      <textarea id="backup-text" value={text} onInput={e => setText(e.currentTarget.value)} />
+      <p class="buttons"><button class="secondary" disabled={!text.trim()} onClick={() => load(text)}>Load pasted backup</button></p>
+    </>
   );
 }

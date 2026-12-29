@@ -3,7 +3,7 @@ import { BY_ID } from '../engine/catalog';
 import {
   buy, expectedDays, fee, guidePrice, isMine, reprice, sell, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
-import { Art } from './Art';
+import { Art, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
 import { act } from './store';
@@ -19,7 +19,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
   const others = g.listings.filter(l => l.product === p.id && !isMine(l) && l.id !== sel.id).sort((a, b) => a.cents - b.cents);
 
   return (
-    <aside class="detail" aria-label={p.name}>
+    <aside class="detail" style={{ '--tone': PACK[p.rarity === 'pack' ? p.set : ''] ?? TYPE[p.type] }} aria-label={p.name}>
       <button class="close" onClick={() => onSelect(null)} aria-label="Close details">×</button>
       <div class="detail-head">
         <div class={`frame ${p.rarity}`}><Art p={p} big /></div>
