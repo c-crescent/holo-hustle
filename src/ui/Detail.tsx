@@ -6,8 +6,10 @@ import {
 import { Art, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
-import { Haggle } from './Offers';
-import { act, setSpeed, store } from './store';
+import { offerItem } from '../engine/offers';
+import { Deal, Haggle } from './Offers';
+import { act, say, setSpeed, store } from './store';
+import { Compare } from './Tile';
 
 /** What the side panel shows: someone's listing, or something you own. */
 export type Selection = { kind: 'listing' | 'item'; id: number; product: string };
@@ -17,6 +19,8 @@ export function Detail({ g, sel, onSelect, onOpen }:
   const p = BY_ID.get(sel.product)!, m = g.markets[sel.product];
   const listing = sel.kind === 'listing' ? g.listings.find(l => l.id === sel.id) : undefined;
   const item = sel.kind === 'item' ? g.items.find(i => i.id === sel.id) : undefined;
+  const offers = item || (listing && isMine(listing)) ? g.offers.filter(o => offerItem(g, o)?.product === p.id) : [];
+  const copies = item ? g.items.filter(x => x.product === p.id).length : 0;
   const others = g.listings.filter(l => l.product === p.id && !isMine(l) && l.id !== sel.id).sort((a, b) => a.cents - b.cents);
 
   return (
@@ -26,11 +30,12 @@ export function Detail({ g, sel, onSelect, onOpen }:
         <div class={`frame ${p.rarity}`}><Art p={p} big /></div>
         <div>
           <h2>{p.name}</h2>
-          <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br />{RARITY[p.rarity]}</p>
+          <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br />{RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
           <p class="guide"><span>Guide price</span><b>{money(guidePrice(g, p.id))}</b></p>
         </div>
       </div>
 
+      {offers.length > 0 && <section aria-label="Offers for this"><ul class="deals">{offers.map(o => <Deal key={o.id} g={g} o={o} />)}</ul></section>}
       {listing && isMine(listing) ? <Mine g={g} l={listing} onSelect={onSelect} />
         : listing ? <Buy g={g} l={listing} onSelect={onSelect} />
         : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
@@ -66,8 +71,9 @@ function Buy({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection 
     onSelect({ kind: 'item', id: it.id, product: it.product });
   }} />;
   const go = () => {
-    if (act(buy(g, l.id), `Bought. It arrives in a few days.`)) {
+    if (act(buy(g, l.id))) {
       const it = g.items[g.items.length - 1];
+      say(`Bought. It arrives in ${inDays(it.arrives - g.hour)}.`);
       onSelect({ kind: 'item', id: it.id, product: it.product });
     }
   };
@@ -75,6 +81,7 @@ function Buy({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection 
     <div class="action">
       <button class="primary" disabled={short > 0} onClick={go}>Buy for {money(l.cents)}</button>
       <button class="secondary" onClick={() => { setPaused(store.speed); setSpeed(0); }}>Make an offer</button>
+      <p><Compare g={g} product={l.product} cents={l.cents} /></p>
       <p class="muted">{short > 0 ? `You need ${money(short)} more.` : `Sold by ${l.seller}. Ends in ${inDays(l.ends - g.hour)}.`}</p>
     </div>
   );
@@ -105,7 +112,7 @@ function Sell({ g, item, onSelect, onOpen }:
   // The first suggestion stays put while the clock runs, so it never changes under the player's hands.
   const [start] = useState(() => guidePrice(g, item.product));
   if (item.arrives > g.hour)
-    return <div class="action"><p><b>In the post.</b> It arrives on {day(item.arrives)}. You paid {money(item.cost)}.</p></div>;
+    return <div class="action"><p><b>In the post.</b> {inDays(item.arrives - g.hour)} left, it arrives on {day(item.arrives)}. You paid {money(item.cost)}.</p></div>;
   const form = <PriceForm key={item.id} g={g} product={item.product} start={start} cost={item.cost} label="Put up for sale" onSubmit={cents => {
     if (act(sell(g, item.id, cents), 'It’s up for sale.')) {
       const l = g.listings[g.listings.length - 1];

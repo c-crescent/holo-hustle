@@ -33,7 +33,7 @@ export const CONFIG = {
 
   /**
    * Reputation grows with everything the player sells, counted in cents of value, so dumping cheap
-   * cards earns little. It never drops. Each level sets the weekly delivery to the pack store, which
+   * cards earns little. It never drops. Each level sets the weekly delivery to the local game shop, which
    * sells at guide price, and how many things can be up for sale at once.
    */
   reputation: [

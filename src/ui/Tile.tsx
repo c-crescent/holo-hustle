@@ -1,0 +1,54 @@
+import type { ComponentChildren } from 'preact';
+import { BY_ID, SETS, type Rarity } from '../engine/catalog';
+import { fee, guidePrice, trend, type Game } from '../engine/game';
+import { Art } from './Art';
+import { money, RARITY } from './format';
+
+export const isPack = (product: string) => BY_ID.get(product)!.rarity === 'pack';
+
+export const Heading = ({ title, children }: { title: string; children?: ComponentChildren }) => <div class="heading"><h2>{title}</h2>{children}</div>;
+
+const TREND = { up: ['▲', 'rising'], down: ['▼', 'falling'] } as const;
+/** The guide price, with an arrow when it has moved over the last few weeks. */
+export function Guide({ g, product }: { g: Game; product: string }) {
+  const t = trend(g, product);
+  return <>Guide {money(guidePrice(g, product))}{t && <i class={`trend ${t}`} role="img" aria-label={TREND[t][1]} title={`Guide price ${TREND[t][1]} this month`}>{TREND[t][0]}</i>}</>;
+}
+
+/** How a price compares with the guide. Green means it would still pay after the fee if sold on at the guide price. */
+export function Compare({ g, product, cents }: { g: Game; product: string; cents: number }) {
+  const guide = guidePrice(g, product), off = Math.round((1 - cents / guide) * 100);
+  return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At guide price' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'} guide`}</span>;
+}
+
+export function Tile({ product, on, gone, badge, price, note, sub, compare, onClick }: {
+  product: string; on: boolean; gone?: boolean; badge?: string; price: string; note: ComponentChildren; sub?: string; compare?: ComponentChildren; onClick: () => void;
+}) {
+  const p = BY_ID.get(product)!;
+  return <li><button class="row" aria-pressed={on} data-gone={gone ? '' : undefined} onClick={onClick}>
+    <span class={`frame ${p.rarity}`}><Art p={p} />{(gone || badge) && <em>{gone ? 'Gone' : badge}</em>}</span>
+    <b class="name">{p.name}</b>
+    <span class="sub">{sub ?? (p.rarity === 'pack' ? 'Sealed pack' : `${p.setName}, ${RARITY[p.rarity].toLowerCase()}`)}</span>
+    <span class="cost"><b>{price}</b><span>{note}</span></span>
+    {compare}
+  </button></li>;
+}
+
+/** The row of set, rarity and sorting choices above a list of cards. */
+export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, sorts, onSort, children }: {
+  set: string; onSet: (id: string) => void; rarity: string; onRarity: (r: string) => void;
+  sort: S; sorts: Record<S, readonly [string, ...unknown[]]>; onSort: (s: S) => void; children?: ComponentChildren;
+}) {
+  return <div class="filters">
+    <div class="chips" role="group" aria-label="Set">
+      {[{ id: '', name: 'All sets' }, ...SETS].map(s => <button key={s.id} class="chip" aria-pressed={set === s.id} onClick={() => onSet(s.id)}>{s.name}</button>)}
+    </div>
+    <select id="rarity" aria-label="Rarity" value={rarity} onChange={e => onRarity(e.currentTarget.value)}>
+      <option value="">Any rarity</option>{(Object.keys(RARITY) as Rarity[]).filter(r => r !== 'pack').map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
+    </select>
+    <select id="sort" aria-label="Sort by" value={sort} onChange={e => onSort(e.currentTarget.value as S)}>
+      {(Object.keys(sorts) as S[]).map(k => <option key={k} value={k}>{sorts[k][0]}</option>)}
+    </select>
+    {children}
+  </div>;
+}

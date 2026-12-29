@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useId, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
 import { guidePrice, type Game, type Listing } from '../engine/game';
 import {
@@ -37,8 +37,8 @@ const Side = ({ g, title, products, cash }: { g: Game; title: string; products: 
   </div>
 );
 
-function Deal({ g, o }: { g: Game; o: Offer }) {
-  const [text, setText] = useState<string | null>(null);
+export function Deal({ g, o }: { g: Game; o: Offer }) {
+  const [text, setText] = useState<string | null>(null), id = useId();
   const item = offerItem(g, o), selling = o.item === undefined, short = -o.cash > g.cash;
   if (!selling && !item) return null;
   const cents = text === null ? null : parseMoney(text);
@@ -63,8 +63,8 @@ function Deal({ g, o }: { g: Game; o: Offer }) {
       <button class="secondary" onClick={() => setText((Math.abs(o.cash) / 100).toFixed(2))}>Counter</button>
       <button class="secondary" onClick={() => act(declineOffer(g, o.id))}>Decline</button>
     </p> : <form class="price-row counter" onSubmit={ask}>
-      <label for={`counter${o.id}`}>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</label>
-      <input id={`counter${o.id}`} inputMode="decimal" autocomplete="off" value={text} onInput={e => setText(e.currentTarget.value)} />
+      <label for={id}>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</label>
+      <input id={id} inputMode="decimal" autocomplete="off" value={text} onInput={e => setText(e.currentTarget.value)} />
       <button class="primary" disabled={cents === null}>Ask</button>
       <button type="button" class="secondary" onClick={() => setText(null)}>Cancel</button>
     </form>}
@@ -82,7 +82,7 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
   const send = (cash: number) => {
     const r = makeOffer(g, l.id, cash, cards.map(x => x.id));
     act(null);
-    if (r.done) { say('Deal. It arrives in a few days.'); onDone(); } else setReply(r);
+    if (r.done) { say(`Deal. It arrives in ${inDays(g.items[g.items.length - 1].arrives - g.hour)}.`); onDone(); } else setReply(r);
   };
   return <form class="action haggle" onSubmit={e => { e.preventDefault(); if (cents !== null) send(cents); }}>
     <p class="deal-top"><b>{l.seller}</b><Mood left={left} /></p>

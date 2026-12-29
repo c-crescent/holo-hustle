@@ -30,7 +30,7 @@ export function restore(text: string): Game | null {
     packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), prices: 2,
     offers: [], patience: {}, autoAccept: count(s.autoAccept),
     store: {}, sold: 0, markets: {}, listings: [], items: [],
-    log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string') : [],
+    log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string' && (e.product === undefined || BY_ID.has(e.product as string))) : [],
   };
   for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
 
