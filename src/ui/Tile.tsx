@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { fee, guidePrice, trend, type Game } from '../engine/game';
 import { Art } from './Art';
@@ -39,7 +40,17 @@ export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, 
   set: string; onSet: (id: string) => void; rarity: string; onRarity: (r: string) => void;
   sort: S; sorts: Record<S, readonly [string, ...unknown[]]>; onSort: (s: S) => void; children?: ComponentChildren;
 }) {
-  return <div class="filters">
+  const bar = useRef<HTMLDivElement>(null), first = useRef(true);
+  // A new choice makes a new list, so go back to its start if the player had scrolled into the old one.
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const page = bar.current!.closest('.page')!, scroll = page.querySelector('.scroll')!, tiles = page.querySelector('.tiles');
+    if (!tiles) return;
+    const inner = getComputedStyle(scroll).overflowY === 'auto', from = inner ? scroll.getBoundingClientRect().top : bar.current!.getBoundingClientRect().bottom;
+    const past = tiles.getBoundingClientRect().top - from;
+    if (past < 0) (inner ? scroll : page).scrollTop += past;
+  }, [set, rarity, sort]);
+  return <div class="filters" ref={bar}>
     <div class="chips" role="group" aria-label="Set">
       {[{ id: '', name: 'All sets' }, ...SETS].map(s => <button key={s.id} class="chip" aria-pressed={set === s.id} onClick={() => onSet(s.id)}>{s.name}</button>)}
     </div>

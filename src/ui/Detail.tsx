@@ -139,7 +139,7 @@ function Mine({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection
     <PriceForm key={l.id} g={g} product={l.product} start={l.cents} cost={l.item!.cost} label="Change price"
       onSubmit={cents => act(reprice(g, l.id, cents), 'Price changed.')} />
     <button class="secondary" onClick={() => {
-      if (act(takeDown(g, l.id), 'Back in your binder.')) onSelect({ kind: 'item', id: l.item!.id, product: l.product });
+      if (act(takeDown(g, l.id), 'Back in your inventory.')) onSelect({ kind: 'item', id: l.item!.id, product: l.product });
     }}>Take it down</button>
   </>;
 }

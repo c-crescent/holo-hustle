@@ -1,34 +1,49 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
 import { netWorth, rank, type Game } from '../engine/game';
 import { fullDay, money } from './format';
 import { setSpeed } from './store';
 
-/** The bar along the bottom: money, the game clock and progress to the next reputation level. */
+const SPEEDS = [1, 3, 8];
+const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+
+// Whether the player last moved around with Tab. Browsers can't tell us once a key has been pressed.
+let tabbing = false;
+addEventListener('pointerdown', () => { tabbing = false; }, true);
+addEventListener('keydown', e => { if (e.key === 'Tab') tabbing = true; }, true);
+
+/** The bar along the bottom: money, the game clock and the reputation level. */
 export function Player({ g, speed }: { g: Game; speed: number }) {
   const [last, setLast] = useState(1);
   useEffect(() => { if (speed) setLast(speed); }, [speed]);
-  const worth = netWorth(g), { now, next, share } = rank(g);
-  const left = next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : 'Top level';
+  useLayoutEffect(() => {   // ready as soon as the page shows
+    const onKey = (e: KeyboardEvent) => {
+      const at = document.activeElement as HTMLElement | null, pick = SPEEDS[Number(e.key) - 1];
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.key !== ' ' && !pick)) return;
+      // Leave typing alone, and Space on a control reached with Tab, where it presses that control.
+      if (at?.matches('input, textarea') || (tabbing && at?.matches(pick ? 'select' : 'button, select, a')) || document.querySelector('.veil')) return;
+      at?.blur();   // or Space would also press the last thing clicked
+      e.preventDefault();
+      setSpeed(pick ?? (speed ? 0 : last));
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [speed, last]);
+  const worth = netWorth(g), goal = worth < CONFIG.goal, { lv, now, next } = rank(g);
   return (
     <footer class="player">
-      <div class="purse"><span>Cash</span><b>{money(g.cash)}</b></div>
-      <div class="deck">
-        <div class="speeds" role="group" aria-label="Game clock">
-          <span class="date">{fullDay(g.hour)}</span>
-          <button class="play" aria-label={speed ? 'Pause' : 'Play'} onClick={() => setSpeed(speed ? 0 : last)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={speed ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'} /></svg>
-          </button>
-          <span class="rates">{[1, 3, 8].map(s => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}</span>
-        </div>
-        <div class="rank">
-          <span>{now.name}</span>
-          <div class="goal" role="progressbar" aria-label="Progress to the next reputation level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(share)}
-            aria-valuetext={left}><i style={{ width: `${share}%` }} /></div>
-          <span>{left}</span>
-        </div>
+      <div class="purse">
+        <span>Cash + inventory{goal && <small> / goal</small>}</span>
+        <p><b>{money(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {dollars(CONFIG.goal)}</small>}</p>
       </div>
-      <div class="purse worth"><span>Cash and cards</span><b>{money(worth)}{worth < CONFIG.goal && <small> of {money(CONFIG.goal).replace('.00', '')}</small>}</b></div>
+      <div class="speeds" role="group" aria-label="Game clock">
+        <span class="date">{fullDay(g.hour)}</span>
+        <button class="play" aria-label={speed ? 'Pause' : 'Play'} aria-keyshortcuts="Space" title={`${speed ? 'Pause' : 'Play'} (Space)`} onClick={() => setSpeed(speed ? 0 : last)}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={speed ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'} /></svg>
+        </button>
+        <span class="rates">{SPEEDS.map((s, i) => <button key={s} aria-keyshortcuts={`${i + 1}`} title={`Speed ${s}× (${i + 1})`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}</span>
+      </div>
+      <div class="rank" role="group" aria-label="Reputation"><b>{now.name}</b><span>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : `Level ${lv + 1}, the top level for now`}</span></div>
     </footer>
   );
 }

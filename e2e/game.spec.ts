@@ -67,7 +67,7 @@ test('a save from before a card set existed still opens', async ({ page }) => {
   const save = JSON.parse(await stored(page));
   for (const id in save.markets) if (id.startsWith('base3')) delete save.markets[id];
   await openWith(page, JSON.stringify(save));
-  await expect(tab(page, 'My cards 1')).toBeVisible();
+  await expect(tab(page, 'Inventory 1')).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
 });
 
@@ -80,13 +80,13 @@ test('a backup can be downloaded and loaded, and a wrong file changes nothing', 
   const path = await file.path();
   await page.getByRole('button', { name: 'Start a new game' }).click();
   await page.getByRole('button', { name: 'Yes, start again' }).click();
-  await expect(tab(page, /^My cards$/)).toBeVisible();
+  await expect(tab(page, /^Inventory$/)).toBeVisible();
   await tab(page, 'Settings').click();
   await page.getByLabel('Or paste a copied one').fill('hello');
   await page.getByRole('button', { name: 'Load pasted backup' }).click();
   await expect(page.getByRole('status')).toContainText('unchanged');
   await page.getByLabel(/^Load a backup file/).setInputFiles(path);
-  await expect(tab(page, 'My cards 1')).toBeVisible();
+  await expect(tab(page, 'Inventory 1')).toBeVisible();
 });
 
 test('a second tab takes over without overwriting the first', async ({ page, context }) => {
@@ -96,7 +96,7 @@ test('a second tab takes over without overwriting the first', async ({ page, con
   await buyFirst(other);
   await expect(page.getByText('Playing in another tab')).toBeVisible();
   await page.getByRole('button', { name: 'Play here instead' }).click();
-  await expect(tab(page, 'My cards 1')).toBeVisible();
+  await expect(tab(page, 'Inventory 1')).toBeVisible();
   await expect(other.getByText('Playing in another tab')).toBeVisible();
 });
 
@@ -106,7 +106,7 @@ test('open two packs, one card at a time and then all at once', async ({ page })
   const save = JSON.parse(await stored(page));
   save.items = [1, 2].map(n => ({ id: save.nextId + n, product: `base${n}-pack`, condition: 1, cost: 400, arrives: 0 }));
   await openWith(page, JSON.stringify(save));
-  await tab(page, 'My cards 2').click();
+  await tab(page, 'Inventory 2').click();
   await rows(page).first().click();
   await page.getByRole('button', { name: '1×' }).click();
   await page.getByRole('button', { name: 'Open this pack' }).click();
@@ -120,9 +120,9 @@ test('open two packs, one card at a time and then all at once', async ({ page })
   await page.getByRole('button', { name: 'Open another (1 left)' }).click();
   await page.getByRole('button', { name: 'Skip to the end' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(tab(page, 'My cards 12')).toBeVisible();
+  await expect(tab(page, 'Inventory 12')).toBeVisible();
   await page.getByRole('button', { name: /^Sell all 10 commons and uncommons for/ }).click();
-  await expect(tab(page, 'My cards 2')).toBeVisible();
+  await expect(tab(page, 'Inventory 2')).toBeVisible();
   await expect(page.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -185,7 +185,7 @@ test('answer offers from strangers', async ({ page }) => {
   const deals = page.locator('.deal');
   await deals.nth(0).getByRole('button', { name: 'Decline' }).click();
   await deals.nth(0).getByRole('button', { name: 'Accept' }).click();
-  await expect(tab(page, 'My cards 2')).toBeVisible();
+  await expect(tab(page, 'Inventory 2')).toBeVisible();
   await deals.nth(0).getByRole('button', { name: 'Counter' }).click();
   await page.getByLabel('Cash you want').fill('9');
   await page.getByRole('button', { name: 'Ask' }).click();
@@ -204,7 +204,7 @@ test('buy packs from the store and open them all', async ({ page }) => {
   await expect(page.locator('.pulls li')).toHaveCount(4);
   await page.getByRole('button', { name: /^Sell the 40 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(tab(page, 'My cards 4')).toBeVisible();
+  await expect(tab(page, 'Inventory 4')).toBeVisible();
   await tab(page, 'Selling').click();
   await expect(page.getByRole('main').getByLabel('Reputation')).toContainText(/Level 1.*Sell \$2\d\d\.\d\d more for 10 packs a week/);
 });
@@ -222,12 +222,24 @@ test('cards keep their size when details open, and the chosen one stays in view'
   await expect(card).toBeInViewport();
 });
 
-test('the bar under the clock shows progress to the next reputation level', async ({ page }) => {
+test('the bottom bar shows cash, inventory, the goal and the reputation level', async ({ page }) => {
   await page.goto('/');
-  const bar = page.getByRole('progressbar', { name: 'Progress to the next reputation level' });
-  await expect(bar).toHaveAttribute('aria-valuenow', '0');
-  await expect(page.getByRole('contentinfo')).toContainText(/Newcomer.*Sell \$250\.00 more for Regular/);
-  await expect(page.getByRole('contentinfo')).toContainText('Cash and cards$100.00');
+  const bar = page.getByRole('contentinfo');
+  await expect(bar.getByLabel('Reputation')).toHaveText('NewcomerSell $250.00 more for Regular');
+  await expect(bar).toContainText('Cash + inventory / goal$100.00 + $0 / $1,000');
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+});
+
+test('Shipping lists only what is on its way', async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 1180, 'the side menu has room for it on wide screens only');
+  await page.goto('/');
+  const shipping = page.getByLabel('Shipping');
+  await expect(shipping).toContainText('Nothing on its way');
+  await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
+  await expect(shipping.getByRole('button')).toHaveCount(0);
+  await buyFirst(page);
+  await expect(shipping.getByRole('button')).toHaveCount(1);
+  await expect(shipping).toContainText(/\d days? left/);
 });
 
 test('list several cards at once, then change their prices together', async ({ page }) => {
@@ -251,18 +263,18 @@ test('list several cards at once, then change their prices together', async ({ p
   await expect(rows(page).first()).toContainText('% above');
 });
 
-test('the binder groups copies and can be searched without leaving the page', async ({ page }) => {
+test('the inventory groups copies and can be searched without leaving the page', async ({ page }) => {
   await page.goto('/');
   await buyFirst(page);
   const save = JSON.parse(await stored(page)), id = save.nextId + 10;
   save.items = ['base1-4', 'base1-4', 'base2-1'].map((product, i) => ({ id: id + i, product, condition: 1, cost: 400, arrives: 0 }));
   save.items.push({ id: id + 3, product: 'base1-4', condition: 1, cost: 400, arrives: 72 });
   await openWith(page, JSON.stringify(save));
-  await tab(page, 'My cards 4').click();
+  await tab(page, 'Inventory 4').click();
   await expect(rows(page)).toHaveCount(3);
   await expect(page.locator('.list')).toContainText('2 copies');
   await expect(page.locator('.list')).toContainText('In the post, 3 days left');
-  await page.getByLabel('Search your cards').fill('chari');
+  await page.getByLabel('Search your inventory').fill('chari');
   await expect(rows(page)).toHaveCount(2);
   await tab(page, 'Market').click();
   await expect(page.getByLabel('Search the market')).toHaveValue('');
@@ -287,8 +299,53 @@ test('an offer for a card also shows in its details', async ({ page }) => {
   save.items = [{ id, product: 'base1-4', condition: 1, cost: 400, arrives: 0 }];
   save.offers = [{ id: id + 1, item: id, cards: [], cash: 500, limit: 700, from: 'mall_kid7', patience: 3, said: 'Hello.', ends: 999 }];
   await openWith(page, JSON.stringify(save));
-  await tab(page, 'My cards 1').click();
+  await tab(page, 'Inventory 1').click();
   await rows(page).first().click();
   await page.getByLabel('Offers for this').getByRole('button', { name: 'Accept' }).click();
-  await expect(tab(page, /^My cards$/)).toBeVisible();
+  await expect(tab(page, /^Inventory$/)).toBeVisible();
+});
+
+for (const height of [720, 900]) test(`filters stay in place while the lists scroll, ${height} high`, async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 3 Jungle packs' }).click();
+  await page.getByRole('button', { name: 'Open all 3' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  for (const name of ['Inventory', 'Market']) {
+    await tab(page, name).click();
+    await rows(page).last().scrollIntoViewIfNeeded();
+    await expect(rows(page).first()).not.toBeInViewport();
+    await expect(page.getByRole('button', { name: 'All sets' })).toBeInViewport();
+    await expect(page.locator('#search')).toBeInViewport();
+    // A new choice starts the list from the top.
+    await page.getByLabel('Sort by').selectOption('name');
+    await expect(rows(page).first()).toBeInViewport();
+  }
+});
+
+test('Space pauses and 1, 2 and 3 set the speed, except while typing', async ({ page }) => {
+  await page.goto('/');
+  const speed = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.keyboard.press('2');
+  await expect(speed('3×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
+  await expect(speed('Play')).toBeVisible();
+  // After a click on a card, Space still means the clock and doesn't press the card again.
+  await rows(page).first().click();
+  await page.keyboard.press('Space');
+  await expect(speed('3×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('3');
+  await expect(speed('8×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.locator('#search').click();
+  await page.keyboard.type('a 1');
+  await expect(page.locator('#search')).toHaveValue('a 1');
+  await expect(speed('Play')).toBeVisible();
+  // Reached with Tab, a button still answers to Space.
+  await page.locator('#search').fill('');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await expect(speed('Play')).toBeVisible();
 });

@@ -3,7 +3,7 @@ import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, rank, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
 import { Backup } from './Backup';
-import { Cards, OpenPacks, Selling, stacks } from './Binder';
+import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
 import { day, fullDay, inDays, money, RARITY } from './format';
 import { Icon, type IconName } from './Icon';
@@ -38,8 +38,9 @@ export function App() {
   const go = (id: Tab) => { if (id !== tab) { setSearch(''); setTab(id); } };
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
+  const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
   const tabs: [Tab, string, IconName, number?][] = [
-    ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'My cards', 'cards', g.items.length],
+    ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
     ['selling', 'Selling', 'tag', myListings(g).length], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
   ];
 
@@ -52,14 +53,13 @@ export function App() {
             <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
           </button>
         ))}</nav>
-        <Reputation g={g} />
-        <section class="shelf" aria-label="Your binder">
-          <h2>Your binder</h2>
-          {g.items.length ? <ul>{stacks(g).slice(0, 30).map(({ key, product, items: [it], items, waiting }) => <li key={key}>
-            <button aria-pressed={sel?.kind === 'item' && items.some(x => x.id === sel.id)} onClick={() => setSel({ kind: 'item', id: it.id, product })}>
-              <span class="mini"><Art p={BY_ID.get(product)!} /></span>
-              <span><b>{BY_ID.get(product)!.name}</b><small>{waiting ? `In the post, ${inDays(it.arrives - g.hour)} left` : isPack(product) ? 'Ready to open' : money(guidePrice(g, product))}{items.length > 1 ? ` × ${items.length}` : ''}</small></span>
-            </button></li>)}</ul> : <p>What you buy lands here.</p>}
+        <section class="shelf" aria-label="Shipping">
+          <h2>Shipping</h2>
+          {posted.length ? <ul>{posted.map(it => <li key={it.id}>
+            <button aria-pressed={sel?.kind === 'item' && sel.id === it.id} onClick={() => setSel({ kind: 'item', id: it.id, product: it.product })}>
+              <span class="mini"><Art p={BY_ID.get(it.product)!} /></span>
+              <span><b>{BY_ID.get(it.product)!.name}</b><small>{inDays(it.arrives - g.hour)} left</small></span>
+            </button></li>)}</ul> : <p>Nothing on its way. What you buy online shows here until it arrives.</p>}
         </section>
         <p class="legal">Unofficial fan game. See Settings.</p>
       </div>
@@ -67,7 +67,7 @@ export function App() {
       <main>
         <div class="top">
           <label class="search"><Icon name="search" />
-            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your cards' : 'Search for a card'} aria-label={tab === 'cards' ? 'Search your cards' : 'Search the market'} value={search}
+            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : 'Search for a card'} aria-label={tab === 'cards' ? 'Search your inventory' : 'Search the market'} value={search}
               onInput={e => { setSearch(e.currentTarget.value); if (tab !== 'cards') setTab('market'); }} />
           </label>
         </div>
@@ -136,9 +136,10 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   );
 
   return <>
-    <Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort}>
+    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort}>
       <button class="chip" aria-pressed={afford} onClick={() => setAfford(!afford)}>I can afford</button>
-    </Filters>
+    </Filters></div>
+    <div class="scroll">
     {!words && !rarity && <PackStore g={g} set={set} onOpen={onOpen} />}
     <Heading title={words ? `Results for “${search.trim()}”` : rarity ? `${RARITY[rarity as Rarity]} cards` : 'Online listings'}>
       <button class="fresh" disabled={!waiting} onClick={() => setLoads(n => n + 1)}>{waiting ? `Show ${waiting} new` : 'Up to date'}</button>
@@ -146,6 +147,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
       : <p class="empty">Nothing matches right now. New listings appear all day. {!plain && <button class="link"
         onClick={() => { clear(); setSet(''); setRarity(''); setAfford(false); }}>Clear search and filters</button>}</p>}
+    </div>
   </>;
 }
 
@@ -182,15 +184,15 @@ function History({ g }: { g: Game }) {
   return <>
     <Heading title="History" />
     <Weeks g={g} />
-    {g.log.length ? <ul class="log">{g.log.map((e, i) => (
+    <div class="scroll">{g.log.length ? <ul class="log">{g.log.map((e, i) => (
       <li key={g.log.length - i}><span>{day(e.hour)}</span><span>{e.text}</span><b class={e.cents > 0 ? 'up' : ''}>{e.cents ? (e.cents > 0 ? '+' : '') + money(e.cents) : ''}</b></li>
-    ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}
+    ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}</div>
   </>;
 }
 
 function Settings({ onReset }: { onReset: (won: boolean) => void }) {
   const [asking, setAsking] = useState(false);
-  return <div class="settings">
+  return <div class="scroll"><div class="settings">
     <Heading title="Settings" />
     <section><Backup onRestored={() => onReset(true)} /></section>
     <section>
@@ -201,9 +203,13 @@ function Settings({ onReset }: { onReset: (won: boolean) => void }) {
         : <p class="buttons"><button class="secondary" onClick={() => setAsking(true)}>Start a new game</button></p>}
     </section>
     <section>
+      <h3>Keyboard shortcuts</h3>
+      <p>Space plays or pauses the clock. 1, 2 and 3 set the speed to 1×, 3× and 8×.</p>
+    </section>
+    <section>
       <h3>About</h3>
       <p>Holo Hustle is free and <a href="https://github.com/c-crescent/holo-hustle">open source</a>. It is an unofficial fan game, not affiliated with Nintendo, The Pokémon Company or Wizards of the Coast.</p>
       <p>Card art loads from <a href="https://tcgdex.dev">TCGdex</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>
     </section>
-  </div>;
+  </div></div>;
 }
