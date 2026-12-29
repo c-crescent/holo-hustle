@@ -67,6 +67,7 @@ export function sendToGrade(g: Game, itemId: number, company = C.grading.compani
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
   if (item.grade) return 'It already has a grade.';
   if (item.exposed) return FAKE;
+  if (item.copy !== undefined) return 'Every grading company would spot that copy.';
   if (fast && !canRush(g)) return `Faster grading opens at reputation level ${C.grading.fastLevel + 1}.`;
   const by = companyOf({ by: company }), { fee, days } = fast ? by.fast : by;
   if (fee > g.cash) return 'You don’t have enough cash.';

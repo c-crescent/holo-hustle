@@ -152,6 +152,23 @@ export const CONFIG = {
     odd: 0.12,
   },
 
+  /** Copies the player can order and pass off as real, from this reputation level on. */
+  copies: {
+    level: 2, aWeek: 3, from: 500, condition: 0.9,
+    /** What each quality costs, as a base and a share of the guide price, how long it takes, and how often people notice. */
+    qualities: [
+      { name: 'Rough', base: 200, share: 0.1, days: 4, noticed: 0.5 },
+      { name: 'Good', base: 400, share: 0.25, days: 7, noticed: 0.28 },
+      { name: 'Fine', base: 800, share: 0.45, days: 12, noticed: 0.12 },
+    ],
+    /** What being caught adds to suspicion, plus more for every $10 the card is worth, and what fades each day. */
+    suspicion: [14, 1.5] as [number, number], fades: 0.7,
+    /** Share of the reputation lost each time, on top of the value of the card. */
+    reputation: 0.04,
+    /** Suspicion that leads to a ban, what it is afterwards, and how many days each ban takes. One more ends the game. */
+    banAt: 50, afterBan: 30, bans: [14, 30],
+  },
+
   /** The player's own shop. `level` is the reputation level that opens it, counted from 0. */
   shop: {
     level: 3, deposit: 20_000, rent: 4_500,

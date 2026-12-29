@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
+import { isOver } from '../engine/copies';
 import { checkGoals } from '../engine/goals';
 import { level, newGame, rank, slots, step, unlocks, week, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
@@ -101,7 +102,7 @@ export function setSpeed(speed: number) { store.speed = speed; changed(); }
 export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
 
 /** Things that happen by themselves and are worth a message. */
-const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'event', 'regular', 'cup', 'set', 'fake', 'graded', 'delivered', 'late', 'milestone'];
+const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'shady', 'event', 'regular', 'cup', 'set', 'fake', 'graded', 'delivered', 'late', 'milestone'];
 let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();
@@ -121,7 +122,7 @@ setInterval(() => {
     say(`New packs are in. Last week: ${money(last.in)} in, ${money(last.out)} out.`);
   }
   announce();
-  if ((won === null && store.game.wonAt !== null) || store.game.goals.fortune !== fortune || store.game.bankruptAt !== broke) store.speed = 0;
+  if ((won === null && store.game.wonAt !== null) || store.game.goals.fortune !== fortune || store.game.bankruptAt !== broke || isOver(store.game)) store.speed = 0;
   if (now - lastSave > 1000) save();
   changed();
 }, 50);

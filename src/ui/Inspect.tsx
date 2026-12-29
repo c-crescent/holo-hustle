@@ -25,7 +25,7 @@ export function Inspect({ g, x, photos = false, item }: {
   g: Game; x: { product: string; exposed?: true } & Traits; photos?: boolean; /** Set when it is in hand, so it can be sent off. */ item?: Item;
 }) {
   const [by, setBy] = useKept<string>('grade.by', G.companies[0].id, G.companies.map(c => c.id)), [speed, setSpeed] = useKept<string>('grade.speed', 'normal', ['normal', 'fast']);
-  if (BY_ID.get(x.product)!.rarity === 'pack' || x.exposed) return null;
+  if (BY_ID.get(x.product)!.rarity === 'pack' || x.exposed || x.copy !== undefined) return null;
   if (x.grade) return <section class="inspect" aria-label="Condition"><h3>Condition</h3>
     <p class="slab"><b>{x.grade}</b><span>Graded by {companyOf(x).name}<small>An ungraded copy is worth {money(worth(g, { product: x.product }))}</small></span></p></section>;
   const open = canGrade(g), rush = canRush(g), who = open ? companyOf({ by }) : G.companies[0], fast = rush && speed === 'fast', { fee, days } = fast ? who.fast : who;
@@ -59,6 +59,12 @@ export function Inspect({ g, x, photos = false, item }: {
 }
 
 /** A fake the player owns. It is worth nothing, but they may like it as a curiosity. */
+/** A reminder that this one is a copy the player ordered. */
+export const Copy = ({ g, item, onGone }: { g: Game; item: Item; onGone: () => void }) => <div class="action">
+  <p><b>This is a copy you ordered.</b> About 1 in {Math.round(1 / CONFIG.copies.qualities[item.copy!].noticed)} buyers will notice, and it can’t be graded.</p>
+  <button class="secondary" onClick={() => { if (act(throwAway(g, item.id), 'Thrown away.')) onGone(); }}>Throw it away</button>
+</div>;
+
 export const Fake = ({ g, item, onGone }: { g: Game; item: Item; onGone: () => void }) => <div class="action">
   <p><b>This is a fake.</b> Nobody will buy it, trade for it or grade it. You paid {money(item.cost)}.</p>
   {signs(item, false).length > 0 && <Signs x={item} photos={false} known />}

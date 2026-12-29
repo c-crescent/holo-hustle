@@ -1,6 +1,7 @@
 import { useReducer, useRef } from 'preact/hooks';
 import { leading, myBids } from '../engine/auctions';
 import { graceLeft, overdue } from '../engine/bank';
+import { canCopy } from '../engine/copies';
 import { BY_ID, out } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
@@ -69,6 +70,8 @@ const HINTS: Hint[] = [
     text: 'New cards start expensive and settle within a few weeks, so pull them early and sell them early. Shops only stock the four newest sets.', go: ['See the shop', 'market'] },
   { id: 'retired', when: g => out(g).retired.length > 0, title: 'A set is out of print',
     text: 'Shops no longer have packs of the oldest set. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
+  { id: 'copies', when: g => canCopy(g), title: 'Someone offers you copies',
+    text: 'A stranger can make copies of valuable cards, to pass off as real. You never need them to do well, and getting caught can cost you everything. They’re under Offers if you’re curious.' },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',
     text: 'Customers buy sealed packs from your shelves while you carry on trading. It has a weekly rent, so keep it stocked.', go: ['See the shop to rent', 'shop'] },
   { id: 'events', when: g => !!g.shop && g.shop.days.length >= 7, title: 'Plan something in your shop',

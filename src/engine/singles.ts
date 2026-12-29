@@ -38,8 +38,8 @@ export const casePrice = (g: Game, x: Priced) => { const guide = worth(g, x); re
 /** What could go into the case, the most valuable first. */
 export function fitsCase(g: Game): Item[] {
   const copies = new Map<string, number>();
-  for (const x of g.items) if (!x.exposed) copies.set(x.product, (copies.get(x.product) ?? 0) + 1);
-  return g.items.filter(x => x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack' && !x.exposed && worth(g, x) >= S.least).sort((a, b) => worth(g, b) - worth(g, a)).filter(x => {
+  for (const x of g.items) if (!x.exposed && x.copy === undefined) copies.set(x.product, (copies.get(x.product) ?? 0) + 1);
+  return g.items.filter(x => x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack' && !x.exposed && x.copy === undefined && worth(g, x) >= S.least).sort((a, b) => worth(g, b) - worth(g, a)).filter(x => {
     if (!g.keepOne) return true;
     const left = copies.get(x.product)! - 1;
     if (left > 0) copies.set(x.product, left);
@@ -92,11 +92,11 @@ export function growCase(g: Game): Refusal {
 }
 
 /** A card leaves the case for cash. No fee, and it counts for reputation. */
-export function sellSingle(g: Game, item: Item, cents: number, to?: string): void {
+export function sellSingle(g: Game, item: Item, cents: number, to?: string, /** They looked already. */ checked = false): void {
   const s = g.shop!;
   s.counter.cards = s.counter.cards.filter(x => x !== item);
   s.asks = s.asks.filter(a => a.item !== item.id);
-  if (sentBack(g, item)) return;
+  if (!checked && sentBack(g, item)) return;
   g.cash += cents;
   s.today.sales += cents; s.today.goods += item.cost;
   (s.today.by.single ??= { sold: 0, dear: 0 }).sold++;

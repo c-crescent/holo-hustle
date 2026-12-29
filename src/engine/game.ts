@@ -1,5 +1,6 @@
 import { debt, runBank, type Loan } from './bank';
 import { checkGoals } from './goals';
+import { banned, BANNED, isOver, runShady, type Shady } from './copies';
 import { pull, runCommunity, type Cup } from './community';
 import { auctions, held, myAuctions, openAuctions, type Auction } from './auctions';
 import { BY_ID, out, PRODUCTS, SETS, type CardSet, type Rarity } from './catalog';
@@ -48,7 +49,7 @@ export interface Listing extends Traits {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'event' | 'regular' | 'cup' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'shady' | 'event' | 'regular' | 'cup' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
 
 export interface Game extends HasRng {
   version: 1;
@@ -71,6 +72,7 @@ export interface Game extends HasRng {
   loan?: Loan;
   /** The next big tournament elsewhere. */
   cup?: Cup;
+  shady?: Shady;
   /** When bills first went unpaid. Gone once everything is paid. */
   lateSince?: number;
   /** When the player last went bankrupt. */
@@ -105,10 +107,13 @@ export const fee = (cents: number) => Math.ceil(cents * C.feeRate);
 export const isMine = (l: Listing) => l.item !== undefined;
 export const myListings = (g: Game) => g.listings.filter(isMine);
 
+/** What a thing adds to what the player is worth. A copy they ordered adds nothing. */
+export const asset = (g: Game, x: Priced & { copy?: number }) => x.copy === undefined ? worth(g, x) : 0;
+
 /** Cash plus everything owned at guide price, including cards in the post or up for sale, and cash held for bids, less any debt. */
 export function netWorth(g: Game): number {
-  const owned: Priced[] = [...g.items, ...myListings(g), ...myAuctions(g)];
-  return g.cash + held(g) + shopWorth(g) + owned.reduce((sum, x) => sum + worth(g, x), 0) - debt(g);
+  const owned: (Priced & Traits)[] = [...g.items, ...myListings(g), ...myAuctions(g)];
+  return g.cash + held(g) + shopWorth(g) + owned.reduce((sum, x) => sum + asset(g, x), 0) - debt(g);
 }
 
 /** Chance per day that an item sells, given its price relative to what it is really worth. */
@@ -167,7 +172,9 @@ export function newGame(seed: number): Game {
 
 /** Advances the game by one in-game hour. */
 export function step(g: Game): void {
+  if (isOver(g)) return;
   g.hour++;
+  runShady(g);
   for (const s of SETS) if (s.from === g.hour) release(g, s);
   for (const it of g.items)
     if (it.arrives === g.hour) {
@@ -257,6 +264,7 @@ function trade(g: Game): void {
   for (const l of g.listings) cheapest.set(same(l), Math.min(l.cents, cheapest.get(same(l)) ?? Infinity));
 
   g.listings = g.listings.filter(l => {
+    if (l.item && l.listed < 0) return false;   // a ban took it down a moment ago
     const m = g.markets[l.product], rarity = BY_ID.get(l.product)!.rarity;
     const undercut = l.cents > cheapest.get(same(l))! ? C.undercutPenalty : 1;
     if ((l.item || g.hour - l.listed >= C.firstLook) && happens(g, saleRate(l.cents / (truePrice(m) * factor(l)), rarity) * undercut)) {
@@ -271,7 +279,7 @@ function trade(g: Game): void {
       return false;
     }
     return l.item !== undefined || g.hour < l.ends;
-  });
+  }).filter(l => !l.item || l.listed >= 0);
 
   if (((g.hour % 24) + 24) % 24 === C.arrivalHour)
     for (let n = Math.round(C.arrivalsPerDay * between(g, 0.8, 1.2)); n > 0; n--) g.listings.push(sellerListing(g));
@@ -373,6 +381,7 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
   if (!item) return 'You don’t have that any more.';
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
   if (item.exposed) return FAKE;
+  if (banned(g)) return BANNED;
   if (!Number.isInteger(cents) || cents < 5) return 'The lowest price is $0.05.';
   if (slotsUsed(g) >= slots(g)) return `You can sell ${slots(g)} things at a time.`;
   g.items = g.items.filter(x => x !== item);
@@ -387,7 +396,7 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
 export function spares(g: Game, from = g.items): Item[] {
   const kept = new Map<string, Item>();   // the copy that stays, when the player keeps one of each
   if (g.keepOne) for (const x of g.items) if (x.arrives <= g.hour && !x.exposed && !kept.has(x.product)) kept.set(x.product, x);
-  return from.filter(x => x.arrives <= g.hour && !x.grade && !x.exposed && kept.get(x.product) !== x && ['common', 'uncommon'].includes(BY_ID.get(x.product)!.rarity));
+  return from.filter(x => x.arrives <= g.hour && !x.grade && !x.exposed && x.copy === undefined && kept.get(x.product) !== x && ['common', 'uncommon'].includes(BY_ID.get(x.product)!.rarity));
 }
 export const bulkPrice = (g: Game, items: Item[]) =>
   items.reduce((sum, x) => sum + Math.max(1, Math.round(guidePrice(g, x.product) * C.bulkRate)), 0);
@@ -419,6 +428,7 @@ export const atShare = (g: Game, x: Priced, percent: number) => Math.max(5, Math
 export function sellMany(g: Game, itemIds: number[], percent: number): Refusal {
   const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed), free = slots(g) - slotsUsed(g);
   if (!items.length) return 'You don’t have those any more.';
+  if (banned(g)) return BANNED;
   if (items.length > free) return `You have ${free} selling ${free === 1 ? 'place' : 'places'} left.`;
   for (const x of items) sell(g, x.id, atShare(g, x, percent));
   return null;

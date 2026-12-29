@@ -8,7 +8,10 @@ import { signs, type Traits } from '../engine/fakes';
 import { worth, type Priced } from '../engine/grading';
 import { Art } from './Art';
 import { inDays, money, parseMoney } from './format';
+import { canCopy } from '../engine/copies';
+import { Copies } from './Copies';
 import { Signs } from './Inspect';
+import { useKept } from './view';
 import { act, say } from './store';
 
 const MOOD = ['Done haggling', 'Losing patience', 'Thinking it over', 'Friendly'];
@@ -17,6 +20,9 @@ const Mood = ({ left }: { left: number }) => (
 );
 
 export function Offers({ g }: { g: Game }) {
+  const [part, setPart] = useKept<string>('offers.part', 'deals', ['deals', 'copies']), open = canCopy(g) || !!g.shady, copies = open && part === 'copies';
+  const parts = open && <div class="seg two" role="group" aria-label="Kinds of deals"><button aria-pressed={!copies} onClick={() => setPart('deals')}>Offers</button><button aria-pressed={copies} onClick={() => setPart('copies')}>Copies</button></div>;
+  if (copies) return <><div class="heading"><h2>Copies</h2></div>{parts}<Copies g={g} /></>;
   return <>
     <div class="heading"><h2>Offers</h2>
       <label class="auto">Accept small offers for me
@@ -25,6 +31,7 @@ export function Offers({ g }: { g: Game }) {
           <option value="100">At guide or more</option><option value="110">At 110% of guide or more</option>
         </select></label>
     </div>
+    {parts}
     <p class="muted">Deals here have no fee. Small means worth less than $5.</p>
     <div class="scroll">{g.offers.length ? <ul class="deals">{[...g.offers].reverse().map(o => <Deal key={o.id} g={g} o={o} />)}</ul>
       : <p class="empty">No offers right now. People get in touch about cards worth $1 or more, whether they’re in your inventory or up for sale.</p>}</div>

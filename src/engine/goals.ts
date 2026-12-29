@@ -8,7 +8,7 @@ const inSet = Object.fromEntries(SETS.map(s => [s.id, PRODUCTS.filter(p => p.set
 export const cardsIn = (set: string) => inSet[set];
 
 /** Every card the player has at home right now. */
-export const owned = (g: Game) => new Set(g.items.filter(x => !x.exposed && (x.arrives <= g.hour || x.grading)).map(x => x.product));
+export const owned = (g: Game) => new Set(g.items.filter(x => !x.exposed && x.copy === undefined && (x.arrives <= g.hour || x.grading)).map(x => x.product));
 export function setProgress(g: Game, set: string, have = owned(g)) {
   const missing = inSet[set].filter(p => !have.has(p.id));
   return { all: inSet[set].length, have: inSet[set].length - missing.length, missing, cost: missing.reduce((sum, p) => sum + guidePrice(g, p.id), 0) };

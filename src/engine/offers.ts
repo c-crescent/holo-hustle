@@ -126,7 +126,7 @@ export function strangers(g: Game): void {
 function add(g: Game, o: Offer): void {
   g.offers.push(o);
   const item = offerItem(g, o);
-  if (!item || !g.autoAccept) return;
+  if (!item || !g.autoAccept || item.copy !== undefined) return;
   const guide = worth(g, item);
   if (guide < C.offers.big && offerValue(g, o) >= (guide * g.autoAccept) / 100) acceptOffer(g, o.id);
 }

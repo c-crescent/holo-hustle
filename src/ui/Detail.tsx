@@ -11,7 +11,7 @@ import { worth, type Priced } from '../engine/grading';
 import { offerItem } from '../engine/offers';
 import { Bid, HowToSell, MyAuction } from './Auctions';
 import { InCase, ToCase } from './Case';
-import { Fake, Inspect } from './Inspect';
+import { Copy, Fake, Inspect } from './Inspect';
 import { Deal, Haggle } from './Offers';
 import { act, say, setSpeed, store } from './store';
 import { Compare } from './Tile';
@@ -54,6 +54,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
         : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
         : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : sel.kind === 'auction' ? 'This auction has ended.' : sel.kind === 'case' ? 'It isn’t in the case any more.' : 'You no longer have this.'}</p>}
 
+      {item?.copy !== undefined && !item.exposed && item.arrives <= g.hour && <Copy g={g} item={item} onGone={() => onSelect(null)} />}
       {it && !item?.grading && <Inspect g={g} x={it} photos={listing ? !isMine(listing) : auction ? !auction.item : !!item && item.arrives > g.hour}
         item={item && item.arrives <= g.hour ? item : undefined} />}
 

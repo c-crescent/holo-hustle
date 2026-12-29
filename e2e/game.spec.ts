@@ -588,6 +588,42 @@ test('a new set comes out, and the shop says which one leaves next', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('order a copy, see it arrive, and read how close trouble is', async ({ page }) => {
+  await dealer(page);
+  await tab(page, /^Offers/).click();
+  await page.getByRole('button', { name: 'Copies' }).click();
+  await expect(page.locator('.copies')).toContainText('Nobody suspects you.');
+  await page.getByLabel('Card').selectOption('base1-4');
+  const order = page.getByRole('button', { name: /^Order it for/ }), good = await order.textContent();
+  await page.getByRole('button', { name: 'Rough' }).click();
+  await expect(order).not.toHaveText(good!);
+  await order.click();
+  await expect(page.locator('.copies')).toContainText('2 of 3 left this week');
+  const save = JSON.parse(await stored(page));
+  save.items.find((x: any) => x.copy === 0).arrives = save.hour;
+  save.shady = { ...save.shady, suspicion: 30, until: save.hour + 100, bans: 1 };
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Inventory/).click();
+  await rows(page).filter({ hasText: 'A copy' }).click();
+  await expect(page.locator('.detail')).toContainText('This is a copy you ordered.');
+  await page.getByRole('button', { name: 'Put up for sale' }).click();
+  await expect(page.getByRole('status')).toContainText('stopped you from selling');
+  await page.getByRole('button', { name: 'Throw it away' }).click();
+  await expect(rows(page).filter({ hasText: 'A copy' })).toHaveCount(0);
+});
+
+test('being thrown out ends the game, and a new one can start', async ({ page }) => {
+  await dealer(page);
+  const save = JSON.parse(await stored(page));
+  save.shady = { suspicion: 60, bans: 3, until: 0, week: 0, made: 0, over: save.hour };
+  await openWith(page, JSON.stringify(save));
+  await expect(page.getByRole('dialog', { name: 'Game over' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Start a new game' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.player .purse b').first()).toHaveText('$100.00');
+});
+
 test('auctions and grading say when they open for a new player', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();

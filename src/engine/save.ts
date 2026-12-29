@@ -1,7 +1,9 @@
 import { openAuctions, YOU, type Auction } from './auctions';
 import { BY_ID, out } from './catalog';
 import { readCup } from './community';
+import { readShady } from './copies';
 import { companyOf } from './grading';
+import { CONFIG } from './config';
 import { launch, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import { GOALS } from './goals';
 import type { Offer } from './offers';
@@ -18,7 +20,7 @@ const isPack = (id: string) => BY_ID.get(id)?.rarity === 'pack';
 const graded = (x: unknown) => (Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 10 ? { grade: x as number } : {});
 /** The grading company, and whether it could be or is known to be a fake. */
 const origin = (x: Record<string, unknown>) => ({
-  ...(typeof x.by === 'string' && companyOf({ by: x.by }).id === x.by && { by: x.by }), ...(typeof x.fake === 'boolean' && { fake: x.fake }), ...(x.exposed === true && { exposed: true as const }),
+  ...(typeof x.by === 'string' && companyOf({ by: x.by }).id === x.by && { by: x.by }), ...(typeof x.fake === 'boolean' && { fake: x.fake }), ...(CONFIG.copies.qualities[x.copy as number] && { copy: x.copy as number }), ...(x.exposed === true && { exposed: true as const }),
 });
 const positive = (x: unknown): x is number => isNumber(x) && x > 0;
 
@@ -109,6 +111,8 @@ export function restore(text: string): Game | null {
   if (shop) g.shop = shop;
   const cup = readCup(s.cup);
   if (cup) g.cup = cup;
+  const shady = readShady(s.shady);
+  if (shady) g.shady = shady;
   const loan = s.loan;
   if (isObject(loan) && [loan.left, loan.weekly, loan.due, loan.late].every(x => Number.isInteger(x) && (x as number) >= 0))
     g.loan = { left: loan.left as number, weekly: loan.weekly as number, due: loan.due as number, late: loan.late as number };

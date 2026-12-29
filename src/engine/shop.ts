@@ -4,8 +4,7 @@ import { nextPayment, overdue } from './bank';
 import { CONFIG as C } from './config';
 import { eventCrowd, forWish, newClub, planned, prizes, readClub, spare, today, turnout, type Club } from './community';
 import { caught } from './fakes';
-import { worth } from './grading';
-import { credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
+import { asset, credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
 import { newCounter, sellSingle, runCounter, type Counter } from './singles';
 import { between, normal, pick, rand } from './rng';
 
@@ -124,7 +123,7 @@ export function shopWorth(g: Game): number {
   return S.deposit
     + s.shelves.reduce((sum, x) => sum + Math.round(x.left * (x.kind === 'box' ? box(x.set) : box(x.set) / PER_BOX)), 0)
     + Object.entries(s.back).reduce((sum, [set, n]) => sum + n * box(set) + Math.round((s.loose[set] * box(set)) / PER_BOX), 0) + s.orders.reduce((sum, o) => sum + box(o.set), 0)
-    + s.counter.cards.reduce((sum, x) => sum + worth(g, x), 0);
+    + s.counter.cards.reduce((sum, x) => sum + asset(g, x), 0);
 }
 
 export function signLease(g: Game): Refusal {
@@ -393,7 +392,7 @@ function settle(g: Game, a: Ask): Refusal {
     const off = caught(g, [item]);
     if (off) return off;
     s.today.buyers++;
-    sellSingle(g, item, a.cash, a.from);
+    sellSingle(g, item, a.cash, a.from, true);
     return null;
   }
   const x = s.shelves.find(o => o.set === a.set && o.kind === 'box' && o.left > 0);

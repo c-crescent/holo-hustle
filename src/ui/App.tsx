@@ -8,7 +8,8 @@ import { worth } from '../engine/grading';
 import { Art } from './Art';
 import { Auctions } from './Auctions';
 import { Backup } from './Backup';
-import { Bankrupt, Fortune } from './Bank';
+import { Bankrupt, Fortune, ThrownOut } from './Bank';
+import { isOver } from '../engine/copies';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
 import { day, fullDay, inDays, money, parseMoney, RARITY } from './format';
@@ -49,6 +50,7 @@ export function App() {
     setPulled({ packs, paid, speed: pulled?.speed ?? speed });
     setSpeed(0); setSel(null); setTab('cards');
   };
+  const anew = () => { restart(); resetHints(); setSel(null); resetView(); setTab('market'); setSeenWin(false); setSeenFortune(false); setSeenBroke(undefined); };
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
@@ -113,7 +115,8 @@ export function App() {
     </div></div>}
     {!elsewhere && !pulled && g.goals.fortune !== undefined && !seenFortune && seenWin && <Fortune g={g} onClose={() => setSeenFortune(true)} />}
     {!elsewhere && !pulled && g.bankruptAt !== undefined && g.bankruptAt !== seenBroke && <Bankrupt g={g} onClose={() => setSeenBroke(g.bankruptAt)}
-      onNew={() => { restart(); resetHints(); setSel(null); resetView(); setTab('market'); setSeenWin(false); setSeenFortune(false); setSeenBroke(undefined); }} />}
+      onNew={anew} />}
+    {!elsewhere && isOver(g) && <ThrownOut g={g} onNew={anew} />}
     {!elsewhere && !pulled && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
       <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. {g.shop ? 'Your shop is only getting started.' : canLease(g) ? 'You’re well known enough to rent your own shop now.' : `Next, a shop of your own. You can rent one as a ${CONFIG.reputation[CONFIG.shop.level].name}.`}</p>
