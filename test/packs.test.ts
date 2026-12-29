@@ -85,7 +85,7 @@ it('pays off to open packs from every set, now and after two years', () => {
       expect(days[Math.floor(days.length / 10)]).toBeGreaterThan(-0.2);
     }
   }
-}, 30_000);
+}, 90_000);   // plays 32 years, about 15 seconds here and twice that on a busy server
 
 it('sells commons and uncommons in one go, and nothing else', () => {
   const g = fresh(), cards = open(g), extra = spares(g), price = bulkPrice(g, extra);
