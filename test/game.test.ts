@@ -126,3 +126,21 @@ it('prices stay sane over three years', () => {
   expect(g.listings.length).toBeGreaterThan(30);
   expect(g.listings.length).toBeLessThan(150);
 });
+
+it('brings in new listings once a day, and nobody else buys them on the first day', () => {
+  const g = newGame(4), ids = () => new Set(g.listings.map(l => l.id));
+  for (let day = 0; day < 10; day++) {
+    let batches = 0, fresh = new Set<number>();
+    for (let h = 0; h < 24; h++) {
+      const before = ids();
+      step(g);
+      const added = [...ids()].filter(id => !before.has(id));
+      if (!added.length) continue;
+      batches++; fresh = new Set(added);
+      expect(g.hour % 24).toBe(CONFIG.arrivalHour);
+      expect(added.length).toBeGreaterThanOrEqual(CONFIG.arrivalsPerDay * 0.8 - 1);
+    }
+    expect(batches).toBe(1);
+    for (const id of fresh) expect(ids().has(id)).toBe(true);
+  }
+});

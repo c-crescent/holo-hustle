@@ -197,7 +197,7 @@ function trade(g: Game): void {
   g.listings = g.listings.filter(l => {
     const m = g.markets[l.product], rarity = BY_ID.get(l.product)!.rarity;
     const undercut = l.cents > cheapest.get(l.product)! ? C.undercutPenalty : 1;
-    if (happens(g, saleRate(l.cents / truePrice(m), rarity) * undercut)) {
+    if ((l.item || g.hour - l.listed >= C.firstLook) && happens(g, saleRate(l.cents / truePrice(m), rarity) * undercut)) {
       recordSale(g, l);
       if (l.item) {
         const earned = l.cents - fee(l.cents);
@@ -210,7 +210,8 @@ function trade(g: Game): void {
     return l.item !== undefined || g.hour < l.ends;
   });
 
-  if (happens(g, C.arrivalsPerDay)) g.listings.push(sellerListing(g));
+  if (((g.hour % 24) + 24) % 24 === C.arrivalHour)
+    for (let n = Math.round(C.arrivalsPerDay * between(g, 0.8, 1.2)); n > 0; n--) g.listings.push(sellerListing(g));
 }
 
 export const stranger = (g: Game) => `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${Math.floor(between(g, 1, 99))}`;
@@ -264,7 +265,7 @@ export function buy(g: Game, listingId: number): Refusal {
 /** Buys sealed packs from the store. They are yours at once, ready to open. */
 export function buyPacks(g: Game, set: string, count: number): Refusal {
   const product = `${set}-pack`, left = g.store[set] ?? 0;
-  if (!Number.isInteger(count) || count < 1 || count > left) return 'The shop has sold out of those until the next delivery.';
+  if (!Number.isInteger(count) || count < 1 || count > left) return 'The shop has sold out of those until the next restock.';
   const each = guidePrice(g, product);
   if (each * count > g.cash) return 'You don’t have enough cash.';
   g.cash -= each * count;
