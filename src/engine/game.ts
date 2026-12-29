@@ -4,6 +4,7 @@ import { BY_ID, PRODUCTS, SETS, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
 import { factor, returnGraded, worth, type Priced } from './grading';
 import { strangers, type Offer } from './offers';
+import { runShop, shopWorth, type Shop } from './shop';
 import { between, happens, normal, pick, rand, type HasRng } from './rng';
 
 /** The market for one product. Prices are fractional cents. */
@@ -46,7 +47,7 @@ export interface Listing {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'grading' | 'graded'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
 
 export interface Game extends HasRng {
   version: 1;
@@ -64,6 +65,8 @@ export interface Game extends HasRng {
   prices: 2;
   offers: Offer[];
   auctions: Auction[];
+  /** The player's own shop, once they rent one. */
+  shop?: Shop;
   /** Packs left in the store this week, by set. */
   store: Record<string, number>;
   /** The value of everything sold so far, in cents. It sets the reputation level. */
@@ -90,7 +93,7 @@ export const myListings = (g: Game) => g.listings.filter(isMine);
 /** Cash plus everything owned at guide price, including cards in the post or up for sale, and cash held for bids. */
 export function netWorth(g: Game): number {
   const owned: Priced[] = [...g.items, ...myListings(g), ...myAuctions(g)];
-  return g.cash + held(g) + owned.reduce((sum, x) => sum + worth(g, x), 0);
+  return g.cash + held(g) + shopWorth(g) + owned.reduce((sum, x) => sum + worth(g, x), 0);
 }
 
 /** Chance per day that an item sells, given its price relative to what it is really worth. */
@@ -113,7 +116,7 @@ export function rank(g: Game) {
   return { lv, now, next };
 }
 /** What a reputation level opens, besides more packs and selling places. */
-export const unlocks = (lv: number) => [lv === C.auctions.level && 'selling by auction', lv === C.grading.level && 'card grading'].filter(x => x !== false);
+export const unlocks = (lv: number) => [lv === C.auctions.level && 'selling by auction', lv === C.grading.level && 'card grading', lv === C.shop.level && 'your own shop'].filter(x => x !== false);
 export const slots = (g: Game) => C.reputation[level(g)].slots;
 /** Listings and auctions share the player's selling places. */
 export const slotsUsed = (g: Game) => myListings(g).length + myAuctions(g).length;
@@ -155,6 +158,7 @@ export function step(g: Game): void {
     }
   trade(g);
   auctions(g);
+  runShop(g);
   strangers(g);
   if (g.hour % 24 === 0) {
     const weekEnds = g.hour % 168 === 0;

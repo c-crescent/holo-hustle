@@ -2,7 +2,7 @@
 
 A free, open-source browser game about dealing trading cards. It is 1999, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
 
-**Status:** early. You can buy, sell and trade on the simulated marketplace, haggle over prices, open packs from a store that restocks weekly, bid and sell in timed auctions, and inspect cards and get them graded.
+**Status:** early. You can buy, sell and trade on the simulated marketplace, haggle over prices, open packs from a store that restocks weekly, bid and sell in timed auctions, inspect cards and get them graded, and rent a small shop where customers buy sealed packs.
 
 ## First version
 
@@ -23,6 +23,7 @@ npm run dev       # play while you edit
 npm test          # check the rules
 npm run balance   # let automated players show how hard the game is
 npm run packs     # show what opening packs earns
+npm run shop      # show what running a shop earns
 npm run build     # make dist/index.html, one file that runs anywhere
 npm run test:browser  # play the built game in Chromium (first: npx playwright install chromium)
 ```

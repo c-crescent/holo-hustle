@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { myBids } from '../engine/auctions';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
+import { CONFIG } from '../engine/config';
 import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
 import { worth } from '../engine/grading';
 import { Art } from './Art';
@@ -9,16 +10,18 @@ import { Backup } from './Backup';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
 import { day, fullDay, inDays, money, parseMoney, RARITY } from './format';
+import { canLease } from '../engine/shop';
 import { Icon, type IconName } from './Icon';
 import { Offers } from './Offers';
 import { Player } from './Player';
 import { Reveal } from './Reveal';
+import { Shop } from './Shop';
 import { act, playHere, restart, setSpeed, useStore } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today, Weeks } from './Today';
 import { resetView, useKept } from './view';
 
-type Tab = 'market' | 'auctions' | 'offers' | 'cards' | 'selling' | 'history' | 'settings';
+type Tab = 'market' | 'auctions' | 'offers' | 'cards' | 'selling' | 'shop' | 'history' | 'settings';
 type Pick = (s: Selection | null) => void;
 type Open = (itemIds: number[]) => void;
 
@@ -44,17 +47,18 @@ export function App() {
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
+  const shop = !!g.shop || canLease(g);
   const tabs: [Tab, string, IconName, number?][] = [
     ['market', 'Market', 'market'], ['auctions', 'Auctions', 'gavel', myBids(g).length], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
-    ['selling', 'Selling', 'tag', slotsUsed(g)], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
+    ['selling', 'Selling', 'tag', slotsUsed(g)], ...(shop ? [['shop', 'Shop', 'shop', g.shop?.asks.length] as [Tab, string, IconName, number?]] : []), ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
   ];
 
   return <>
     <div class="app" data-detail={sel ? '' : undefined}>
       <div class="side">
         <h1>Holo Hustle</h1>
-        <nav>{tabs.map(([id, label, icon, count]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} title={label} onClick={() => setTab(id)}>
+        <nav data-shop={shop ? '' : undefined}>{tabs.map(([id, label, icon, count]) => (
+          <button key={id} aria-current={tab === id ? 'page' : undefined} data-tab={id} title={label} onClick={() => setTab(id)}>
             <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
           </button>
         ))}</nav>
@@ -83,8 +87,9 @@ export function App() {
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
+          {tab === 'shop' && <Shop g={g} speed={speed} />}
           {tab === 'history' && <History g={g} />}
-          {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); }} />}
+          {tab === 'settings' && <Settings onHistory={shop ? () => setTab('history') : undefined} onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); }} />}
         </div>
       </main>
 
@@ -103,7 +108,7 @@ export function App() {
     </div></div>}
     {!elsewhere && !pulled && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
-      <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. A shop of your own comes in a later version.</p>
+      <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. {g.shop ? 'Your shop is only getting started.' : canLease(g) ? 'You’re well known enough to rent your own shop now.' : `Next, a shop of your own. You can rent one as a ${CONFIG.reputation[CONFIG.shop.level].name}.`}</p>
       <button class="primary" autofocus onClick={() => setSeenWin(true)}>Keep playing</button>
     </div></div>}
   </>;
@@ -193,10 +198,11 @@ function History({ g }: { g: Game }) {
   </>;
 }
 
-function Settings({ onReset }: { onReset: (won: boolean) => void }) {
+function Settings({ onReset, onHistory }: { onReset: (won: boolean) => void; /** Set when a small screen has no room for History in the menu. */ onHistory?: () => void }) {
   const [asking, setAsking] = useState(false);
   return <div class="scroll"><div class="settings">
     <Heading title="Settings" />
+    {onHistory && <section class="small-only"><h3>History</h3><p class="buttons"><button class="secondary" onClick={onHistory}>See your history</button></p></section>}
     <section><Backup onRestored={() => onReset(true)} /></section>
     <section>
       <h3>Start over</h3>

@@ -23,7 +23,7 @@ export function Weeks({ g }: { g: Game }) {
 }
 
 /** Fills the side panel on wide screens while no card is open, so opening one never moves the page. */
-export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'selling' | 'auctions') => void; onOpen: (itemIds: number[]) => void }) {
+export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; onOpen: (itemIds: number[]) => void }) {
   const bids = myBids(g), packs = ready(g), sales = g.log.filter(e => e.kind === 'sold').slice(0, 6), left = Object.values(g.store).reduce((a, b) => a + b, 0);
   return <aside class="detail today" aria-label="Your day">
     <section><h2>Your day</h2>
@@ -34,6 +34,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'se
           {packs.length > 0 && <button class="chip" onClick={() => onOpen(packs.map(x => x.id))}>Open</button>}</li>
         <li><span>{bids.length ? `Winning ${bids.filter(leading).length} of ${bids.length} ${bids.length === 1 ? 'auction' : 'auctions'}` : 'No open bids'}</span><button class="chip" onClick={() => onGo('auctions')}>See<span class="hide"> auctions</span></button></li>
         <li><span>{slotsUsed(g)} of {slots(g)} selling places used</span><button class="chip" onClick={() => onGo('selling')}>See<span class="hide"> what you sell</span></button></li>
+        {g.shop && <li><span>{g.shop.owes ? 'Your shop is closed until you pay the rent' : `${g.shop.today.buyers} of ${g.shop.today.visitors} customers bought today`}<small>Rent in {inDays(g.shop.rentDue - g.hour)}</small></span><button class="chip" onClick={() => onGo('shop')}>See<span class="hide"> your shop</span></button></li>}
         <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
@@ -43,7 +44,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'se
   </aside>;
 }
 
-type Go = 'market' | 'auctions' | 'cards' | 'offers' | 'selling';
+type Go = 'market' | 'auctions' | 'cards' | 'offers' | 'selling' | 'shop';
 interface Hint { id: string; when: (g: Game, speed: number) => boolean; title: string; text: string; go?: [string, Go] }
 /** Shown one at a time, at the moment each one helps. The first that fits wins. */
 const HINTS: Hint[] = [
@@ -57,6 +58,10 @@ const HINTS: Hint[] = [
     text: 'Pick a card and choose Auction instead of a fixed price. Bidders decide what it goes for. You can bid on other people’s auctions too.', go: ['See the auctions', 'auctions'] },
   { id: 'grade', when: g => level(g) >= CONFIG.grading.level, title: 'You can get cards graded now',
     text: 'Open a card to see its condition and what each grade would make it worth. A top grade can triple the price of a holo. A low one isn’t worth the fee.', go: ['Go to your inventory', 'cards'] },
+  { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',
+    text: 'Customers buy sealed packs from your shelves while you carry on trading. It has a weekly rent, so keep it stocked.', go: ['See the shop to rent', 'shop'] },
+  { id: 'stock', when: g => !!g.shop && !g.shop.orders.length && !g.shop.shelves.some(x => x.left) && !Object.values(g.shop.back).some(Boolean), title: 'Your shelves are empty',
+    text: 'Order a box of each set under Stock, and choose a weekly order so the shop keeps going by itself.', go: ['Go to your shop', 'shop'] },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',
     text: 'Offers have no fee. Accept, decline or ask for more, but people lose patience if you push too far.', go: ['See offers', 'offers'] },
   { id: 'sell', when: g => g.sold === 0 && !myListings(g).length && g.items.some(x => x.arrives <= g.hour && !isPack(x.product)), title: 'Make your first sale',

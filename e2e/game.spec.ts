@@ -540,3 +540,76 @@ test('auctions and grading say when they open for a new player', async ({ page }
   await expect(page.locator('.detail')).toContainText('Selling by auction opens at the Regular level.');
   await expect(page.locator('.detail')).toContainText('Getting cards graded opens at the Trusted seller level.');
 });
+
+/** A new game whose player is known well enough to rent a shop. */
+async function openRich(page: Page, change: (save: any) => void = () => {}) {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page));
+  save.cash = 100_000; save.sold = 200_000; save.wonAt = 1;
+  change(save);
+  await openWith(page, JSON.stringify(save));
+}
+
+test('rent a shop, fill it, set a price and sell to customers', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  for (const set of ['Base Set', 'Jungle', 'Fossil']) await page.getByRole('button', { name: `Order a box of ${set}` }).click();
+  await expect(page.getByText(/^1 more in/)).toHaveCount(3);
+  await page.getByLabel('Weekly order of Fossil').selectOption('1');
+  await page.getByRole('button', { name: 'Shelves', exact: true }).click();
+  await page.getByLabel('Price on shelf 1').selectOption('100');
+  await page.getByLabel('What shelf 1 holds').selectOption('Jungle packs');
+  await page.getByRole('button', { name: '8×' }).click();
+  await expect(page.locator('.person').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.day div', { hasText: 'Sales' }).locator('dd')).not.toHaveText('$0.00', { timeout: 15_000 });
+  await page.reload();
+  await tab(page, /^Shop/).click();
+  await expect(page.getByLabel('Price on shelf 1')).toHaveValue('100');
+});
+
+test('nothing in the shop moves while the clock runs', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  await page.getByRole('button', { name: 'Order a box of Jungle' }).click();
+  await page.getByRole('button', { name: 'Shelves', exact: true }).click();
+  const where = () => page.evaluate(() => ['.floor', '.parts', '.racks li:last-child select'].map(s => { const b = document.querySelector(s)!.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
+  const before = await where();
+  await page.getByRole('button', { name: '8×' }).click();
+  for (let i = 0; i < 12; i++) { await page.waitForTimeout(500); expect(await where()).toEqual(before); }
+});
+
+test('a shop with unpaid rent stays closed until it is paid', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  const save = JSON.parse(await stored(page));
+  save.shop.owes = 2000;
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  await expect(page.getByText('Closed until the rent is paid')).toBeVisible();
+  await page.getByRole('button', { name: 'Pay $20.00' }).click();
+  await expect(page.getByText('Closed until the rent is paid')).toHaveCount(0);
+});
+
+test('haggle over a box, then give up the shop', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  const save = JSON.parse(await stored(page));
+  save.shop.back.base1 = 1;
+  save.shop.asks = [{ id: save.nextId++, from: 'mall_kid7', set: 'base1', cash: 11_000, limit: 12_000, patience: 3, said: 'Would like a box.', ends: save.hour + 40 }];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  await page.locator('.parts').getByRole('button', { name: /^Offers/ }).click();
+  await page.getByRole('button', { name: 'Counter' }).click();
+  await page.getByLabel('Cash you want').fill('115');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByText('Nobody is waiting.')).toBeVisible();
+  await page.getByRole('button', { name: 'Lease', exact: true }).click();
+  await page.getByRole('button', { name: 'Give up the shop' }).click();
+  await page.getByRole('button', { name: 'Yes, give it up' }).click();
+  await expect(page.getByRole('heading', { name: 'Open your own shop' })).toBeVisible();
+});

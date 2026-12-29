@@ -2,6 +2,7 @@ import { openAuctions, YOU, type Auction } from './auctions';
 import { BY_ID, PRODUCTS } from './catalog';
 import { level, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import type { Offer } from './offers';
+import { readShop } from './shop';
 
 export const serialize = (g: Game): string => JSON.stringify(g);
 
@@ -92,7 +93,9 @@ export function restore(text: string): Game | null {
     && [o.id, o.cash, o.limit, o.patience, o.ends].every(isNumber) && (o.item === undefined || isNumber(o.item))
     && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)));
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
-  const ids = [...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
+  const shop = readShop(s.shop, g.hour);
+  if (shop) g.shop = shop;
+  const ids = [...(shop ? [...shop.asks, ...shop.visits] : []), ...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
   g.nextId = ids.reduce((max, id) => Math.max(max, id + 1), g.nextId);
   if (!Array.isArray(s.auctions)) openAuctions(g);   // saves from before there were auctions
   return g;

@@ -95,7 +95,7 @@ export function setSpeed(speed: number) { store.speed = speed; changed(); }
 export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
 
 /** Things that happen by themselves and are worth a message. */
-const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'graded'];
+const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'graded', 'delivered', 'late'];
 let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();

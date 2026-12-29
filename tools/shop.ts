@@ -1,0 +1,64 @@
+/** Shows what the player's own shop earns under different play styles. Usage: npm run shop */
+import { BY_ID } from '../src/engine/catalog';
+import { CONFIG } from '../src/engine/config';
+import { buyPacks, guidePrice, myListings, netWorth, newGame, openPack, reprice, sell, sellBulk, slots, slotsUsed, spares, step, type Game } from '../src/engine/game';
+import { worth } from '../src/engine/grading';
+import { addShelf, counterAsk, setPercent, setRepeat, signLease, takeBox } from '../src/engine/shop';
+
+interface Style {
+  name: string; shop: boolean; repeat?: number; percent?: number; shelves?: number; haggles?: boolean;
+  /** Takes boxes home to open: when selling places are free, or always. */
+  home?: 'spare' | 'all';
+  packs: boolean; everyDays: number;
+}
+const STYLES: Style[] = [
+  { name: 'no shop, opens the packs from the local game shop', shop: false, packs: true, everyDays: 1 },
+  { name: 'relaxed: first settings, 1 box a week, looks every 2 days', shop: true, repeat: 1, packs: true, everyDays: 2 },
+  { name: 'absent: signs the lease and never orders anything', shop: true, repeat: 0, packs: true, everyDays: 2 },
+  { name: 'shop only: 2 boxes a week, opens nothing', shop: true, repeat: 2, packs: false, everyDays: 1 },
+  { name: 'careful: 6 shelves, all boxes, answers offers', shop: true, repeat: 3, shelves: 6, haggles: true, packs: true, everyDays: 1 },
+  { name: 'cheap: careful at 100% of the guide', shop: true, repeat: 3, percent: 100, shelves: 6, haggles: true, packs: true, everyDays: 1 },
+  { name: 'dear: careful at 145% of the guide', shop: true, repeat: 3, percent: 145, shelves: 6, haggles: true, packs: true, everyDays: 1 },
+  { name: 'both: careful, and opens a box when selling places are free', shop: true, repeat: 3, shelves: 6, haggles: true, home: 'spare', packs: true, everyDays: 1 },
+  { name: 'opener: takes a box home whenever that is allowed', shop: true, repeat: 3, home: 'all', packs: true, everyDays: 1 },
+];
+
+function act(g: Game, s: Style): void {
+  if (g.shop) {
+    if (s.home) for (const set of Object.keys(g.shop.back))
+      while (g.shop.back[set] && g.shop.taken < CONFIG.shop.homeAWeek && (s.home === 'all' || slotsUsed(g) + g.items.length < slots(g) / 2)) takeBox(g, set);
+    if (s.shelves && g.shop.shelves.length < s.shelves && g.cash > 30_000) addShelf(g);
+    if (s.percent) for (let i = 0; i < g.shop.shelves.length; i++) setPercent(g, i, s.percent);
+    if (s.haggles) for (const a of [...g.shop.asks]) counterAsk(g, a.id, Math.round(a.cash * 1.05));
+  }
+  if (s.packs) for (const set of Object.keys(g.store)) buyPacks(g, set, Math.min(g.store[set], Math.floor(g.cash / guidePrice(g, `${set}-pack`))));
+  for (const x of [...g.items]) if (BY_ID.get(x.product)!.rarity === 'pack') openPack(g, x.id);
+  sellBulk(g, spares(g).map(x => x.id));
+  for (const x of [...g.items].sort((a, b) => worth(g, b) - worth(g, a))) if (x.arrives <= g.hour) sell(g, x.id, worth(g, x));
+  for (const l of myListings(g)) if (g.hour - l.listed > 240) reprice(g, l.id, Math.round(worth(g, l) * 0.92));
+}
+
+const RUNS = 24, WEEKS = [8, 26];
+const usd = (cents: number) => `$${(cents / 100).toFixed(0)}`;
+for (const s of STYLES) {
+  const gain: number[][] = WEEKS.map(() => []), total = { visitors: 0, buyers: 0, dear: 0, empty: 0 };
+  let late = 0, days = 0;
+  for (let seed = 1; seed <= RUNS; seed++) {
+    const g = newGame(seed * 7919);
+    g.cash = 100_000; g.sold = CONFIG.reputation[CONFIG.shop.level].sold;
+    if (s.shop) { signLease(g); for (const set of Object.keys(g.shop!.repeat)) setRepeat(g, set, s.repeat ?? 0); }
+    const from = netWorth(g);
+    for (let h = 1; h <= WEEKS[1] * 168; h++) {
+      step(g);
+      if (h % (24 * s.everyDays) === 12) act(g, s);
+      const t = h % 24 === 22 ? g.shop?.yesterday : null;
+      if (t) { days++; total.visitors += t.visitors; total.buyers += t.buyers; total.dear += t.dear; total.empty += t.empty; }
+      if (g.log.slice(0, 6).some(e => e.kind === 'late' && e.hour === g.hour)) late++;
+      WEEKS.forEach((w, i) => { if (h === w * 168) gain[i].push((netWorth(g) - from) / w); });
+    }
+  }
+  for (const xs of gain) xs.sort((a, b) => a - b);
+  console.log(s.name);
+  console.log(`  gains a week: ${WEEKS.map((w, i) => `${usd(gain[i][RUNS / 2])} over ${w} weeks (worst ${usd(gain[i][0])})`).join(', ')}`);
+  if (days) console.log(`  a day: ${Object.entries(total).map(([k, n]) => `${(n / days).toFixed(1)} ${k}`).join(', ')}. Rent was late ${late} times in ${RUNS} games`);
+}
