@@ -63,7 +63,7 @@ select{padding-right:10px}option{background:var(--raised)}
 .mood{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px}.mood i{display:flex;gap:3px}.mood u{width:14px;height:5px;border-radius:3px;background:#4a525d}.mood [data-on]{background:var(--act)}
 .said{font-size:17px;font-weight:600}
 .swap{display:grid;grid-template-columns:1fr 1fr;gap:16px}.deal-side h3{margin-bottom:8px;color:var(--soft);font-size:14px;font-weight:600}
-.deal-side>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.deal-side figure{width:76px}.deal-side figcaption{margin-top:6px;font-size:14px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.deal-side figcaption span{display:block;color:var(--soft);font-size:13px;font-weight:400}
+.deal-side>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.deal-side figure{width:88px}.deal-side figcaption{margin-top:6px;font-size:14px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.deal-side figcaption span{display:block;white-space:nowrap;color:var(--soft);font-size:13px;font-weight:400}
 .cash{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
 .deal .primary,.deal .secondary,.haggle .buttons button{padding:0 18px}.counter{grid-template-columns:1fr auto auto}.counter label{grid-column:1/-1;font-weight:700}
 .auto{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--soft);font-size:14px}.auto select{color:var(--ink)}
