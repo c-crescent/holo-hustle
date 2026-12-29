@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { bulkPrice, buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, sellBulk, slots, spares, type Game, type Item, type Listing } from '../engine/game';
@@ -40,6 +40,8 @@ export function App() {
     setPulled({ packs, paid, speed: pulled?.speed ?? speed });
     setSpeed(0); setSel(null); setTab('cards');
   };
+  // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
+  useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const tabs: [Tab, string, IconName, number?][] = [
     ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'My cards', 'cards', g.items.length],
     ['selling', 'Selling', 'tag', myListings(g).length], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],

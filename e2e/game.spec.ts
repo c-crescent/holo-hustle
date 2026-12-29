@@ -208,3 +208,15 @@ test('buy packs from the store and open them all', async ({ page }) => {
   await tab(page, 'Selling').click();
   await expect(page.getByRole('main').getByLabel('Reputation')).toContainText(/Level 1.*Sell \$2\d\d\.\d\d more for 10 packs a week/);
 });
+
+test('cards keep their size when details open, and the chosen one stays in view', async ({ page }) => {
+  await page.goto('/');
+  const card = rows(page).nth(20);
+  await card.scrollIntoViewIfNeeded();
+  const before = (await card.boundingBox())!;
+  await card.click();
+  await expect(page.getByRole('button', { name: 'Close details' })).toBeVisible();
+  const after = (await card.boundingBox())!;
+  expect([after.width, after.height]).toEqual([before.width, before.height]);
+  await expect(card).toBeInViewport();
+});
