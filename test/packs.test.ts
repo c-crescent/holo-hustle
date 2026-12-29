@@ -19,7 +19,7 @@ it('holds 7 commons, 3 uncommons and a rare from its own set, with no repeats', 
   for (const { id } of SETS) for (let i = 0; i < 50; i++) {
     const cards = open(fresh(i), id), got = rarities(cards);
     expect(got.slice(0, 10)).toEqual([...Array<Rarity>(7).fill('common'), ...Array<Rarity>(3).fill('uncommon')]);
-    expect(['rare', 'holo']).toContain(got[10]);
+    expect(['rare', 'holo', 'shining']).toContain(got[10]);
     expect(cards.every(c => BY_ID.get(c.product)!.set === id)).toBe(true);
     expect(new Set(cards.map(c => c.product)).size).toBe(11);
   }

@@ -1,5 +1,5 @@
 // Single cards in the player's shop: a display case with price rules, and people who bring cards to sell.
-import { BY_ID, out, type Rarity } from './catalog';
+import { BY_ID, pool, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
 import { credit, guidePrice, level, note, saleRate, stranger, truePrice, type Game, type Item, type Refusal } from './game';
 import { doubt, FAKE, receive, sentBack, traits, type Traits } from './fakes';
@@ -132,7 +132,7 @@ const worn = (g: Game) => Math.min(1, Math.max(0, 0.55 + 0.22 * normal(g)));
 function draw(g: Game, mix: Partial<Record<Rarity, number>>): { product: string } & Traits {
   let r = rand(g);
   const rarity = (Object.keys(mix) as Rarity[]).find(k => (r -= mix[k]!) < 0) ?? 'common';
-  const product = pick(g, out(g).byRarity[rarity]).id;
+  const product = pick(g, pool(g, rarity)).id;
   return { product, condition: worn(g), ...doubt(g, product) };
 }
 

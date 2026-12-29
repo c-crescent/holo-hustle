@@ -29,7 +29,7 @@ export interface Offer {
   ends: number;
 }
 
-export const likes = (t: Taste, p: Product) => 'set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : p.rarity === 'holo';
+export const likes = (t: Taste, p: Product) => 'set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : p.rarity === 'holo' || p.rarity === 'shining';
 export const describe = (t: Taste) =>
   'set' in t ? `Collects ${SETS.find(s => s.id === t.set)!.name}` : 'type' in t ? `Loves ${t.type} cards` : 'Hunts for holos';
 

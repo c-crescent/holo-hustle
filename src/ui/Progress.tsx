@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { out, SETS } from '../engine/catalog';
 import { guidePrice, type Game } from '../engine/game';
-import { cardsIn, GOALS, owned, setProgress, type Goal } from '../engine/goals';
+import { cardsIn, GOALS, owned, setProgress, shiningIn, type Goal } from '../engine/goals';
 import { Art } from './Art';
 import { day, money } from './format';
 import { act } from './store';
@@ -50,14 +50,14 @@ function Goals({ g }: { g: Game }) {
 
 function Sets({ g, onFind }: { g: Game; onFind: (name: string) => void }) {
   const [set, setSet] = useKept<string>('progress.set', SETS[0].id, SETS.map(s => s.id)), [all, setAll] = useState(true), have = owned(g), p = setProgress(g, set, have);
-  const shown = all ? cardsIn(set) : p.missing;
+  const extra = shiningIn(set), shown = [...(all ? cardsIn(set) : p.missing), ...extra.filter(c => all || !have.has(c.id))];
   return <>
     <div class="filters">
       <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>{out(g).sets.map(s => { const x = setProgress(g, s.id, have); return <option key={s.id} value={s.id}>{s.name}, {x.have} of {x.all}</option>; })}</select>
       <button class="chip" aria-pressed={!all} onClick={() => setAll(!all)}>Only missing</button>
       <button class="chip" aria-pressed={g.keepOne} title="Commons and uncommons sold together leave one of each" onClick={() => { g.keepOne = !g.keepOne; act(null, g.keepOne ? 'Selling commons and uncommons together now keeps one of each.' : 'Selling commons and uncommons together now sells every copy.'); }}>Keep one of each</button>
     </div>
-    <div class="setline"><Bar share={p.have / p.all} /><p class="muted">{p.missing.length ? `You have ${p.have} of ${p.all}. The missing ones cost about ${money(p.cost)} at guide prices. Pick one to look for it on the market.` : `All ${p.all} cards. This set is complete.`}</p></div>
+    <div class="setline"><Bar share={p.have / p.all} /><p class="muted">{p.missing.length ? `You have ${p.have} of ${p.all}. The missing ones cost about ${money(p.cost)} at guide prices. Pick one to look for it on the market.` : `All ${p.all} cards. This set is complete.`}{extra.length > 0 && ` You have ${extra.filter(c => have.has(c.id)).length} of its ${extra.length} shining cards, which are extra.`}</p></div>
     <div class="scroll"><ul class="album">{shown.map(c => { const got = have.has(c.id); return <li key={c.id}>
       <button data-got={got ? '' : undefined} aria-label={`${c.name}, ${got ? 'you have it' : `missing, guide ${money(guidePrice(g, c.id))}`}`} title={c.name} disabled={got} onClick={() => onFind(c.name)}><span class={`frame ${got ? c.rarity : ''}`}><Art p={c} /></span><span>{got ? c.name : money(guidePrice(g, c.id))}</span></button>
     </li>; })}</ul></div>

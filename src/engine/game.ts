@@ -3,7 +3,7 @@ import { checkGoals } from './goals';
 import { banned, BANNED, isOver, runShady, type Shady } from './copies';
 import { pull, runCommunity, type Cup } from './community';
 import { auctions, held, myAuctions, openAuctions, type Auction } from './auctions';
-import { BY_ID, out, PRODUCTS, SETS, type CardSet, type Rarity } from './catalog';
+import { BY_ID, out, pool, PRODUCTS, SETS, type CardSet, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
 import { FAKE, receive, sentBack, traits, type Traits } from './fakes';
@@ -100,7 +100,6 @@ const HISTORY_WEEKS = 104;
 const NAMES_A = ['holo', 'mint', 'binder', 'pixel', 'dial_up', 'cardboard', 'sleeve', 'lucky', 'attic', 'mall', 'recess', 'garage'];
 const NAMES_B = ['hunter', 'king', 'kid', 'mom', 'trader', 'fan', 'dealer', 'wizard', 'cat', 'collector'];
 
-const byRarity = Object.groupBy(PRODUCTS, p => p.rarity) as Record<Rarity, typeof PRODUCTS>;
 
 export const truePrice = (m: Market) => m.base * Math.exp(m.move);
 /** A card that isn't out yet has no market, so it counts at its first price. */
@@ -297,7 +296,7 @@ export const delivery = (g: Game) => g.hour + Math.round(24 * between(g, C.deliv
 function sellerListing(g: Game, only?: string): Listing {
   let r = rand(g);
   const rarity = (Object.keys(C.supply) as Rarity[]).find(k => (r -= C.supply[k]) < 0) ?? 'rare';
-  const product = only ?? pick(g, out(g).byRarity[rarity]).id;
+  const product = only ?? pick(g, pool(g, rarity)).id;
   let q = rand(g);
   const [, lo, hi] = C.sellers.find(([share]) => (q -= share) < 0) ?? C.sellers[0];
   return {
@@ -359,14 +358,14 @@ export function openPack(g: Game, itemId: number): Item[] | string {
   if (pack.arrives > g.hour) return 'It hasn’t arrived yet.';
   g.packsOpened++;
   const due = g.packsOpened === C.protectedPacks && g.holosPulled === 0;
-  const holo = rand(g) < C.pack.holoChance || due;
+  const roll = rand(g), holo = roll < C.pack.holoChance || due, shining = roll < C.pack.shiningChance && !!inSet[`${p.set} shining`];
   if (holo) g.holosPulled++;
 
   const draw = (rarity: Rarity, count: number) => {
-    const pool = byRarity[rarity].filter(c => c.set === p.set);
-    return Array.from({ length: count }, () => pool.splice(Math.floor(rand(g) * pool.length), 1)[0]);
+    const left = [...inSet[`${p.set} ${rarity}`]!];
+    return Array.from({ length: count }, () => left.splice(Math.floor(rand(g) * left.length), 1)[0]);
   };
-  const cards = [...draw('common', C.pack.common), ...draw('uncommon', C.pack.uncommon), ...draw(holo ? 'holo' : 'rare', 1)];
+  const cards = [...draw('common', C.pack.common), ...draw('uncommon', C.pack.uncommon), ...draw(shining ? 'shining' : holo ? 'holo' : 'rare', 1)];
 
   // Split what the pack cost by what each card is worth, so profit on every card stays honest.
   let cost = pack.cost, worth = cards.reduce((sum, c) => sum + guidePrice(g, c.id), 0);

@@ -24,4 +24,4 @@ export function parseMoney(text: string): number | null {
   const clean = text.replace(/[$,\s]/g, '');
   return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) : null;
 }
-export const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', holo: 'Holo rare', pack: 'Sealed pack' };
+export const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', holo: 'Holo rare', shining: 'Shining', pack: 'Sealed pack' };
