@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
-import { level, newGame, packsPerWeek, slots, step, type Game, type Refusal } from '../engine/game';
+import { level, newGame, packsPerWeek, slots, step, week, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
+import { money } from './format';
 
 const KEY = 'holo-hustle:save', DAMAGED = 'holo-hustle:damaged-save';
 const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -101,12 +102,16 @@ setInterval(() => {
   if (!store.speed || document.hidden) return;
   owed += (passed * store.speed * 24) / CONFIG.msPerDay;
   if (owed < 1) return;
-  const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt;
+  const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt, weeks = Math.floor(store.game.hour / 168);
   for (; owed >= 1; owed--) step(store.game);
   const top = store.game.log[0];
   if (top !== before && (top.kind === 'sold' || top.kind === 'arrived')) say(top.text);
   const offer = store.game.offers.at(-1);
   if (offer && offer.id > newest) say(offer.item === undefined ? 'Someone has something to sell you.' : 'You have a new offer.');
+  if (Math.floor(store.game.hour / 168) > weeks) {
+    const last = week(store.game, 1);
+    say(`New packs are in. Last week: ${money(last.in)} in, ${money(last.out)} out.`);
+  }
   announce();
   if (won === null && store.game.wonAt !== null) store.speed = 0;
   if (now - lastSave > 1000) save();

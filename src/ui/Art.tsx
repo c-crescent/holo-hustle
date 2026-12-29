@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useId, useState } from 'preact/hooks';
 import type { Product } from '../engine/catalog';
 
 export const TYPE: Record<string, string> = {
@@ -31,18 +31,43 @@ export function Art({ p, big = false }: { p: Product; big?: boolean }) {
   );
 }
 
+// Each wrapper shows a Pokémon that was on that set's real boosters, cut from its card, under the set's logo.
+const DEX = 'https://assets.tcgdex.net/en/base';
+const WRAP: Record<string, { art: string; logo: string; y: number; h: number }> = {
+  base1: { art: `${DEX}/base1/4/high.webp`, logo: `${DEX}/base1/logo.png`, y: 50, h: 88 },
+  base2: { art: `${DEX}/base2/10/high.webp`, logo: `${DEX}/base2/logo.png`, y: 44, h: 98 },
+  base3: { art: `${DEX}/base3/1/high.webp`, logo: `${DEX}/base3/logo.png`, y: 42, h: 104 },
+};
+
 function Pack({ p }: { p: Product }) {
-  const c = PACK[p.set], teeth = Array.from({ length: 13 }, (_, i) => i * 19);
+  const [, retry] = useState(0), id = useId();
+  const c = PACK[p.set], w = WRAP[p.set], teeth = Array.from({ length: 13 }, (_, i) => i * 19);
+  const drawn = !w || failed.has(w.art), named = !w || failed.has(w.logo);
+  const fail = (url: string) => () => { failed.add(url); retry(n => n + 1); };
   return (
     <svg class="art" viewBox="0 0 245 337" role="img" aria-label={p.name}>
-      <path d={`M0 16${teeth.map(x => `L${x + 9} 6L${x + 19} 16`).join('')}V321${[...teeth].reverse().map(x => `L${x + 9} 331L${x} 321`).join('')}Z`} fill={c} />
-      <rect y="16" width="247" height="26" fill="#fff" opacity=".28" />
-      <rect y="295" width="247" height="26" fill="#fff" opacity=".28" />
-      <path d="M0 230L245 90V150L0 290Z" fill="#fff" opacity=".18" />
-      <path d="M30 42H62L30 295H12Z" fill="#fff" opacity=".22" />
-      <rect x="66" y="96" width="112" height="112" rx="10" transform="rotate(-8 122 152)" fill="#fff" />
-      <path d="M122 112l11 28 30 2-23 19 8 29-26-16-26 16 8-29-23-19 30-2z" fill={c} />
-      <text x="122" y="262" text-anchor="middle" font-size="27" font-weight="700" fill="#fff">{p.setName}</text>
+      <defs>
+        <clipPath id={`${id}w`}><path d={`M0 16${teeth.map(x => `L${x + 9} 6L${x + 19} 16`).join('')}V321${[...teeth].reverse().map(x => `L${x + 9} 331L${x} 321`).join('')}Z`} /></clipPath>
+        <clipPath id={`${id}a`}><rect y="130" width="245" height="165" /></clipPath>
+        <linearGradient id={`${id}f`} x2="0" y2="1"><stop offset=".08" stop-color={c} /><stop offset="1" stop-color={c} stop-opacity="0" /></linearGradient>
+        <linearGradient id={`${id}s`}>
+          <stop stop-color="#000" stop-opacity=".35" /><stop offset=".12" stop-color="#fff" stop-opacity=".3" /><stop offset=".24" stop-color="#fff" stop-opacity="0" />
+          <stop offset=".8" stop-color="#fff" stop-opacity="0" /><stop offset=".9" stop-color="#fff" stop-opacity=".22" /><stop offset="1" stop-color="#000" stop-opacity=".35" />
+        </linearGradient>
+      </defs>
+      <g clip-path={`url(#${id}w)`}>
+        <rect width="247" height="337" fill={c} />
+        {drawn ? <path d="M122 142l17 43 46 3-35 29 12 45-40-25-40 25 12-45-35-29 46-3z" fill="#fff" />
+          : <g clip-path={`url(#${id}a)`}>
+            <image href={w.art} x="-41" y="74" width="327" height="450" onError={fail(w.art)} />
+            <rect y="129" width="245" height="44" fill={`url(#${id}f)`} />
+          </g>}
+        {named ? <text x="122" y="104" text-anchor="middle" font-size="36" font-weight="700" fill="#fff">{p.setName}</text>
+          : <image href={w.logo} x="20" y={w.y} width="205" height={w.h} onError={fail(w.logo)} />}
+        <path d="M0 0H247V38H0ZM0 299H247V337H0Z" fill="#fff" opacity=".28" />
+        <path d="M0 38H247M0 299H247" stroke="#000" opacity=".25" />
+        <rect width="247" height="337" fill={`url(#${id}s)`} />
+      </g>
     </svg>
   );
 }

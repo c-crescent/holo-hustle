@@ -39,7 +39,7 @@ export interface Listing {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
 
 export interface Game extends HasRng {
   version: 1;
@@ -99,6 +99,11 @@ export const newMarket = (cents: number): Market =>
 
 /** The player's reputation level, as a place in the list in the config. */
 export const level = (g: Game) => C.reputation.findLastIndex(l => g.sold >= l.sold);
+/** Where the player stands: this level, the next one if there is one, and the share of the way there in percent. */
+export function rank(g: Game) {
+  const lv = level(g), now = C.reputation[lv], next = C.reputation[lv + 1];
+  return { lv, now, next, share: next ? ((g.sold - now.sold) / (next.sold - now.sold)) * 100 : 100 };
+}
 export const slots = (g: Game) => C.reputation[level(g)].slots;
 export const packsPerWeek = (lv: number) => Object.values(C.reputation[lv].packs).reduce((a, b) => a + b);
 
@@ -172,7 +177,7 @@ function movePrices(g: Game, weekEnds: boolean): void {
   }
 }
 
-/** Adds a sale to the player's reputation. A new level tops up the pack store right away. */
+/** Adds a sale to the player's reputation. A new level tops up the local game shop right away. */
 export function credit(g: Game, cents: number): void {
   const before = level(g);
   g.sold += Math.max(0, cents);
@@ -231,9 +236,9 @@ export function recordSale(g: Game, l: Listing): void {
   if (sales.length > 6) sales.length = 6;
 }
 
-export function note(g: Game, kind: Entry['kind'], text: string, cents: number): void {
-  g.log.unshift({ hour: g.hour, kind, text, cents });
-  if (g.log.length > 200) g.log.length = 200;
+export function note(g: Game, kind: Entry['kind'], text: string, cents: number, product?: string): void {
+  g.log.unshift({ hour: g.hour, kind, text, cents, ...(product && { product }) });
+  if (g.log.length > 400) g.log.length = 400;
 }
 
 /** Player actions return a message when they are refused, or null when they worked. */
@@ -258,7 +263,7 @@ export function buy(g: Game, listingId: number): Refusal {
 /** Buys sealed packs from the store. They are yours at once, ready to open. */
 export function buyPacks(g: Game, set: string, count: number): Refusal {
   const product = `${set}-pack`, left = g.store[set] ?? 0;
-  if (!Number.isInteger(count) || count < 1 || count > left) return 'The store has sold out of those until the next delivery.';
+  if (!Number.isInteger(count) || count < 1 || count > left) return 'The shop has sold out of those until the next delivery.';
   const each = guidePrice(g, product);
   if (each * count > g.cash) return 'You don’t have enough cash.';
   g.cash -= each * count;
@@ -292,7 +297,7 @@ export function openPack(g: Game, itemId: number): Item[] | string {
     return { id: g.nextId++, product: c.id, condition: between(g, 0.6, 1), cost: share, arrives: g.hour };
   });
   g.items = [...g.items.filter(x => x !== pack), ...pulled];
-  note(g, 'opened', `Opened ${p.name}, with ${cards[cards.length - 1].name}`, 0);
+  note(g, 'opened', `Opened ${p.name}, with ${cards[cards.length - 1].name}`, 0, cards[cards.length - 1].id);
   return pulled;
 }
 
@@ -334,6 +339,42 @@ export function reprice(g: Game, listingId: number, cents: number): Refusal {
   if (!Number.isInteger(cents) || cents < 5) return 'The lowest price is $0.05.';
   l.cents = cents;
   return null;
+}
+
+/** A share of the guide price, as a price that can be asked for. */
+export const atShare = (g: Game, product: string, percent: number) => Math.max(5, Math.round((guidePrice(g, product) * percent) / 100));
+
+/** Puts several cards up for sale, each at the same share of its guide price. All of them or none. */
+export function sellMany(g: Game, itemIds: number[], percent: number): Refusal {
+  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour), free = slots(g) - myListings(g).length;
+  if (!items.length) return 'You don’t have those any more.';
+  if (items.length > free) return `You have ${free} selling ${free === 1 ? 'place' : 'places'} left.`;
+  for (const x of items) sell(g, x.id, atShare(g, x.product, percent));
+  return null;
+}
+
+/** Changes several asking prices to the same share of each guide price. */
+export function repriceMany(g: Game, listingIds: number[], percent: number): Refusal {
+  const mine = myListings(g).filter(l => listingIds.includes(l.id));
+  if (!mine.length) return 'They have already sold.';
+  for (const l of mine) l.cents = atShare(g, l.product, percent);
+  return null;
+}
+
+/** Which way a guide price has gone over the last four weeks, when it is enough to notice. */
+export function trend(g: Game, product: string): 'up' | 'down' | null {
+  const m = g.markets[product], before = m.history.at(-4) ?? m.guide, move = m.guide / before - 1;
+  return move > 0.04 ? 'up' : move < -0.04 ? 'down' : null;
+}
+
+/** Money in and out, and the best card pulled, in the week that was `back` weeks ago. */
+export function week(g: Game, back = 0) {
+  const from = (Math.floor(g.hour / 168) - back) * 168, out = { in: 0, out: 0, best: null as string | null, value: 0 };
+  for (const e of g.log) if (e.hour >= from && e.hour < from + 168) {
+    if (e.cents > 0) out.in += e.cents; else out.out -= e.cents;
+    if (e.product && guidePrice(g, e.product) > out.value) { out.best = e.product; out.value = guidePrice(g, e.product); }
+  }
+  return out;
 }
 
 export function takeDown(g: Game, listingId: number): Refusal {
