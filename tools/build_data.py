@@ -1,0 +1,61 @@
+"""Build src/data/cards.json: names, rarities, art links and invented 1999 prices.
+
+Art links and card types come from TCGdex, today's prices from TCGCSV. Today's
+single-card prices are divided by PRICE_DIVISOR to get a 1999 feel, so cards keep
+their real value relative to each other.
+
+Usage: python3 tools/build_data.py
+"""
+import concurrent.futures as cf, json, pathlib, statistics, time, urllib.request
+
+PRICE_DIVISOR = 15
+FLOOR_CENTS = 10
+SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented)
+    ("base1", 604, "Base Set", 499),
+    ("base2", 635, "Jungle", 349),
+    ("base3", 630, "Fossil", 349),
+]
+RARITY = {"Holo Rare": "holo", "Rare": "rare", "Uncommon": "uncommon", "Common": "common"}
+VARIANTS = ("Unlimited Holofoil", "Unlimited", "Holofoil", "Normal")  # never first edition
+UA = {"User-Agent": "HoloHustle/0.1 (open-source hobby game)"}
+OUT = pathlib.Path(__file__).parent.parent / "src" / "data" / "cards.json"
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+        return json.load(r)
+
+def field(product, name):
+    return next((e["value"] for e in product["extendedData"] if e["name"] == name), None)
+
+cards, sets = [], []
+for set_id, group, set_name, pack in SETS:
+    products = get(f"https://tcgcsv.com/tcgplayer/3/{group}/products")["results"]; time.sleep(1)
+    rows = get(f"https://tcgcsv.com/tcgplayer/3/{group}/prices")["results"]; time.sleep(1)
+    price = {(r["productId"], r["subTypeName"]): r["marketPrice"] for r in rows if r["marketPrice"]}
+    today = {}
+    for p in products:
+        number = field(p, "Number")
+        found = next((price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price), None)
+        if number and found and field(p, "Rarity") in RARITY:
+            today[number.split("/")[0].lstrip("0")] = (found, RARITY[field(p, "Rarity")])
+    listed = get(f"https://api.tcgdex.net/v2/en/sets/{set_id}")["cards"]
+    with cf.ThreadPoolExecutor(4) as pool:
+        details = list(pool.map(lambda c: get(f"https://api.tcgdex.net/v2/en/cards/{c['id']}"), listed))
+    for d in details:
+        match = today.get(d["localId"].lstrip("0"))
+        if not match:
+            print("no price, skipped:", d["id"], d["name"]); continue
+        usd, rarity = match
+        cards.append({
+            "id": d["id"], "set": set_id, "num": int(d["localId"]), "name": d["name"], "rarity": rarity,
+            "type": (d.get("types") or [d["category"]])[0], "art": d["image"],
+            "cents": max(FLOOR_CENTS, round(usd * 100 / PRICE_DIVISOR)),
+        })
+    mean = lambda r: statistics.mean(c["cents"] for c in cards if c["set"] == set_id and c["rarity"] == r)
+    value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3
+    print(f"{set_name}: pack {pack} cents, average contents {value:.0f} cents")
+    sets.append({"id": set_id, "name": set_name, "packCents": pack})
+
+OUT.write_text('{"sets":' + json.dumps(sets) + ',\n"cards":[\n' +
+               ",\n".join(json.dumps(c, ensure_ascii=False) for c in cards) + "\n]}\n")
+print(len(cards), "cards,", OUT.stat().st_size, "bytes")
