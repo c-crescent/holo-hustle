@@ -10,7 +10,6 @@ export const CONFIG = {
   msPerDay: 10_000,
 
   feeRate: 0.1,
-  listingSlots: 10,
   pocketMoney: 200,
   deliveryDays: [2, 4],
 
@@ -33,13 +32,17 @@ export const CONFIG = {
   bulkRate: 0.75,
 
   /**
-   * The pack store sells sealed packs at guide price and restocks once a week. Reaching the next
-   * level's worth in cash and cards makes every later delivery bigger.
+   * Reputation grows with everything the player sells, counted in cents of value, so dumping cheap
+   * cards earns little. It never drops. Each level sets the weekly delivery to the pack store, which
+   * sells at guide price, and how many things can be up for sale at once.
    */
-  store: {
-    delivery: { base1: 2, base2: 3, base3: 2 } as Record<string, number>,
-    levels: [{ worth: 0, times: 1 }, { worth: 30_000, times: 2 }, { worth: 60_000, times: 3 }],
-  },
+  reputation: [
+    { name: 'Newcomer', sold: 0, packs: { base1: 2, base2: 3, base3: 2 }, slots: 10 },
+    { name: 'Regular', sold: 25_000, packs: { base1: 3, base2: 4, base3: 3 }, slots: 12 },
+    { name: 'Trusted seller', sold: 75_000, packs: { base1: 4, base2: 6, base3: 4 }, slots: 15 },
+    { name: 'Power seller', sold: 200_000, packs: { base1: 6, base2: 9, base3: 6 }, slots: 20 },
+    { name: 'Top dealer', sold: 500_000, packs: { base1: 8, base2: 12, base3: 8 }, slots: 25 },
+  ] as { name: string; sold: number; packs: Record<string, number>; slots: number }[],
 
   /** New listings by simulated sellers. */
   arrivalsPerDay: 22,

@@ -205,4 +205,6 @@ test('buy packs from the store and open them all', async ({ page }) => {
   await page.getByRole('button', { name: /^Sell the 40 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(tab(page, 'My cards 4')).toBeVisible();
+  await tab(page, 'Selling').click();
+  await expect(page.getByRole('main').getByLabel('Reputation')).toContainText(/Level 1.*Sell \$2\d\d\.\d\d more for 10 packs a week/);
 });

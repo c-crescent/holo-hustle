@@ -1,6 +1,6 @@
 import { BY_ID, PRODUCTS } from './catalog';
 import { CONFIG } from './config';
-import { newMarket, storeDelivery, type Game, type Item, type Listing, type Market } from './game';
+import { level, newMarket, type Game, type Item, type Listing, type Market } from './game';
 import type { Offer } from './offers';
 
 export const serialize = (g: Game): string => JSON.stringify(g);
@@ -28,7 +28,7 @@ export function restore(text: string): Game | null {
     wonAt: isNumber(s.wonAt) ? s.wonAt : null,
     packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), prices: 2,
     offers: [], patience: {}, autoAccept: count(s.autoAccept),
-    store: { level: 0, stock: storeDelivery(0) }, markets: {}, listings: [], items: [],
+    store: {}, sold: 0, markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string') : [],
   };
   for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
@@ -59,10 +59,10 @@ export function restore(text: string): Game | null {
     if (item) l.item = item;
     g.listings.push(l);
   }
-  if (isObject(s.store) && isObject(s.store.stock)) {
-    const level = Math.min(count(s.store.level), CONFIG.store.levels.length - 1), stock = s.store.stock;
-    g.store = { level, stock: Object.fromEntries(Object.keys(storeDelivery(level)).map(set => [set, count(stock[set])])) };
-  }
+  // Games from before reputation start with what their history shows as sold.
+  g.sold = s.sold === undefined ? g.log.reduce((sum, e) => sum + (e.kind === 'sold' ? Math.max(0, Math.round(e.cents)) : 0), 0) : count(s.sold);
+  const { packs } = CONFIG.reputation[level(g)], left = s.store;
+  g.store = isObject(left) ? Object.fromEntries(Object.keys(packs).map(set => [set, count(left[set])])) : { ...packs };
   if (Array.isArray(s.offers)) g.offers = s.offers.filter((o): o is Offer => isObject(o)
     && [o.id, o.cash, o.limit, o.patience, o.ends].every(isNumber) && (o.item === undefined || isNumber(o.item))
     && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)));

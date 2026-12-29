@@ -56,8 +56,10 @@ export interface Game extends HasRng {
   /** Which version of the starting prices this game uses. See restore. */
   prices: 2;
   offers: Offer[];
-  /** What the pack store has left this week, and the best delivery level reached so far. */
-  store: { level: number; stock: Record<string, number> };
+  /** Packs left in the store this week, by set. */
+  store: Record<string, number>;
+  /** The value of everything sold so far, in cents. It sets the reputation level. */
+  sold: number;
   /** How much haggling each seller will still put up with, once you have made them an offer. */
   patience: Record<number, number>;
   /** Accept small offers worth at least this percentage of the guide price. 0 is never. */
@@ -95,15 +97,16 @@ export const expectedDays = (g: Game, product: string, cents: number) =>
 export const newMarket = (cents: number): Market =>
   ({ base: cents, move: 0, guide: cents, history: Array(WARMUP_WEEKS).fill(cents), sales: [] });
 
-/** What one weekly delivery to the pack store holds. */
-export const storeDelivery = (level: number): Record<string, number> =>
-  Object.fromEntries(Object.entries(C.store.delivery).map(([set, n]) => [set, n * C.store.levels[level].times]));
+/** The player's reputation level, as a place in the list in the config. */
+export const level = (g: Game) => C.reputation.findLastIndex(l => g.sold >= l.sold);
+export const slots = (g: Game) => C.reputation[level(g)].slots;
+export const packsPerWeek = (lv: number) => Object.values(C.reputation[lv].packs).reduce((a, b) => a + b);
 
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
     log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], patience: {}, autoAccept: 0,
-    store: { level: 0, stock: storeDelivery(0) },
+    store: { ...C.reputation[0].packs }, sold: 0,
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   for (const p of byRarity.pack) {
@@ -114,7 +117,7 @@ export function newGame(seed: number): Game {
   for (let day = 1; day <= WARMUP_WEEKS * 7; day++) movePrices(g, day % 7 === 0);
   for (let h = -14 * 24; h < 0; h++) { g.hour = h; trade(g); }
   g.hour = 0;
-  const mid = PRODUCTS.filter(p => p.cents >= 250 && p.cents <= 1500);
+  const mid = PRODUCTS.filter(p => p.rarity !== 'pack' && p.cents >= 250 && p.cents <= 1500);
   for (let i = 0; i < C.openingBargains; i++) {
     const l = sellerListing(g);
     l.product = pick(g, mid).id;
@@ -134,8 +137,7 @@ export function step(g: Game): void {
   if (g.hour % 24 === 0) {
     const weekEnds = g.hour % 168 === 0;
     movePrices(g, weekEnds);
-    growStore(g);
-    if (weekEnds) g.store.stock = storeDelivery(g.store.level);
+    if (weekEnds) g.store = { ...C.reputation[level(g)].packs };
     if (weekEnds) { g.cash += C.pocketMoney; note(g, 'money', 'Pocket money', C.pocketMoney); }
   }
   if (g.wonAt === null && netWorth(g) >= C.goal) {
@@ -170,14 +172,15 @@ function movePrices(g: Game, weekEnds: boolean): void {
   }
 }
 
-/** Moves the pack store up a level, and tops up its shelves right away. */
-function growStore(g: Game): void {
-  const next = C.store.levels[g.store.level + 1];
-  if (!next || netWorth(g) < next.worth) return;
-  const before = storeDelivery(g.store.level++), after = storeDelivery(g.store.level);
-  for (const set in after) g.store.stock[set] = (g.store.stock[set] ?? 0) + after[set] - before[set];
-  const packs = Object.values(after).reduce((a, b) => a + b);
-  note(g, 'goal', `The pack store now gets ${packs} packs a week`, 0);
+/** Adds a sale to the player's reputation. A new level tops up the pack store right away. */
+export function credit(g: Game, cents: number): void {
+  const before = level(g);
+  g.sold += Math.max(0, cents);
+  const now = level(g);
+  if (now === before) return;
+  const old = C.reputation[before].packs, { name, packs } = C.reputation[now];
+  for (const set in packs) g.store[set] = (g.store[set] ?? 0) + packs[set] - (old[set] ?? 0);
+  note(g, 'goal', `Reputation level ${now + 1}: ${name}`, 0);
 }
 
 /** One hour of buying and listing by simulated people. */
@@ -194,6 +197,7 @@ function trade(g: Game): void {
         const earned = l.cents - fee(l.cents);
         g.cash += earned;
         note(g, 'sold', `Sold ${BY_ID.get(l.product)!.name}`, earned);
+        credit(g, l.cents);
       }
       return false;
     }
@@ -253,12 +257,12 @@ export function buy(g: Game, listingId: number): Refusal {
 
 /** Buys sealed packs from the store. They are yours at once, ready to open. */
 export function buyPacks(g: Game, set: string, count: number): Refusal {
-  const product = `${set}-pack`, left = g.store.stock[set] ?? 0;
+  const product = `${set}-pack`, left = g.store[set] ?? 0;
   if (!Number.isInteger(count) || count < 1 || count > left) return 'The store has sold out of those until the next delivery.';
   const each = guidePrice(g, product);
   if (each * count > g.cash) return 'You don’t have enough cash.';
   g.cash -= each * count;
-  g.store.stock[set] = left - count;
+  g.store[set] = left - count;
   for (let i = 0; i < count; i++) g.items.push({ id: g.nextId++, product, condition: 1, cost: each, arrives: g.hour });
   note(g, 'bought', `Bought ${count > 1 ? `${count} ${BY_ID.get(product)!.name}s` : BY_ID.get(product)!.name}`, -each * count);
   return null;
@@ -297,7 +301,7 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
   if (!item) return 'You don’t have that any more.';
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
   if (!Number.isInteger(cents) || cents < 5) return 'The lowest price is $0.05.';
-  if (myListings(g).length >= C.listingSlots) return `You can sell ${C.listingSlots} things at a time.`;
+  if (myListings(g).length >= slots(g)) return `You can sell ${slots(g)} things at a time.`;
   g.items = g.items.filter(x => x !== item);
   g.listings.push({
     id: g.nextId++, product: item.product, condition: item.condition, cents, seller: PLAYER,
@@ -320,6 +324,7 @@ export function sellBulk(g: Game, itemIds: number[]): Refusal {
   g.cash += earned;
   g.items = g.items.filter(x => !gone.has(x));
   note(g, 'sold', sold.length === 1 ? `Sold ${BY_ID.get(sold[0].product)!.name}` : `Sold ${sold.length} commons and uncommons`, earned);
+  credit(g, earned);
   return null;
 }
 

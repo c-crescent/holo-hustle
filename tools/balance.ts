@@ -29,9 +29,9 @@ function act(g: Game, b: Bot): void {
     }
   }
   if (b.store) {
-    for (const set in g.store.stock) {
+    for (const set in g.store) {
       const afford = Math.floor(g.cash / guidePrice(g, `${set}-pack`));
-      buyPacks(g, set, Math.min(afford, Math.ceil(g.store.stock[set] * b.store)));
+      buyPacks(g, set, Math.min(afford, Math.ceil(g.store[set] * b.store)));
     }
     for (const it of g.items) if (isPack(it.product)) openPack(g, it.id);
     sellBulk(g, spares(g).map(it => it.id));

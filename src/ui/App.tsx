@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import { bulkPrice, buyPacks, guidePrice, isMine, myListings, openPack, sellBulk, spares, type Game, type Item, type Listing } from '../engine/game';
+import { bulkPrice, buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, sellBulk, slots, spares, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
 import { Backup } from './Backup';
 import { Detail, type Selection } from './Detail';
@@ -54,6 +54,7 @@ export function App() {
             <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
           </button>
         ))}</nav>
+        <Reputation g={g} />
         <section class="shelf" aria-label="Your binder">
           <h2>Your binder</h2>
           {g.items.length ? <ul>{binder(g).slice(0, 30).map(it => <li key={it.id}>
@@ -160,13 +161,24 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   </>;
 }
 
+/** The current level, and what the next one takes and brings. */
+function Reputation({ g }: { g: Game }) {
+  const lv = level(g), now = CONFIG.reputation[lv], next = CONFIG.reputation[lv + 1];
+  const share = next ? ((g.sold - now.sold) / (next.sold - now.sold)) * 100 : 100;
+  return <section class="rep" aria-label="Reputation">
+    <p><b>{now.name}</b><span>Level {lv + 1}</span></p>
+    <div class="goal" role="progressbar" aria-label="Progress to the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(share)}><i style={{ width: `${share}%` }} /></div>
+    <small>{next ? `Sell ${money(next.sold - g.sold)} more for ${packsPerWeek(lv + 1)} packs a week and ${next.slots} selling places.` : `${packsPerWeek(lv)} packs a week and ${now.slots} selling places. This is the top level for now.`}</small>
+  </section>;
+}
+
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
-  const { stock, level } = g.store, next = CONFIG.store.levels[level + 1], sets = SETS.filter(s => !set || s.id === set);
+  const sets = SETS.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
     <Heading title="Pack store"><span class="muted">Next delivery in {inDays(168 - (g.hour % 168))}</span></Heading>
     <ul class="store">{sets.map(s => {
-      const product = `${s.id}-pack`, each = guidePrice(g, product), left = stock[s.id] ?? 0, can = Math.min(left, Math.floor(g.cash / each));
+      const product = `${s.id}-pack`, each = guidePrice(g, product), left = g.store[s.id] ?? 0, can = Math.min(left, Math.floor(g.cash / each));
       const buy = (n: number) => act(buyPacks(g, s.id, n), n > 1 ? `Bought ${n} packs.` : 'Bought 1 pack.');
       return <li key={s.id} data-out={left ? undefined : ''}>
         <div class="frame"><Art p={BY_ID.get(product)!} /></div>
@@ -175,7 +187,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{next ? `Reach ${money(next.worth).replace('.00', '')} in cash and cards for bigger deliveries.` : 'You get the biggest deliveries.'}</span>
+    <p class="store-foot"><span class="muted">{packsPerWeek(level(g))} packs a week. Deliveries grow with your reputation.</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }
@@ -218,7 +230,8 @@ function Cards({ g, sel, onPick, onOpen }: { g: Game; sel: Selection | null; onP
 function Selling({ g, sel, onPick }: { g: Game; sel: Selection | null; onPick: Pick }) {
   const mine = myListings(g);
   return <>
-    <Heading title="Selling"><span class="muted">{mine.length} of {CONFIG.listingSlots} places used</span></Heading>
+    <Heading title="Selling"><span class="muted">{mine.length} of {slots(g)} places used</span></Heading>
+    <Reputation g={g} />
     {mine.length ? <ul class="tiles">{mine.map(l => (
       <Tile key={l.id} product={l.product} on={sel?.kind === 'listing' && sel.id === l.id} sub={`Listed ${ago(g.hour - l.listed)}`}
         onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}

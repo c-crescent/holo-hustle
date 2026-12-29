@@ -3,7 +3,7 @@
 import { BY_ID, PRODUCTS, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import {
-  delivery, guidePrice, isMine, myListings, note, recordSale, stranger, type Game, type Item, type Listing, type Refusal,
+  credit, delivery, guidePrice, isMine, myListings, note, recordSale, stranger, type Game, type Item, type Listing, type Refusal,
 } from './game';
 import { between, happens, pick, rand, type HasRng } from './rng';
 
@@ -89,6 +89,7 @@ export function makeOffer(g: Game, listingId: number, cash: number, itemIds: num
     const name = BY_ID.get(l.product)!.name;
     note(g, given.length ? 'traded' : 'bought',
       given.length ? `Traded ${listOf([names(given.map(x => x.product)), cash ? dollars(cash) : ''])} for ${name}` : `Bought ${name}`, -cash);
+    credit(g, given.reduce((sum, x) => sum + guidePrice(g, x.product), 0));
     return { done: true };
   }
 
@@ -168,6 +169,7 @@ export function acceptOffer(g: Game, id: number): Refusal {
   if (mine && o.cards.length) note(g, 'traded', `Traded ${mine} for ${got}`, o.cash);
   else if (mine) note(g, 'sold', `Sold ${mine} to ${o.from}`, o.cash);
   else note(g, 'bought', `Bought ${got} from ${o.from}`, o.cash);
+  if (mine) credit(g, offerValue(g, o));
   return null;
 }
 

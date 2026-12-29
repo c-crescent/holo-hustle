@@ -22,6 +22,8 @@ nav b{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
 .shelf button{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:6px 8px;border-radius:8px;text-align:left}
 .shelf button:hover{background:var(--raised)}.shelf [aria-pressed=true]{background:var(--hover)}
 .shelf b{display:block;overflow:hidden;font-size:15px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}.shelf small{color:var(--soft);font-size:13px}
+.rep{padding:14px 16px;border-radius:12px;background:var(--panel)}.rep p{display:flex;justify-content:space-between;gap:10px}.rep p span,.rep small{color:var(--soft);font-size:14px}.rep .goal{margin:8px 0}.rep small{display:block;line-height:1.35}
+.page .rep{max-width:520px;margin-bottom:14px;background:var(--raised)}
 .legal{padding:0 12px 2px;color:var(--soft);font-size:13px}
 
 main{display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--panel)}
@@ -123,7 +125,7 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
 
 @media(max-width:1180px){
   .app{grid-template-columns:72px minmax(0,1fr)}.app[data-detail]{grid-template-columns:72px minmax(0,1fr) 340px}
-  .shelf,.legal,h1{display:none}.side nav{flex:1}
+  .shelf,.legal,.side .rep,h1{display:none}.side nav{flex:1}
   nav button{position:relative;justify-content:center;padding:0;min-height:52px}nav button span{position:absolute;opacity:0}
   nav b{position:absolute;top:4px;right:4px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--act);color:var(--act-ink);font-size:12px;line-height:20px;text-align:center}
 }
@@ -141,7 +143,7 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
   .detail-head{grid-template-columns:120px minmax(0,1fr);align-items:end}.detail-head .frame{width:100%}.detail h2{font-size:23px}.guide{flex-wrap:wrap;gap:0 8px}
   .player{position:relative;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;margin:0 8px;padding:9px 12px 12px;border-radius:12px;background:var(--hover)}
   .purse b{font-size:16px}.purse span{font-size:12px}.speeds{display:flex;justify-content:center;gap:0}.rates button{min-width:36px}.date{display:none}
-  .goal{position:absolute;inset:auto 12px 4px;height:4px}
+  .player .goal{position:absolute;inset:auto 12px 4px;height:4px;margin:0}
   .pulls{gap:8px}.pulls li{width:calc((100% - 24px)/4)}.toast{bottom:150px}
 }
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.reveal-card,.reveal-card.holo::after{animation:none}}
