@@ -304,3 +304,21 @@ test('an offer for a card also shows in its details', async ({ page }) => {
   await page.getByLabel('Offers for this').getByRole('button', { name: 'Accept' }).click();
   await expect(tab(page, /^Inventory$/)).toBeVisible();
 });
+
+for (const height of [720, 900]) test(`filters stay in place while the lists scroll, ${height} high`, async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 3 Jungle packs' }).click();
+  await page.getByRole('button', { name: 'Open all 3' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  for (const name of ['Inventory', 'Market']) {
+    await tab(page, name).click();
+    await rows(page).last().scrollIntoViewIfNeeded();
+    await expect(rows(page).first()).not.toBeInViewport();
+    await expect(page.getByRole('button', { name: 'All sets' })).toBeInViewport();
+    await expect(page.locator('#search')).toBeInViewport();
+    // A new choice starts the list from the top.
+    await page.getByLabel('Sort by').selectOption('name');
+    await expect(rows(page).first()).toBeInViewport();
+  }
+});

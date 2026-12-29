@@ -136,9 +136,10 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   );
 
   return <>
-    <Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort}>
+    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort}>
       <button class="chip" aria-pressed={afford} onClick={() => setAfford(!afford)}>I can afford</button>
-    </Filters>
+    </Filters></div>
+    <div class="scroll">
     {!words && !rarity && <PackStore g={g} set={set} onOpen={onOpen} />}
     <Heading title={words ? `Results for “${search.trim()}”` : rarity ? `${RARITY[rarity as Rarity]} cards` : 'Online listings'}>
       <button class="fresh" disabled={!waiting} onClick={() => setLoads(n => n + 1)}>{waiting ? `Show ${waiting} new` : 'Up to date'}</button>
@@ -146,6 +147,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
       : <p class="empty">Nothing matches right now. New listings appear all day. {!plain && <button class="link"
         onClick={() => { clear(); setSet(''); setRarity(''); setAfford(false); }}>Clear search and filters</button>}</p>}
+    </div>
   </>;
 }
 
@@ -182,15 +184,15 @@ function History({ g }: { g: Game }) {
   return <>
     <Heading title="History" />
     <Weeks g={g} />
-    {g.log.length ? <ul class="log">{g.log.map((e, i) => (
+    <div class="scroll">{g.log.length ? <ul class="log">{g.log.map((e, i) => (
       <li key={g.log.length - i}><span>{day(e.hour)}</span><span>{e.text}</span><b class={e.cents > 0 ? 'up' : ''}>{e.cents ? (e.cents > 0 ? '+' : '') + money(e.cents) : ''}</b></li>
-    ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}
+    ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}</div>
   </>;
 }
 
 function Settings({ onReset }: { onReset: (won: boolean) => void }) {
   const [asking, setAsking] = useState(false);
-  return <div class="settings">
+  return <div class="scroll"><div class="settings">
     <Heading title="Settings" />
     <section><Backup onRestored={() => onReset(true)} /></section>
     <section>
@@ -205,5 +207,5 @@ function Settings({ onReset }: { onReset: (won: boolean) => void }) {
       <p>Holo Hustle is free and <a href="https://github.com/c-crescent/holo-hustle">open source</a>. It is an unofficial fan game, not affiliated with Nintendo, The Pokémon Company or Wizards of the Coast.</p>
       <p>Card art loads from <a href="https://tcgdex.dev">TCGdex</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>
     </section>
-  </div>;
+  </div></div>;
 }
