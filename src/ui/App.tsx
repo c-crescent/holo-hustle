@@ -203,6 +203,10 @@ function Settings({ onReset }: { onReset: (won: boolean) => void }) {
         : <p class="buttons"><button class="secondary" onClick={() => setAsking(true)}>Start a new game</button></p>}
     </section>
     <section>
+      <h3>Keyboard shortcuts</h3>
+      <p>Space plays or pauses the clock. 1, 2 and 3 set the speed to 1×, 3× and 8×.</p>
+    </section>
+    <section>
       <h3>About</h3>
       <p>Holo Hustle is free and <a href="https://github.com/c-crescent/holo-hustle">open source</a>. It is an unofficial fan game, not affiliated with Nintendo, The Pokémon Company or Wizards of the Coast.</p>
       <p>Card art loads from <a href="https://tcgdex.dev">TCGdex</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>

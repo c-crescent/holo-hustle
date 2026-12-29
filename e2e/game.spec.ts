@@ -222,11 +222,11 @@ test('cards keep their size when details open, and the chosen one stays in view'
   await expect(card).toBeInViewport();
 });
 
-test('the bottom bar shows both money totals and the reputation level', async ({ page }) => {
+test('the bottom bar shows cash, inventory, the goal and the reputation level', async ({ page }) => {
   await page.goto('/');
   const bar = page.getByRole('contentinfo');
   await expect(bar.getByLabel('Reputation')).toHaveText('NewcomerSell $250.00 more for Regular');
-  await expect(bar).toContainText('Cash$100.00Cash and cards$100.00');
+  await expect(bar).toContainText('Cash + inventory / goal$100.00 + $0 / $1,000');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
 
@@ -321,4 +321,31 @@ for (const height of [720, 900]) test(`filters stay in place while the lists scr
     await page.getByLabel('Sort by').selectOption('name');
     await expect(rows(page).first()).toBeInViewport();
   }
+});
+
+test('Space pauses and 1, 2 and 3 set the speed, except while typing', async ({ page }) => {
+  await page.goto('/');
+  const speed = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.keyboard.press('2');
+  await expect(speed('3×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
+  await expect(speed('Play')).toBeVisible();
+  // After a click on a card, Space still means the clock and doesn't press the card again.
+  await rows(page).first().click();
+  await page.keyboard.press('Space');
+  await expect(speed('3×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('3');
+  await expect(speed('8×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.locator('#search').click();
+  await page.keyboard.type('a 1');
+  await expect(page.locator('#search')).toHaveValue('a 1');
+  await expect(speed('Play')).toBeVisible();
+  // Reached with Tab, a button still answers to Space.
+  await page.locator('#search').fill('');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await expect(speed('Play')).toBeVisible();
 });
