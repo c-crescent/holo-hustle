@@ -157,7 +157,12 @@ test('haggle over a listing, and trade a card for it', async ({ page }) => {
   await openWith(page, JSON.stringify(save));
   await page.getByLabel('Sort by').selectOption('high');
   await rows(page).nth(5).click();
+  // Send offer and Back take the exact place of Buy and Make an offer.
+  const spot = async (name: string | RegExp) => page.locator('.detail').getByRole('button', { name }).evaluate(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+  const buyAt = await spot(/^Buy for/), offerAt = await spot('Make an offer');
   await page.getByRole('button', { name: 'Make an offer' }).click();
+  await expect(page.getByRole('button', { name: 'Send offer' })).toBeVisible();
+  expect([await spot('Send offer'), await spot('Back')]).toEqual([buyAt, offerAt]);
   await page.getByLabel('Cash', { exact: true }).fill('0.01');
   await page.getByRole('button', { name: 'Send offer' }).click();
   await expect(page.getByText(/^That’s far too low/)).toBeVisible();
@@ -206,8 +211,6 @@ test('buy packs from the store and open them all', async ({ page }) => {
   await page.getByRole('button', { name: /^Sell the 30 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(tab(page, 'Inventory 3')).toBeVisible();
-  await tab(page, 'Selling').click();
-  await expect(page.getByRole('main').getByLabel('Reputation')).toContainText(/Level 1.*Sell \$2\d\d\.\d\d more for 3 packs of each set a week/);
 });
 
 test('cards keep their size when details open, and the chosen one stays in view', async ({ page }) => {
@@ -227,6 +230,18 @@ test('the bottom bar shows cash, inventory, the goal and the reputation level', 
   await page.goto('/');
   const bar = page.getByRole('contentinfo');
   await expect(bar.getByLabel('Reputation')).toHaveText('NewcomerSell $250.00 more for Regular');
+  // Pointing at the level explains it, and so does a tap.
+  const level = bar.getByLabel('Reputation'), about = level.getByRole('status');
+  await expect(about).toHaveCount(0);
+  await level.hover();
+  await expect(about).toContainText('more to become Regular, with 3 packs of each set a week');
+  await page.locator('#search').hover();
+  await expect(about).toHaveCount(0);
+  await level.getByRole('button').dispatchEvent('click', { pointerType: 'touch' });
+  await expect(about).toBeVisible();
+  await expect(about).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(about).toHaveCount(0);
   await expect(bar).toContainText('Cash + inventory / goal$100.00 + $0 / $1,000');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
@@ -249,6 +264,14 @@ test('list several cards at once, then change their prices together', async ({ p
   await page.getByRole('button', { name: 'Open a pack' }).click();
   await page.getByRole('button', { name: 'Skip to the end' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
+  // The pricing bar opens over the list, so the cards stay where they are.
+  const place = () => rows(page).first().evaluate(e => e.getBoundingClientRect().top);
+  let before = await place();
+  await page.getByRole('button', { name: 'List several' }).click();
+  await expect(page.getByLabel('List several')).toBeVisible();
+  expect(await place()).toBe(before);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  expect(await place()).toBe(before);
   await page.getByRole('button', { name: 'List several' }).click();
   await rows(page).nth(0).click();
   await rows(page).nth(1).click();
@@ -257,7 +280,10 @@ test('list several cards at once, then change their prices together', async ({ p
   await expect(tab(page, 'Selling 2')).toBeVisible();
   await tab(page, 'Selling').click();
   await expect(rows(page).first()).toContainText('% below');
+  before = await place();
   await page.getByRole('button', { name: 'Change several prices' }).click();
+  await expect(page.getByLabel('Reprice several')).toBeVisible();
+  expect(await place()).toBe(before);
   await page.getByRole('button', { name: 'Pick all 2' }).click();
   await page.getByLabel('Price each at').selectOption('110');
   await page.getByRole('button', { name: 'Reprice 2' }).click();
@@ -327,6 +353,20 @@ test('hints follow a new player and stay dismissed', async ({ page }) => {
   await page.reload();
   await expect(rows(page).first()).toBeVisible();
   await expect(page.getByRole('note')).toHaveCount(0);
+});
+
+test('countering an offer leaves the list where it is', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page)), id = save.nextId + 10;
+  save.items = [{ id, product: 'base1-4', condition: 1, cost: 400, arrives: 0 }];
+  save.offers = [{ id: id + 1, item: id, cards: [], cash: 500, limit: 700, from: 'mall_kid7', patience: 3, said: 'Hello.', ends: 999 }];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Offers/).click();
+  const height = () => page.locator('.list .deal').evaluate(e => e.getBoundingClientRect().height), before = await height();
+  await page.getByRole('button', { name: 'Counter' }).click();
+  await expect(page.getByLabel('Cash you want')).toBeVisible();
+  expect(await height()).toBe(before);
 });
 
 test('an offer for a card also shows in its details', async ({ page }) => {

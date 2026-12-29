@@ -57,13 +57,13 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
       <Side g={g} title="You give" products={item ? [item.product] : []} cash={Math.max(0, -o.cash)} />
       <Side g={g} title="You get" products={o.cards} cash={Math.max(0, o.cash)} />
     </div>
-    <p class={gain >= 0 ? 'up' : 'muted'}>{gain === 0 ? 'Even at guide prices' : `${money(Math.abs(gain))} ${gain > 0 ? 'better' : 'worse'} than guide prices`}</p>
+    {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{gain === 0 ? 'Even at guide prices' : `${money(Math.abs(gain))} ${gain > 0 ? 'better' : 'worse'} than guide prices`}</p>
+      : <label class="gain" for={id}><b>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</b></label>}
     {text === null ? <p class="buttons">
       <button class="primary" disabled={short} onClick={() => act(acceptOffer(g, o.id), 'Deal.')}>{short ? 'Not enough cash' : 'Accept'}</button>
       <button class="secondary" onClick={() => setText((Math.abs(o.cash) / 100).toFixed(2))}>Counter</button>
       <button class="secondary" onClick={() => act(declineOffer(g, o.id))}>Decline</button>
     </p> : <form class="price-row counter" onSubmit={ask}>
-      <label for={id}>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</label>
       <input id={id} inputMode="decimal" autocomplete="off" value={text} onInput={e => setText(e.currentTarget.value)} />
       <button class="primary" disabled={cents === null}>Ask</button>
       <button type="button" class="secondary" onClick={() => setText(null)}>Cancel</button>
@@ -71,7 +71,7 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
   </li>;
 }
 
-/** Haggling over a stranger's listing. */
+/** Haggling over a stranger's listing. Its two buttons take the exact place of the two that led here. */
 export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone: () => void; onClose: () => void }) {
   const [text, setText] = useState((Math.round(l.cents * 0.9) / 100).toFixed(2));
   const [picked, setPicked] = useState<number[]>([]);
@@ -84,7 +84,10 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
     act(null);
     if (r.done) { say(`Deal. It arrives in ${inDays(g.items[g.items.length - 1].arrives - g.hour)}.`); onDone(); } else setReply(r);
   };
-  return <form class="action haggle" onSubmit={e => { e.preventDefault(); if (cents !== null) send(cents); }}>
+  return <form class="action" onSubmit={e => { e.preventDefault(); if (cents !== null) send(cents); }}>
+    <button class={reply?.more !== undefined ? 'secondary' : 'primary'} disabled={left <= 0 || cents === null || cents > g.cash || total === 0}>Send offer</button>
+    <button type="button" class="secondary" onClick={onClose}>Back</button>
+    <div class="action haggle">
     <p class="deal-top"><b>{l.seller}</b><Mood left={left} /></p>
     <p class="said" aria-live="polite">{reply ? reply.said : `${describe(taste)}. Pays extra for those.`}</p>
     {left > 0 && <>
@@ -100,9 +103,6 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
       <p class="muted">{cents === null ? 'Enter an amount such as 4.50.' : cents > g.cash ? 'You don’t have that much cash.'
         : `Your offer is worth ${money(total)} at guide prices. They ask ${money(l.cents)}.`}</p>
     </>}
-    <p class="buttons">
-      {left > 0 && <button class={reply?.more !== undefined ? 'secondary' : 'primary'} disabled={cents === null || cents > g.cash || total === 0}>Send offer</button>}
-      <button type="button" class="secondary" onClick={onClose}>Back</button>
-    </p>
+    </div>
   </form>;
 }

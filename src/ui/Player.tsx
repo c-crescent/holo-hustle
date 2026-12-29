@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
 import { netWorth, rank, type Game } from '../engine/game';
 import { clock, fullDay, money } from './format';
@@ -29,7 +29,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [speed, last]);
-  const worth = netWorth(g), goal = worth < CONFIG.goal, { lv, now, next } = rank(g);
+  const worth = netWorth(g), goal = worth < CONFIG.goal;
   return (
     <footer class="player">
       <div class="purse">
@@ -43,7 +43,31 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
         </button>
         <span class="rates">{SPEEDS.map((s, i) => <button key={s} aria-keyshortcuts={`${i + 1}`} title={`Speed ${s}× (${i + 1})`} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}</span>
       </div>
-      <div class="rank" role="group" aria-label="Reputation"><b>{now.name}</b><span>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : `Level ${lv + 1}, the top level for now`}</span></div>
+      <Rank g={g} />
     </footer>
   );
+}
+
+/** The reputation level. Pointing at it, or tapping it, shows what it gives and what the next one brings. */
+function Rank({ g }: { g: Game }) {
+  const { lv, now, next } = rank(g), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current!.contains(e.target as Node)) setOpen(false); };
+    addEventListener('pointerdown', away);
+    addEventListener('keydown', away);
+    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', away); };
+  }, [open]);
+  const mouse = (to: boolean) => (e: PointerEvent) => { if (e.pointerType === 'mouse') setOpen(to); };
+  const gives = (l: typeof now) => `${l.packs} packs of each set a week and ${l.slots} selling places`;
+  return <div class="rank" role="group" aria-label="Reputation" ref={box} onPointerEnter={mouse(true)} onPointerLeave={mouse(false)}>
+    <button aria-expanded={open} onBlur={() => setOpen(false)} onClick={e => { if ((e as unknown as PointerEvent).pointerType !== 'mouse') setOpen(!open); }}>
+      <b>{now.name}</b><span>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : `Level ${lv + 1}, the top level for now`}</span>
+    </button>
+    {open && <div class="about" role="status">
+      <p><b>{now.name}</b> <span>Level {lv + 1}</span></p>
+      <p>You get {gives(now)}.</p>
+      <p>{next ? `Sell ${money(next.sold - g.sold)} more to become ${next.name}, with ${gives(next)}.` : 'This is the top level for now.'}</p>
+    </div>}
+  </div>;
 }

@@ -22,11 +22,11 @@ export function Compare({ g, product, cents, long = false }: { g: Game; product:
   return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At guide' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'}${long ? ' guide' : ''}`}</span>;
 }
 
-export function Tile({ product, on, gone, badge, price, note, sub, compare, onClick }: {
-  product: string; on: boolean; gone?: boolean; badge?: string; price: string; note: ComponentChildren; sub?: string; compare?: ComponentChildren; onClick: () => void;
+export function Tile({ product, on, gone, off, badge, price, note, sub, compare, onClick }: {
+  product: string; on: boolean; gone?: boolean; /** Can’t be picked right now. */ off?: boolean; badge?: string; price: string; note: ComponentChildren; sub?: string; compare?: ComponentChildren; onClick: () => void;
 }) {
   const p = BY_ID.get(product)!;
-  return <li><button class="row" aria-pressed={on} data-gone={gone ? '' : undefined} onClick={onClick}>
+  return <li><button class="row" aria-pressed={on} data-gone={gone || off ? '' : undefined} disabled={off} onClick={onClick}>
     <span class={`frame ${p.rarity}`}><Art p={p} />{(gone || badge) && <em>{gone ? 'Gone' : badge}</em>}</span>
     <b class="name">{p.name}</b>
     <span class="sub">{sub ?? (p.rarity === 'pack' ? 'Sealed pack' : `${p.setName}, ${RARITY[p.rarity].toLowerCase()}`)}</span>

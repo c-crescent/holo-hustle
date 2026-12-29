@@ -49,7 +49,7 @@ const HINTS: Hint[] = [
   { id: 'open', when: g => g.packsOpened === 0 && ready(g).length > 0, title: 'Your first pack is ready',
     text: 'It holds 11 cards. The last one is the rare, and about 1 in 3 is a holo.', go: ['Go to your inventory', 'cards'] },
   { id: 'level', when: g => level(g) > 0, title: 'Your reputation went up',
-    text: 'Everything you sell counts. Each level brings more packs of every set and more selling places. Your level is next to the clock.' },
+    text: 'Everything you sell counts. Each level brings more packs of every set and more selling places. Point at your level in the bottom bar, or tap it, to see what comes next.' },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',
     text: 'Offers have no fee. Accept, decline or ask for more, but people lose patience if you push too far.', go: ['See offers', 'offers'] },
   { id: 'sell', when: g => g.sold === 0 && !myListings(g).length && g.items.some(x => x.arrives <= g.hour && !isPack(x.product)), title: 'Make your first sale',
