@@ -267,8 +267,10 @@ test('list several cards at once, then change their prices together', async ({ p
   // The pricing bar opens over the list, so the cards stay where they are.
   const place = () => rows(page).first().evaluate(e => e.getBoundingClientRect().top);
   let before = await place();
+  const button = (await page.getByRole('button', { name: 'List several' }).boundingBox())!;
   await page.getByRole('button', { name: 'List several' }).click();
-  await expect(page.getByLabel('List several')).toBeVisible();
+  const bar = (await page.getByRole('group', { name: 'List several' }).boundingBox())!;
+  expect(Math.abs(bar.y - button.y)).toBeLessThan(16);   // it opens where the button was
   expect(await place()).toBe(before);
   await page.getByRole('button', { name: 'Cancel' }).click();
   expect(await place()).toBe(before);
@@ -282,7 +284,7 @@ test('list several cards at once, then change their prices together', async ({ p
   await expect(rows(page).first()).toContainText('% below');
   before = await place();
   await page.getByRole('button', { name: 'Change several prices' }).click();
-  await expect(page.getByLabel('Reprice several')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Reprice several' })).toBeVisible();
   expect(await place()).toBe(before);
   await page.getByRole('button', { name: 'Pick all 2' }).click();
   await page.getByLabel('Price each at').selectOption('110');
@@ -345,11 +347,13 @@ test('the hour moves on while the clock runs', async ({ page }) => {
 
 test('hints follow a new player and stay dismissed', async ({ page }) => {
   await page.goto('/');
+  const place = () => page.locator('.store').evaluate(e => e.getBoundingClientRect().top), before = await place();
   await expect(page.getByRole('note')).toContainText('Turn $100 into $1,000');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
   await expect(page.getByRole('note')).toContainText('Your first pack is ready');
   await page.getByRole('button', { name: 'Dismiss this hint' }).click();
   await expect(page.getByRole('note')).toHaveCount(0);
+  expect(await place()).toBe(before);   // hints float, so the page never moves
   await page.reload();
   await expect(rows(page).first()).toBeVisible();
   await expect(page.getByRole('note')).toHaveCount(0);

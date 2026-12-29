@@ -35,8 +35,8 @@ main{position:relative;display:flex;flex-direction:column;overflow:hidden;border
 select{padding-right:10px}
 .range{display:flex;flex:none;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:20px;background:var(--raised);color:var(--soft);font-size:15px}.range:focus-within{outline:2px solid var(--act)}
 .range input{width:52px;height:100%;padding:0;border:0;outline:0;background:none;color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}.range input::placeholder{color:var(--soft)}option,optgroup{background:var(--raised)}
-.tip{position:relative;display:grid;justify-items:start;gap:8px;margin:4px 0 10px;padding:22px 24px;border-radius:12px;background:linear-gradient(100deg,#174a66,#2b3566 60%,#4a2f59)}
-.tip h2{padding-right:40px;font-size:28px;font-weight:800;letter-spacing:-.02em}.tip p{max-width:66ch;color:#dbe6f1}
+.tip{position:absolute;z-index:2;left:16px;right:16px;bottom:16px;display:grid;justify-items:start;gap:6px;max-width:600px;margin:0 auto;padding:16px 60px 16px 20px;border-radius:12px;background:linear-gradient(100deg,#174a66,#2b3566 60%,#4a2f59);box-shadow:0 10px 40px #000c}.page:has(.tip)>.scroll{padding-bottom:210px}.page:has(.tip) .row{scroll-margin-bottom:200px}
+.tip h2{font-size:20px;font-weight:800;letter-spacing:-.02em}.tip p{color:#dbe6f1;font-size:15px}.tip .secondary{min-height:44px;margin-top:4px}
 .heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;min-height:44px;margin:14px 0 6px}
 .heading h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
 .fresh{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border-radius:20px;background:var(--raised);color:var(--soft);font-weight:700;font-size:15px;transition:background .3s,color .3s,box-shadow .3s}.fresh .icon{width:18px;height:18px}
@@ -55,7 +55,8 @@ select{padding-right:10px}
 .name{overflow:hidden;font-weight:700;white-space:nowrap;text-overflow:ellipsis}.row .sub{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cost{display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden;margin-top:6px;font-variant-numeric:tabular-nums}.cost b{font-size:18px;font-weight:800}.note{color:var(--soft);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .compare{color:var(--soft);font-size:13px;font-weight:600}.compare.up{color:#7ee2a8}.trend{margin-left:4px;font-size:10px;font-style:normal;color:var(--soft)}.trend.up{color:#7ee2a8}.trend.down{color:#ff9d8a}
-.together{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;display:grid;gap:10px;max-width:620px;margin:0 auto;padding:16px;border-radius:12px;background:var(--hover);box-shadow:0 10px 40px #000c}.page:has(.together)>.scroll{padding-bottom:210px}.together select{background:var(--panel)}.together .buttons button{padding:0 18px}.together .auto{flex-wrap:nowrap;padding-right:44px}.together .auto select{flex:0 1 auto}.page:has(.together) .row{scroll-margin-bottom:200px}
+.tools{position:relative}.tools:has(.together)>.bulk{visibility:hidden}
+.together{position:absolute;z-index:3;top:-4px;left:-8px;right:-8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px;border-radius:30px;background:var(--hover);box-shadow:0 10px 40px #000c}.together select{background:var(--panel)}.together .primary,.together .secondary{min-height:44px;padding:0 18px}.together .muted{flex:1;white-space:nowrap}.together .close{position:static}
 .weeks{width:100%;margin-bottom:10px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.weeks th{color:var(--soft);font-weight:500;text-align:left}.weeks td,.weeks th{padding:6px 10px 6px 0;vertical-align:top}.page .weeks{max-width:560px}
 .today{background:var(--panel)!important}.today h3{margin-bottom:8px}.today h2{margin-bottom:10px}.today small{display:block;color:var(--soft);font-size:13px}
 .todo li,.sales li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}.sales b{font-variant-numeric:tabular-nums}
@@ -118,7 +119,7 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
 .rank b{font-size:16px;line-height:1.3}.rank span{color:var(--soft);font-size:13px}
 
 .toast{position:fixed;z-index:9;left:50%;bottom:110px;width:max-content;max-width:calc(100vw - 32px);transform:translate(-50%,20px);padding:12px 20px;border-radius:24px;background:var(--ink);color:var(--base);font-weight:600;opacity:0;visibility:hidden;pointer-events:none;transition:transform .2s,opacity .2s}
-#app:has(.together,.about) .toast{bottom:300px}
+#app:has(.tip,.about) .toast{bottom:300px}
 .toast[data-on]{transform:translate(-50%,0);opacity:1;visibility:visible}
 .veil{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:#050608f8}
 .win{display:grid;gap:16px;max-width:440px;padding:32px;border-radius:16px;background:var(--raised)}.win h2{font-size:32px;font-weight:800;letter-spacing:-.02em}
@@ -148,18 +149,19 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
   nav b{top:0;right:calc(50% - 26px)}
   .top{padding:10px 16px}.search{max-width:none}
   .filters{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 12px;scrollbar-width:none}
-  .tip{padding:18px}.tip h2{font-size:24px}.tip p{font-size:15px}
+  .tip{left:8px;right:8px;bottom:8px;padding:12px 58px 12px 14px}.tip h2{font-size:18px}.tip p{font-size:14px}
   .tiles{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));margin:0 -10px;gap:0}.row{padding:10px}
   .detail{grid-area:1/1;z-index:4;align-self:end;max-height:calc(100% - 24px);border-radius:18px 18px 0 0;box-shadow:0 -10px 60px #000}
   .detail-head{grid-template-columns:120px minmax(0,1fr);align-items:end}.detail-head .frame{width:100%}.detail h2{font-size:23px}.guide{flex-wrap:wrap;gap:0 8px}
   .player{grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:0 8px;padding:9px 12px 12px;border-radius:12px;background:var(--hover)}
   .purse p{font-size:16px}.purse span{font-size:12px}.speeds{display:flex;flex-wrap:wrap;gap:2px 0}.rates button{min-width:36px}.date{flex:0 0 100%;font-size:12px}.date b{display:inline-block}
-  .rates{margin:0}.speeds{justify-content:end}.rank{grid-column:1/-1;justify-self:stretch}.rank button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:28px}.together{gap:8px;padding:12px 14px;left:8px;right:8px;bottom:8px;font-size:14px}.together .primary,.together .secondary{min-height:44px}.together .close{top:8px;right:8px}.rank{position:static}.player{position:relative}.about{width:auto;left:0}.rank .about *{font-size:14px}.player{padding-bottom:6px}.rank b,.rank span{font-size:12px}
-  .pulls{gap:8px}.pulls li{width:calc((100% - 24px)/4)}.toast{bottom:172px}#app:has(.together,.about) .toast{bottom:345px}
+  .rates{margin:0}.speeds{justify-content:end}.rank{grid-column:1/-1;justify-self:stretch}.rank button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:28px}.together{border-radius:22px}.together select{flex:1 1 calc(100% - 190px)}.together .muted{order:2;flex:1 1 130px;overflow:hidden;text-overflow:ellipsis;padding-left:8px}.together .secondary{order:3;padding:0 14px;min-height:40px}.rank{position:static}.player{position:relative}.about{width:auto;left:0}.rank .about *{font-size:14px}.player{padding-bottom:6px}.rank b,.rank span{font-size:12px}
+  .pulls{gap:8px}.pulls li{width:calc((100% - 24px)/4)}.toast{bottom:172px}#app:has(.tip,.about) .toast{bottom:345px}
 }
 /* On small screens the whole page scrolls, and only the filters stay. There is no room to keep more. */
 @media(max-width:759px),(max-height:720px){
-  .page{display:block;overflow-y:auto;padding-bottom:24px}.page>.scroll,.page:has(.together)>.scroll{overflow:visible;margin:0;padding:0}.page.list:has(.together){padding-bottom:200px}
+  .page{display:block;overflow-y:auto;padding-bottom:24px}.page>.scroll,.page:has(.tip)>.scroll{overflow:visible;margin:0;padding:0}.page.list:has(.tip){padding-bottom:200px}
+  .tools:has(.together){position:sticky;z-index:3;top:4px}.stuck~.tools:has(.together){top:60px}
   .stuck{position:sticky;z-index:2;top:0;margin:0 -24px;padding:2px 24px 0;background:var(--panel)}
   .row{scroll-margin-top:70px}
 }
