@@ -158,8 +158,8 @@ export const CONFIG = {
     /** What each quality costs, as a base and a share of the guide price, how long it takes, and how often people notice. */
     qualities: [
       { name: 'Rough', base: 200, share: 0.1, days: 4, noticed: 0.5 },
-      { name: 'Good', base: 400, share: 0.25, days: 7, noticed: 0.28 },
-      { name: 'Fine', base: 800, share: 0.45, days: 12, noticed: 0.12 },
+      { name: 'Good', base: 400, share: 0.3, days: 7, noticed: 0.25 },
+      { name: 'Fine', base: 800, share: 0.52, days: 12, noticed: 0.12 },
     ],
     /** What being caught adds to suspicion, plus more for every $10 the card is worth, and what fades each day. */
     suspicion: [14, 1.5] as [number, number], fades: 0.7,
