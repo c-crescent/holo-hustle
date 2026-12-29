@@ -76,7 +76,7 @@ export function App() {
           {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => setSearch('')} onOpen={open} />}
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => setSearch('')} onOpen={open} />}
-          {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel}><Reputation g={g} /></Selling>}
+          {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
           {tab === 'history' && <History g={g} />}
           {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); setSearch(''); setTab('market'); setSeenWin(won); }} />}
         </div>
@@ -152,19 +152,10 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
         onClick={() => setLoads(n => n + 1)}><Icon name="refresh" />Refresh</button>
     </Heading>
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
-      : <p class="empty">{min > max ? 'The lowest price is above the highest.' : 'Nothing matches right now.'} New listings appear all day. {!plain && <button class="link"
+      : <p class="empty">{min > max ? 'The lowest price is above the highest.' : 'Nothing matches right now.'} New listings come in every morning. {!plain && <button class="link"
         onClick={() => { clear(); setSet(''); setRarity(''); setLow(''); setHigh(''); }}>Clear search and filters</button>}</p>}
     </div>
   </>;
-}
-
-/** The current level, and what the next one takes and brings. */
-function Reputation({ g }: { g: Game }) {
-  const { lv, now, next } = rank(g);
-  return <section class="rep" aria-label="Reputation">
-    <p><b>{now.name}</b><span>Level {lv + 1}</span></p>
-    <small>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.packs} packs of each set a week and ${next.slots} selling places.` : `${now.packs} packs of each set a week and ${now.slots} selling places. This is the top level for now.`}</small>
-  </section>;
 }
 
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
