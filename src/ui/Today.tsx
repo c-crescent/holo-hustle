@@ -26,7 +26,7 @@ export function Weeks({ g }: { g: Game }) {
 
 /** Fills the side panel on wide screens while no card is open, so opening one never moves the page. */
 export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; onOpen: (itemIds: number[]) => void }) {
-  const bids = myBids(g), packs = ready(g), sales = g.log.filter(e => e.kind === 'sold').slice(0, 6), left = Object.values(g.store).reduce((a, b) => a + b, 0);
+  const bids = myBids(g), packs = ready(g), sales = g.log.filter(e => e.kind === 'sold' || e.kind === 'case').slice(0, 6), left = Object.values(g.store).reduce((a, b) => a + b, 0);
   return <aside class="detail today" aria-label="Your day">
     <section><h2>Your day</h2>
       <ul class="todo">

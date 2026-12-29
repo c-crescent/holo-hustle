@@ -5,6 +5,7 @@ import { buyPacks, guidePrice, myListings, netWorth, newGame, openPack, reprice,
 import { GOALS } from '../src/engine/goals';
 import { worth } from '../src/engine/grading';
 import { borrow, loanLimit } from '../src/engine/bank';
+import { acceptSeller, counterSeller, fillCase, fitsCase, growCase } from '../src/engine/singles';
 import { addShelf, advertise, type AdKind, counterAsk, setPercent, setRepeat, signLease, takeBox } from '../src/engine/shop';
 
 interface Style {
@@ -12,6 +13,7 @@ interface Style {
   /** Takes boxes home to open: when selling places are free, or always. */
   home?: 'spare' | 'all';
   packs: boolean; everyDays: number;
+  /** Runs the display case, and pays this percentage for cards people bring. */ singles?: number;
   /** Advertises like this whenever nothing else runs. */ ad?: AdKind; /** Borrows all the bank gives, on the first day. */ borrows?: boolean; /** Starting cash, if not $1,000. */ cash?: number;
 }
 const STYLES: Style[] = [
@@ -25,6 +27,9 @@ const STYLES: Style[] = [
   { name: 'both: careful, and opens a box when selling places are free', shop: true, repeat: 3, shelves: 6, haggles: true, home: 'spare', packs: true, everyDays: 1 },
   { name: 'opener: takes a box home whenever that is allowed', shop: true, repeat: 3, home: 'all', packs: true, everyDays: 1 },
   ...(['flyers', 'magazine', 'sale'] as AdKind[]).map((ad): Style => ({ name: `careful, always with: ${ad}`, shop: true, repeat: 3, shelves: 6, haggles: true, ad, packs: true, everyDays: 1 })),
+  { name: 'relaxed with singles, buying at 60%', shop: true, repeat: 1, singles: 60, packs: true, everyDays: 2 },
+  { name: 'careful with singles, buying at 60%', shop: true, repeat: 3, shelves: 6, haggles: true, singles: 60, packs: true, everyDays: 1 },
+  { name: 'careful with singles, buying at 75%', shop: true, repeat: 3, shelves: 6, haggles: true, singles: 75, packs: true, everyDays: 1 },
   { name: 'flyers with empty shelves', shop: true, repeat: 0, ad: 'flyers', packs: true, everyDays: 1 },
   { name: 'relaxed, starting with $400', shop: true, repeat: 1, packs: true, everyDays: 2, cash: 40_000 },
   { name: 'relaxed, starting with $400 and a full loan', shop: true, repeat: 1, borrows: true, packs: true, everyDays: 2, cash: 40_000 },
@@ -34,6 +39,14 @@ const STYLES: Style[] = [
 
 function act(g: Game, s: Style): void {
   if (g.shop) {
+    if (s.singles) {
+      g.shop.counter.buys = s.singles;
+      if (g.shop.counter.places < 60 && g.cash > 40_000 && fitsCase(g).length > 6) growCase(g);
+      for (const x of [...g.shop.counter.sellers]) {
+        const shown = x.cards.slice(0, x.shown).reduce((sum, c) => sum + guidePrice(g, c.product), 0), guess = shown + (x.cards.length - x.shown) * 85;
+        if (x.cash < guess * 0.7) acceptSeller(g, x.id); else counterSeller(g, x.id, Math.round(guess * 0.68));
+      }
+    }
     if (s.ad && !g.shop.ad) advertise(g, s.ad);
     if (s.home) for (const set of Object.keys(g.shop.back))
       while (g.shop.back[set] && g.shop.taken < CONFIG.shop.homeAWeek && (s.home === 'all' || slotsUsed(g) + g.items.length < slots(g) / 2)) takeBox(g, set);
@@ -44,6 +57,7 @@ function act(g: Game, s: Style): void {
   if (s.packs) for (const set of Object.keys(g.store)) buyPacks(g, set, Math.min(g.store[set], Math.floor(g.cash / guidePrice(g, `${set}-pack`))));
   for (const x of [...g.items]) if (BY_ID.get(x.product)!.rarity === 'pack') openPack(g, x.id);
   sellBulk(g, spares(g).map(x => x.id));
+  if (s.singles) fillCase(g);
   for (const x of [...g.items].sort((a, b) => worth(g, b) - worth(g, a))) if (x.arrives <= g.hour) sell(g, x.id, worth(g, x));
   for (const l of myListings(g)) if (g.hour - l.listed > 240) reprice(g, l.id, Math.round(worth(g, l) * 0.92));
 }

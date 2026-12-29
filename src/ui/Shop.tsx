@@ -3,12 +3,15 @@ import { graceLeft, loanLimit, overdue, payOverdue } from '../engine/bank';
 import { BY_ID, SETS } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, type Game } from '../engine/game';
+import { worth } from '../engine/grading';
 import {
   acceptAsk, addShelf, boxesAWeek, counterAsk, declineAsk, endLease, guideFor, isOpen, order, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, signLease, takeBox, wholesale,
   AD_KINDS, advertise, bills, lastDays, needs, orderAll, profit, setAllPercents, total, type Ask, type Kind, type Need, type Tally, type Shop as TheShop,
 } from '../engine/shop';
 import { Art } from './Art';
 import { Bank } from './Bank';
+import { Case, SellerCard } from './Case';
+import type { Selection } from './Detail';
 import { Floor } from './Floor';
 import { clock, inDays, money, parseMoney, timeLeft } from './format';
 import { act } from './store';
@@ -17,28 +20,29 @@ import { useKept } from './view';
 
 const S = CONFIG.shop;
 const PERCENTS = [80, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150];
-const PARTS = { shelves: 'Shelves', stock: 'Stock', offers: 'Offers', results: 'Results', lease: 'Manage' } as const;
+const PARTS = { shelves: 'Shelves', stock: 'Stock', case: 'Case', offers: 'Offers', results: 'Results', lease: 'Manage' } as const;
 type Part = keyof typeof PARTS;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function Shop({ g, speed }: { g: Game; speed: number }) {
+export function Shop({ g, speed, sel, onPick }: { g: Game; speed: number; sel: Selection | null; onPick: (x: Selection | null) => void }) {
   const s = g.shop, [part, setPart] = useKept<Part>('shop.part', 'stock', Object.keys(PARTS)), [chosen, choose] = useState<number | null>(null);
   const toShelf = (i: number) => { choose(i); setPart('shelves'); };
   if (!s) return <Pitch g={g} onSigned={() => setPart('stock')} />;
-  const open = isOpen(g);
+  const open = isOpen(g), waiting = s.asks.length + s.counter.sellers.length;
   return <>
     <Heading title="Your shop">
       <span class="muted"><b class={open ? 'up' : ''}>{s.owes ? 'Closed until the rent is paid' : open ? 'Open' : 'Closed'}</b>{!s.owes && (open ? ` until ${clock(s.closes)}` : `, opens at ${clock(s.opens)}`)}</span>
     </Heading>
-    <Floor g={g} s={s} speed={speed} chosen={part === 'shelves' ? chosen : null} onShelf={toShelf} />
+    <Floor g={g} s={s} speed={speed} chosen={part === 'shelves' ? chosen : null} onShelf={toShelf} onCase={() => setPart('case')} />
     <Day s={s} g={g} />
     <Notice g={g} s={s} onPart={setPart} onShelf={toShelf} />
     <div class="seg parts" role="group" aria-label="Parts of your shop">{(Object.keys(PARTS) as Part[]).map(id => (
-      <button key={id} aria-pressed={part === id} onClick={() => { choose(null); setPart(id); }}>{PARTS[id]}{id === 'offers' && s.asks.length > 0 && <> <b>{s.asks.length}</b></>}</button>
+      <button key={id} aria-pressed={part === id} onClick={() => { choose(null); setPart(id); }}>{PARTS[id]}{id === 'offers' && waiting > 0 && <> <b>{waiting}</b></>}</button>
     ))}</div>
     <div class="scroll" key={part}>
       {part === 'shelves' && <Shelves g={g} s={s} chosen={chosen} />}
       {part === 'stock' && <Stock g={g} s={s} />}
+      {part === 'case' && <Case g={g} s={s} sel={sel} onPick={onPick} />}
       {part === 'offers' && <Asks g={g} s={s} />}
       {part === 'results' && <Results s={s} />}
       {part === 'lease' && <Lease g={g} s={s} />}
@@ -87,7 +91,7 @@ function Notice({ g, s, onPart, onShelf }: { g: Game; s: TheShop; onPart: (p: Pa
   const says = (x: Need): string => {
     if (x.kind === 'owed') return `You owe ${money(overdue(g))}. You go bankrupt in ${inDays(graceLeft(g) ?? 0)}.`;
     if (x.kind === 'rent') return `Bills of ${money(bills(g, 72))} are due within 3 days, and you’re ${money(bills(g, 72) - g.cash)} short.`;
-    if (x.kind === 'asks') return s.asks.length === 1 ? 'Someone made you an offer for a box.' : `${s.asks.length} people made you offers for boxes.`;
+    if (x.kind === 'asks') return s.asks.length + s.counter.sellers.length === 1 ? 'Someone is waiting to make a deal.' : `${s.asks.length + s.counter.sellers.length} people are waiting to make a deal.`;
     return x.kind === 'empty' ? `Shelf ${x.shelf + 1} is empty, and no ${name(x.set)} boxes are on the way.` : `Shelf ${x.shelf + 1} will be empty soon, and no ${name(x.set)} boxes are on the way.`;
   };
   const button = (label: string, go: () => void, off = false) => <button class="chip" disabled={off} onClick={go}>{label}</button>;
@@ -120,7 +124,7 @@ function Results({ s }: { s: TheShop }) {
     </table><p class="muted">{why}</p></section>
     <section><h3>What sold</h3>{items.length ? <table class="sums">
       <thead><tr><td /><th scope="col">Sold</th><th scope="col">Too expensive</th></tr></thead>
-      <tbody>{items.map(([key, x]) => { const [set, kind] = key.split(' '); return <tr key={key}><th scope="row">{SETS.find(o => o.id === set)?.name} {kind === 'box' ? 'boxes' : 'packs'}</th><td>{x.sold}</td><td>{x.dear}</td></tr>; })}</tbody>
+      <tbody>{items.map(([key, x]) => { const [set, kind] = key.split(' '); return <tr key={key}><th scope="row">{set === 'single' ? 'Single cards' : `${SETS.find(o => o.id === set)?.name} ${kind === 'box' ? 'boxes' : 'packs'}`}</th><td>{x.sold}</td><td>{x.dear}</td></tr>; })}</tbody>
     </table> : <p class="muted">Nothing yet.</p>}
       <h3>Sales each day</h3>
       <ol class="bars" aria-label="Sales on each of the last days">{s.days.map((d, i) => { const label = `${i === s.days.length - 1 ? 'Last day' : `${s.days.length - 1 - i} ${s.days.length - 2 - i ? 'days' : 'day'} earlier`}: ${money(d.sales)} from ${plural(d.buyers, 'customer')}`;
@@ -174,20 +178,21 @@ function Stock({ g, s }: { g: Game; s: TheShop }) {
 }
 
 function Asks({ g, s }: { g: Game; s: TheShop }) {
-  return s.asks.length ? <ul class="deals">{[...s.asks].reverse().map(a => <AskCard key={a.id} g={g} a={a} s={s} />)}</ul>
-    : <p class="empty">Nobody is waiting. Someone who wants a whole box but finds it too expensive may leave you an offer. For that, put boxes on a shelf.</p>;
+  return s.asks.length + s.counter.sellers.length ? <ul class="deals">{[...s.counter.sellers].reverse().map(x => <SellerCard key={x.id} g={g} x={x} />)}{[...s.asks].reverse().map(a => <AskCard key={a.id} g={g} a={a} s={s} />)}</ul>
+    : <p class="empty">Nobody is waiting. People come here with good cards or whole collections to sell, and to haggle over boxes and expensive singles.</p>;
 }
 
 function AskCard({ g, a, s }: { g: Game; a: Ask; s: TheShop }) {
   const [text, setText] = useState<string | null>(null), id = useId(), cents = text === null ? null : parseMoney(text), set = SETS.find(o => o.id === a.set)!.name;
-  const has = s.back[a.set] > 0 || s.shelves.some(x => x.set === a.set && x.kind === 'box' && x.left > 0), gain = a.cash - wholesale(g, a.set);
+  const item = s.counter.cards.find(x => x.id === a.item), cost = item ? item.cost : wholesale(g, a.set);
+  const has = a.item !== undefined ? !!item : s.back[a.set] > 0 || s.shelves.some(x => x.set === a.set && x.kind === 'box' && x.left > 0), gain = a.cash - cost;
   return <li class="deal">
     <p class="deal-top"><b>{a.from}</b><span class="muted">Leaves in {timeLeft(a.ends - g.hour)}</span></p>
     <p class="said">{a.said}</p>
-    <p><b class="cash">{money(a.cash)}</b> <span class="muted">for a box of {set}, guide {money(guideFor(g, a.set, 'box'))}</span></p>
-    {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{money(Math.abs(gain))} {gain >= 0 ? 'more' : 'less'} than a box costs you</p> : <label class="gain" for={id}><b>Cash you want</b></label>}
+    <p><b class="cash">{money(a.cash)}</b> <span class="muted">for {item ? `${BY_ID.get(item.product)!.name}${item.grade ? `, grade ${item.grade}` : ''}` : `a box of ${set}`}, guide {money(item ? worth(g, item) : guideFor(g, a.set, 'box'))}</span></p>
+    {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{money(Math.abs(gain))} {gain >= 0 ? 'more' : 'less'} than {item ? 'you paid' : 'a box costs you'}</p> : <label class="gain" for={id}><b>Cash you want</b></label>}
     {text === null ? <p class="buttons">
-      <button class="primary" disabled={!has} onClick={() => act(acceptAsk(g, a.id), 'Deal.')}>{has ? 'Accept' : 'No box left'}</button>
+      <button class="primary" disabled={!has} onClick={() => act(acceptAsk(g, a.id), 'Deal.')}>{has ? 'Accept' : 'Sold already'}</button>
       <button class="secondary" disabled={!has} onClick={() => setText((a.cash / 100).toFixed(2))}>Counter</button>
       <button class="secondary" onClick={() => act(declineAsk(g, a.id))}>Decline</button>
     </p> : <form class="price-row counter" onSubmit={e => {

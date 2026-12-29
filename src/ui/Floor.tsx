@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { SETS } from '../engine/catalog';
 import type { Game } from '../engine/game';
-import { isOpen, room, type Outcome, type Shop, type Visit } from '../engine/shop';
+import { CASE, isOpen, room, type Outcome, type Shop, type Visit } from '../engine/shop';
 import { PACK } from './Art';
 import { money } from './format';
 
@@ -10,17 +10,21 @@ const WIDTH = 800, HEIGHT = 312, SHELF = 156, DOOR: Point = [690, HEIGHT + 24];
 /** Where each shelf stands: three along the back wall, then three in the middle. */
 const PLACES: Point[] = [[160, 22], [344, 22], [528, 22], [160, 136], [344, 136], [528, 136]];
 const CLOTHES = ['#e58a6f', '#6fb7e5', '#a58be0', '#e0c46a', '#7fcf9d', '#e08fb8', '#9fb0c4'], HAIR = ['#2d221c', '#6b4427', '#c79a56', '#191b22', '#8d3f25'];
-const MOST = 8;
+const MOST = 8, PAY = 138;
 
 const says = (v: Visit): string => ({ bought: `+${money(v.cents)}`, dear: 'Pricey', empty: 'None left', asked: 'Offer?' } as Record<Outcome, string>)[v.outcome];
 
 /** The way through the shop: in at the door, along the aisles to the shelf, to the counter when buying, and out. */
 function route(v: Visit, spot: number): Point[] {
+  if (v.shelf === CASE) {
+    const front = 262, stand: Point = [150, 106 + spot * 34];
+    return [DOOR, [690, front], [160, front], stand, [PAY, 172], [160, front], [690, front], DOOR];
+  }
   const at = PLACES[v.shelf] ?? PLACES[0], back = at[1] < 100, spread = (spot - 1) * 50;
   const stand: Point = [at[0] + SHELF / 2 + spread, at[1] + 78], aisle = 726 + (v.id % 3) * 14, front = 254 + (v.id % 3) * 9;
   const way: Point[] = back ? [DOOR, [aisle, front], [aisle, stand[1]], stand] : [DOOR, [690, front], [stand[0], front], stand];
   if (v.outcome !== 'bought' && v.outcome !== 'asked') return [...way, ...way.slice(0, -1).reverse()];
-  return [...way, ...(back ? [[126, stand[1]] as Point] : [[stand[0], front] as Point, [126, front] as Point]), [118, 172], [122, front], [690, front], DOOR];
+  return [...way, ...(back ? [[146, stand[1]] as Point] : [[stand[0], front] as Point, [146, front] as Point]), [PAY, 172], [PAY + 4, front], [690, front], DOOR];
 }
 
 /** One customer. The browser moves them, so the page itself has nothing to redraw. */
@@ -29,7 +33,7 @@ function Person({ v, spot, speed, onGone }: { v: Visit; /** Where they stand at 
   useLayoutEffect(() => {
     const way = route(v, spot), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
     // People stop at the shelf, and at the counter if they go there. Stops count as extra distance.
-    const stops: number[] = way.map((_, i) => i === 3 ? 260 : i > 3 && way[i][0] === 118 ? 160 : 0);
+    const stops: number[] = way.map((_, i) => i === 3 ? 260 : i > 3 && way[i][0] === PAY ? 160 : 0);
     const walk = way.slice(1).map((p, i) => Math.hypot(p[0] - way[i][0], p[1] - way[i][1]));
     const all = walk.reduce((a, b) => a + b, 0) + stops.reduce((a, b) => a + b, 0), place: Keyframe[] = [], angle: Keyframe[] = [];
     let gone = 0, shelf = 0;
@@ -39,7 +43,7 @@ function Person({ v, spot, speed, onGone }: { v: Visit; /** Where they stand at 
       if (i === 3) shelf = gone / all;
       place.push({ transform, offset: Math.min(1, gone / all) });
       if (stops[i]) {
-        const facing = i === 3 ? 'rotate(0deg)' : 'rotate(-90deg)';
+        const facing = i === 3 && v.shelf !== CASE ? 'rotate(0deg)' : 'rotate(-90deg)';
         angle.push({ transform: before, offset: gone / all }, { transform: facing, offset: Math.min(1, gone / all + 0.02) });
         gone += stops[i];
         place.push({ transform, offset: Math.min(1, gone / all) });
@@ -68,7 +72,7 @@ function Person({ v, spot, speed, onGone }: { v: Visit; /** Where they stand at 
 }
 
 /** The shop seen from above. */
-export function Floor({ g, s, speed, chosen, onShelf }: { g: Game; s: Shop; speed: number; chosen: number | null; onShelf: (i: number) => void }) {
+export function Floor({ g, s, speed, chosen, onShelf, onCase }: { g: Game; s: Shop; speed: number; chosen: number | null; onShelf: (i: number) => void; onCase: () => void }) {
   const inside = useRef<{ v: Visit; spot: number }[]>([]), newest = useRef(s.visits.at(-1)?.id ?? 0), [, redraw] = useReducer((n: number) => n + 1, 0), open = isOpen(g);
   useEffect(() => {
     const came = s.visits.filter(v => v.id > newest.current);
@@ -90,6 +94,10 @@ export function Floor({ g, s, speed, chosen, onShelf }: { g: Game; s: Shop; spee
     <g><rect x="38" y="92" width="52" height="150" rx="8" fill="#7a5a3f" /><rect x="43" y="97" width="42" height="140" rx="5" fill="#8f6c4d" />
       <rect x="50" y="154" width="28" height="24" rx="4" fill="#20242b" /><rect x="54" y="158" width="20" height="8" rx="2" fill={open ? '#6cd0ff' : '#3a424d'} />
       <rect x="50" y="108" width="26" height="34" rx="3" fill="#cfe6f2" opacity=".5" /></g>
+    <g class="stand" role="button" tabIndex={0} aria-label={`Display case, ${s.counter.cards.length} cards`} onClick={onCase} onKeyDown={e => { if (e.key === 'Enter') onCase(); }}><title>Display case, {s.counter.cards.length} cards</title>
+      <rect class="edge" x="92" y="96" width="26" height="142" rx="4" fill="#20303a" />
+      {Array.from({ length: Math.min(20, Math.ceil((s.counter.cards.length / s.counter.places) * 20)) }, (_, k) => <rect key={k} x={96 + (k % 2) * 10} y={101 + Math.floor(k / 2) * 13.4} width="8" height="11" rx="1.5" fill={['#f0c95a', '#8fc7e8', '#e59a7c', '#9fd6a8'][k % 4]} />)}
+      <rect x="92" y="96" width="26" height="142" rx="4" fill="#cfeeff" opacity=".16" /></g>
     {open && <g transform="translate(24 166) rotate(90)"><ellipse rx="15" ry="9" fill="#f4f6f8" /><circle r="8" fill="#4a2f22" /></g>}
     {s.shelves.map((x, i) => {
       const [left, top] = PLACES[i], full = x.left / room(x.kind), n = x.kind === 'box' ? 4 : 12, shown = Math.ceil(full * n), step = (SHELF - 16) / n;

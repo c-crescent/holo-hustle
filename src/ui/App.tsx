@@ -55,7 +55,7 @@ export function App() {
   const shop = !!g.shop || canLease(g);
   const tabs: [Tab, string, IconName, number?][] = [
     ['market', 'Market', 'market'], ['auctions', 'Auctions', 'gavel', myBids(g).length], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
-    ['selling', 'Selling', 'tag', slotsUsed(g)], ...(shop ? [['shop', 'Shop', 'shop', g.shop?.asks.length] as [Tab, string, IconName, number?]] : []), ['progress', 'Progress', 'flag'], ['settings', 'Settings', 'gear'],
+    ['selling', 'Selling', 'tag', slotsUsed(g)], ...(shop ? [['shop', 'Shop', 'shop', g.shop && g.shop.asks.length + g.shop.counter.sellers.length] as [Tab, string, IconName, number?]] : []), ['progress', 'Progress', 'flag'], ['settings', 'Settings', 'gear'],
   ];
 
   return <>
@@ -92,7 +92,7 @@ export function App() {
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
-          {tab === 'shop' && <Shop g={g} speed={speed} />}
+          {tab === 'shop' && <Shop g={g} speed={speed} sel={sel} onPick={setSel} />}
           {tab === 'progress' && <Progress g={g} onFind={name => { searchMarket(name); setTab('market'); }} onSettings={shop ? () => setTab('settings') : undefined} />}
           {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); setSeenFortune(won); setSeenBroke(store.game.bankruptAt); }} />}
         </div>

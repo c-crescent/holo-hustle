@@ -695,3 +695,31 @@ test('the bottom bar keeps its height when the next goal is $10,000', async ({ p
   await openRich(page);
   expect((await page.locator('.player').boundingBox())!.height).toBe(before);
 });
+
+test('sell single cards from the case, and buy a collection', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  const save = JSON.parse(await stored(page));
+  save.items = ['base1-4', 'base1-10', 'base1-58'].map((product, i) => ({ id: save.nextId + i, product, condition: 0.7, cost: 100, arrives: 0 }));
+  save.nextId += 10;
+  save.shop.counter.sellers = [{ id: save.nextId++, from: 'mall_kid7', cards: Array.from({ length: 30 }, () => ({ product: 'base1-58', condition: 0.5 })), shown: 5, cash: 1500, limit: 1200, patience: 3, said: 'Want them all?', ends: save.hour + 40 }];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  const part = (name: RegExp) => page.locator('.parts').getByRole('button', { name });
+  await part(/^Case/).click();
+  await page.getByRole('button', { name: 'Fill the case' }).click();
+  await expect(page.locator('.list .row')).toHaveCount(2);
+  await page.getByLabel('$20 and up').selectOption('130');
+  await expect(page.locator('.list .row').first()).toContainText('130%');
+  await page.locator('.list .row').first().click();
+  await page.getByRole('button', { name: 'Take it out of the case' }).click();
+  await page.getByRole('button', { name: /^Put it in your shop for/ }).click();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await part(/^Offers/).click();
+  await expect(page.getByText('+25')).toBeVisible();
+  await page.getByRole('button', { name: 'Counter' }).click();
+  await page.getByLabel('What you’d pay').fill('13');
+  await page.getByRole('button', { name: 'Offer', exact: true }).click();
+  await expect(tab(page, /^Inventory 31$/)).toBeVisible();
+});
