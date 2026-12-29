@@ -55,7 +55,7 @@ interface Hint { id: string; when: (g: Game, speed: number) => boolean; title: s
 /** Shown one at a time, at the moment each one helps. The first that fits wins. */
 const HINTS: Hint[] = [
   { id: 'start', when: g => g.log.length === 0, title: 'Turn $100 into $1,000',
-    text: 'Buy a pack from the local game shop and open it. Packs pay off on average, though not every time. You can also buy cards priced below their guide price and sell them for more.', go: ['See the shop', 'market'] },
+    text: 'Buy a pack from the local game shop and open it. Packs pay off on average, though not every time. You can also buy cards priced below their market price and sell them for more.', go: ['See the shop', 'market'] },
   { id: 'open', when: g => g.packsOpened === 0 && ready(g).length > 0, title: 'Your first pack is ready',
     text: 'It holds 11 cards. The last one is the rare, and about 1 in 3 is a holo.', go: ['Go to your inventory', 'cards'] },
   { id: 'level', when: g => level(g) > 0, title: 'Your reputation went up',
@@ -81,9 +81,9 @@ const HINTS: Hint[] = [
   { id: 'stock', when: g => !!g.shop && !g.shop.orders.length && !g.shop.shelves.some(x => x.left) && !Object.values(g.shop.back).some(Boolean), title: 'Your shelves are empty',
     text: 'Order a box of each set under Stock, and choose a weekly order so the shop keeps going by itself.', go: ['Go to your shop', 'shop'] },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',
-    text: 'Offers have no fee. Accept, decline or ask for more, but people lose patience if you push too far.', go: ['See offers', 'offers'] },
+    text: 'Offers have no fee. Accept, decline or ask for more, but people lose patience if you push too far. Auto-buy and auto-sell can settle small ones for you.', go: ['See offers', 'offers'] },
   { id: 'sell', when: g => g.sold === 0 && !myListings(g).length && g.items.some(x => x.arrives <= g.hour && !isPack(x.product)), title: 'Make your first sale',
-    text: 'Commons and uncommons can be sold together at once. A rare earns more if you list it near its guide price and wait. Listings cost a 10% fee when they sell.', go: ['Go to your inventory', 'cards'] },
+    text: 'Commons and uncommons can be sold together at once. A rare earns more if you list it near its market price and wait. Listings cost a 10% fee when they sell.', go: ['Go to your inventory', 'cards'] },
   { id: 'play', when: (g, speed) => speed === 0 && g.sold === 0 && (myListings(g).length > 0 || g.items.some(x => x.arrives > g.hour)), title: 'Press play to let the days pass',
     text: 'Buyers and the post only move while the clock runs. You can pause at any time.' },
 ];

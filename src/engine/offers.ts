@@ -1,5 +1,6 @@
 // Deals made person to person: your offers on listings, and strangers' offers to you.
 // They carry no fee, and cards can change hands instead of cash.
+import { nextPayment, overdue } from './bank';
 import { LOVED, BY_ID, out, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import {
@@ -125,10 +126,17 @@ export function strangers(g: Game): void {
 function add(g: Game, o: Offer): void {
   g.offers.push(o);
   const item = offerItem(g, o);
-  if (!item || !g.autoAccept || item.copy !== undefined) return;
-  const guide = worth(g, item);
-  if (guide < C.offers.big && offerValue(g, o) >= (guide * g.autoAccept) / 100) acceptOffer(g, o.id);
+  if (item) {
+    // Swaps are neither a purchase nor a sale, so they wait for the player.
+    const guide = worth(g, item);
+    if (g.autoSell && !o.cards.length && item.copy === undefined && guide < C.offers.big && o.cash >= (guide * g.autoSell) / 100) acceptOffer(g, o.id);
+  } else {
+    const guide = offerValue(g, o) - o.cash;
+    if (g.autoBuy && guide < C.offers.big && -o.cash <= (guide * g.autoBuy) / 100 && g.cash + o.cash >= bills(g)) acceptOffer(g, o.id);
+  }
 }
+/** What is overdue, and the next rent and loan payment. Auto-buy leaves this much alone. */
+export const bills = (g: Game) => overdue(g) + nextPayment(g) + (g.shop ? C.shop.rent : 0);
 
 const someone = (g: Game) => ({ id: g.nextId++, from: stranger(g), patience: C.offers.patience, ends: g.hour + 24 * C.offers.days });
 

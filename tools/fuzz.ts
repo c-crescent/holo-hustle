@@ -36,7 +36,7 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
     buy: () => G.buy(g, one(g.listings)?.id ?? -1), packs: () => G.buyPacks(g, set(), int(0, 9)),
     open: () => { for (const x of g.items.filter(o => o.product.endsWith('-pack')).slice(0, int(1, 20))) G.openPack(g, x.id); },
     sell: () => { const x = one(g.items); return G.sell(g, x?.id ?? -1, near(x?.product)); }, sellMany: () => G.sellMany(g, g.items.filter(() => rnd() < 0.1).map(x => x.id), int(50, 130)),
-    bulk: () => G.sellBulk(g, G.spares(g).map(x => x.id)), keep: () => { g.keepOne = !g.keepOne; }, auto: () => { g.autoAccept = one([0, 70, 90, 100])!; },
+    bulk: () => G.sellBulk(g, G.spares(g).map(x => x.id)), keep: () => { g.keepOne = !g.keepOne; }, auto: () => { g.autoSell = one([0, 80, 90, 100])!; g.autoBuy = one([0, 80, 100])!; },
     reprice: () => G.reprice(g, one(G.myListings(g))?.id ?? -1, cents()), repriceMany: () => G.repriceMany(g, G.myListings(g).map(l => l.id), int(50, 130)), down: () => G.takeDown(g, one(G.myListings(g))?.id ?? -1),
     offer: () => { const l = one(g.listings); if (l) O.makeOffer(g, l.id, Math.min(g.cash, int(0, l.cents)), rnd() < 0.5 ? [...new Set([item(), item()])].filter(i => i > 0) : []); },
     accept: () => O.acceptOffer(g, one(g.offers)?.id ?? -1), decline: () => O.declineOffer(g, one(g.offers)?.id ?? -1), counter: () => { const o = one(g.offers); if (o) O.counterOffer(g, o.id, o.cash + int(-500, 1500)); },

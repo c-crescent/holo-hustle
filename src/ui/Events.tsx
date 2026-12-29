@@ -67,7 +67,7 @@ function Person({ g, r, onFind }: { g: Game; r: Regular; onFind: (name: string) 
     <p class="deal-top"><b>{r.name}</b><span class="mood"><i aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <u key={n} data-on={n <= hearts ? '' : undefined} />)}</i>{['New here', 'New here', 'Comes by', 'Likes it here', 'Good friend', 'Best customer'][hearts]}</span></p>
     <p class="muted">{describe(r.taste)}. {r.visits === 1 ? '1 visit' : `${r.visits} visits`}.</p>
     {p && r.wish && <div class="wish"><span class={`frame ${p.rarity}`}><Art p={p} /></span>
-      <p><b>Looking for {p.name}</b><span class="muted">{p.setName}. Pays {money(r.wish.cents)}, guide {money(guidePrice(g, p.id))}. {inDays(r.wish.ends - g.hour)} left.</span></p>
+      <p><b>Looking for {p.name}</b><span class="muted">{p.setName}. Pays {money(r.wish.cents)}, market {money(guidePrice(g, p.id))}. {inDays(r.wish.ends - g.hour)} left.</span></p>
       {item ? <button class="primary" onClick={() => { const says = `Sold to ${r.name} for ${money(r.wish!.cents)}.`; act(grant(g, r.id), says); }}>Sell yours</button>
         : <button class="secondary" onClick={() => onFind(p.name)}>Look for one</button>}</div>}
   </li>;

@@ -172,7 +172,7 @@ test('haggle over a listing, and trade a card for it', async ({ page }) => {
   await page.getByRole('button', { name: 'Send offer' }).click();
   await expect(page.getByText(/^That’s far too low/)).toBeVisible();
   await page.getByLabel('Cash', { exact: true }).fill('5');
-  await page.getByRole('button', { name: /^Charizard, guide/ }).click();
+  await page.getByRole('button', { name: /^Charizard, market/ }).click();
   await page.getByRole('button', { name: 'Send offer' }).click();
   await expect(page.getByText('In the post.')).toBeVisible();
   await page.getByRole('button', { name: 'Close details' }).click();
@@ -920,4 +920,20 @@ test('a graded card is in a slab with its company’s own label, and takes the s
   expect(new Set(sizes).size).toBe(1);
   await rows(page).filter({ hasText: 'Pocket Slabs' }).click();
   await expect(page.locator('.detail').getByRole('img', { name: 'Grade 9, Pocket Slabs' })).toBeVisible();
+});
+
+test('auto-buy and auto-sell are set on the Offers page and kept, and the game says market instead of guide', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Market', 'Inventory', 'Progress', 'Offers']) {
+    await tab(page, new RegExp(`^${name}`)).click();
+    expect(await page.locator('body').innerText()).not.toMatch(/guide/i);
+  }
+  const buy = page.getByLabel('Auto-buy at'), sell = page.getByLabel('Auto-sell at');
+  await expect(buy).toHaveValue('0');
+  await buy.selectOption('≤ 85%');
+  await sell.selectOption('≥ 110%');
+  await page.reload();
+  await tab(page, /^Offers/).click();
+  await expect(buy).toHaveValue('85');
+  await expect(sell).toHaveValue('110');
 });

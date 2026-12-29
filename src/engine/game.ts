@@ -89,8 +89,9 @@ export interface Game extends HasRng {
   sold: number;
   /** How much haggling each seller will still put up with, once you have made them an offer. */
   patience: Record<number, number>;
-  /** Accept small offers worth at least this percentage of the guide price. 0 is never. */
-  autoAccept: number;
+  /** Take small cash offers by themselves: buy at up to, and sell from, this percentage of the guide price. 0 is off. */
+  autoBuy: number;
+  autoSell: number;
 }
 
 const PLAYER = 'You';
@@ -147,7 +148,7 @@ export const weekly = (g: Game, lv = level(g)): Record<string, number> => Object
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
-    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], auctions: [], patience: {}, autoAccept: 0,
+    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], auctions: [], patience: {}, autoBuy: 0, autoSell: 0,
     store: {}, sold: 0, goals: {}, keepOne: false,
   };
   g.store = weekly(g);
