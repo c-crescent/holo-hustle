@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
-import { newGame, step, type Game, type Refusal } from '../engine/game';
+import { level, newGame, packsPerWeek, slots, step, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
 
 const KEY = 'holo-hustle:save', DAMAGED = 'holo-hustle:damaged-save';
@@ -36,7 +36,7 @@ addEventListener('storage', e => {
   changed();
 });
 export function playHere() {
-  store.game = load().game; store.elsewhere = false;
+  store.game = load().game; store.elsewhere = false; levelSeen = level(store.game);
   save(); changed();
 }
 
@@ -45,7 +45,7 @@ export const backupText = () => serialize(store.game);
 export function useBackup(text: string): boolean {
   const game = restore(text);
   if (!game) return false;
-  store.game = game; store.speed = 0;
+  store.game = game; store.speed = 0; levelSeen = level(store.game);
   save(); changed();
   return true;
 }
@@ -74,15 +74,24 @@ export function say(message: string) {
 
 if (store.message) say(store.message);   // starts the timer for a message from loading
 
+let levelSeen = level(store.game);
+/** Celebrates a new reputation level, whichever way it was earned. */
+function announce() {
+  const now = level(store.game);
+  if (now > levelSeen) say(`Reputation level ${now + 1}! ${packsPerWeek(now)} packs a week and ${slots(store.game)} selling places.`);
+  levelSeen = now;
+}
+
 /** Runs a player action, shows why if it was refused, and saves. Returns true if it worked. */
 export function act(result: Refusal, done?: string): boolean {
   if (result ?? done) say((result ?? done)!);
+  announce();
   save(); changed();
   return result === null;
 }
 
 export function setSpeed(speed: number) { store.speed = speed; changed(); }
-export function restart() { store.game = newGame(freshSeed()); store.speed = 0; save(); changed(); }
+export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
 
 let last = performance.now(), owed = 0;
 setInterval(() => {
@@ -92,10 +101,13 @@ setInterval(() => {
   if (!store.speed || document.hidden) return;
   owed += (passed * store.speed * 24) / CONFIG.msPerDay;
   if (owed < 1) return;
-  const before = store.game.log[0], won = store.game.wonAt;
+  const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt;
   for (; owed >= 1; owed--) step(store.game);
   const top = store.game.log[0];
   if (top !== before && (top.kind === 'sold' || top.kind === 'arrived')) say(top.text);
+  const offer = store.game.offers.at(-1);
+  if (offer && offer.id > newest) say(offer.item === undefined ? 'Someone has something to sell you.' : 'You have a new offer.');
+  announce();
   if (won === null && store.game.wonAt !== null) store.speed = 0;
   if (now - lastSave > 1000) save();
   changed();

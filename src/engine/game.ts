@@ -1,6 +1,7 @@
 import { BY_ID, PRODUCTS, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
+import { strangers, type Offer } from './offers';
 import { between, happens, normal, pick, rand, type HasRng } from './rng';
 
 /** The market for one product. Prices are fractional cents. */
@@ -38,7 +39,7 @@ export interface Listing {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
 
 export interface Game extends HasRng {
   version: 1;
@@ -54,6 +55,15 @@ export interface Game extends HasRng {
   holosPulled: number;
   /** Which version of the starting prices this game uses. See restore. */
   prices: 2;
+  offers: Offer[];
+  /** Packs left in the store this week, by set. */
+  store: Record<string, number>;
+  /** The value of everything sold so far, in cents. It sets the reputation level. */
+  sold: number;
+  /** How much haggling each seller will still put up with, once you have made them an offer. */
+  patience: Record<number, number>;
+  /** Accept small offers worth at least this percentage of the guide price. 0 is never. */
+  autoAccept: number;
 }
 
 const PLAYER = 'You';
@@ -87,10 +97,16 @@ export const expectedDays = (g: Game, product: string, cents: number) =>
 export const newMarket = (cents: number): Market =>
   ({ base: cents, move: 0, guide: cents, history: Array(WARMUP_WEEKS).fill(cents), sales: [] });
 
+/** The player's reputation level, as a place in the list in the config. */
+export const level = (g: Game) => C.reputation.findLastIndex(l => g.sold >= l.sold);
+export const slots = (g: Game) => C.reputation[level(g)].slots;
+export const packsPerWeek = (lv: number) => Object.values(C.reputation[lv].packs).reduce((a, b) => a + b);
+
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
-    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2,
+    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], patience: {}, autoAccept: 0,
+    store: { ...C.reputation[0].packs }, sold: 0,
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   for (const p of byRarity.pack) {
@@ -101,7 +117,7 @@ export function newGame(seed: number): Game {
   for (let day = 1; day <= WARMUP_WEEKS * 7; day++) movePrices(g, day % 7 === 0);
   for (let h = -14 * 24; h < 0; h++) { g.hour = h; trade(g); }
   g.hour = 0;
-  const mid = PRODUCTS.filter(p => p.cents >= 250 && p.cents <= 1500);
+  const mid = PRODUCTS.filter(p => p.rarity !== 'pack' && p.cents >= 250 && p.cents <= 1500);
   for (let i = 0; i < C.openingBargains; i++) {
     const l = sellerListing(g);
     l.product = pick(g, mid).id;
@@ -117,9 +133,11 @@ export function step(g: Game): void {
   for (const it of g.items)
     if (it.arrives === g.hour) note(g, 'arrived', `${BY_ID.get(it.product)!.name} arrived`, 0);
   trade(g);
+  strangers(g);
   if (g.hour % 24 === 0) {
     const weekEnds = g.hour % 168 === 0;
     movePrices(g, weekEnds);
+    if (weekEnds) g.store = { ...C.reputation[level(g)].packs };
     if (weekEnds) { g.cash += C.pocketMoney; note(g, 'money', 'Pocket money', C.pocketMoney); }
   }
   if (g.wonAt === null && netWorth(g) >= C.goal) {
@@ -154,6 +172,17 @@ function movePrices(g: Game, weekEnds: boolean): void {
   }
 }
 
+/** Adds a sale to the player's reputation. A new level tops up the pack store right away. */
+export function credit(g: Game, cents: number): void {
+  const before = level(g);
+  g.sold += Math.max(0, cents);
+  const now = level(g);
+  if (now === before) return;
+  const old = C.reputation[before].packs, { name, packs } = C.reputation[now];
+  for (const set in packs) g.store[set] = (g.store[set] ?? 0) + packs[set] - (old[set] ?? 0);
+  note(g, 'goal', `Reputation level ${now + 1}: ${name}`, 0);
+}
+
 /** One hour of buying and listing by simulated people. */
 function trade(g: Game): void {
   const cheapest = new Map<string, number>();
@@ -168,6 +197,7 @@ function trade(g: Game): void {
         const earned = l.cents - fee(l.cents);
         g.cash += earned;
         note(g, 'sold', `Sold ${BY_ID.get(l.product)!.name}`, earned);
+        credit(g, l.cents);
       }
       return false;
     }
@@ -176,6 +206,10 @@ function trade(g: Game): void {
 
   if (happens(g, C.arrivalsPerDay)) g.listings.push(sellerListing(g));
 }
+
+export const stranger = (g: Game) => `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${Math.floor(between(g, 1, 99))}`;
+/** The hour something sent now will arrive. */
+export const delivery = (g: Game) => g.hour + Math.round(24 * between(g, C.deliveryDays[0], C.deliveryDays[1]));
 
 function sellerListing(g: Game): Listing {
   let r = rand(g);
@@ -186,18 +220,18 @@ function sellerListing(g: Game): Listing {
   return {
     id: g.nextId++, product, condition: rand(g),
     cents: Math.max(5, Math.round(g.markets[product].guide * between(g, lo, hi))),
-    seller: `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${Math.floor(between(g, 1, 99))}`,
+    seller: stranger(g),
     listed: g.hour, ends: g.hour + Math.round(24 * between(g, C.listingLifeDays[0], C.listingLifeDays[1])),
   };
 }
 
-function recordSale(g: Game, l: Listing): void {
+export function recordSale(g: Game, l: Listing): void {
   const { sales } = g.markets[l.product];
   sales.unshift([g.hour, l.cents]);
   if (sales.length > 6) sales.length = 6;
 }
 
-function note(g: Game, kind: Entry['kind'], text: string, cents: number): void {
+export function note(g: Game, kind: Entry['kind'], text: string, cents: number): void {
   g.log.unshift({ hour: g.hour, kind, text, cents });
   if (g.log.length > 200) g.log.length = 200;
 }
@@ -215,9 +249,22 @@ export function buy(g: Game, listingId: number): Refusal {
   recordSale(g, l);
   g.items.push({
     id: g.nextId++, product: l.product, condition: l.condition, cost: l.cents,
-    arrives: g.hour + Math.round(24 * between(g, C.deliveryDays[0], C.deliveryDays[1])),
+    arrives: delivery(g),
   });
   note(g, 'bought', `Bought ${BY_ID.get(l.product)!.name}`, -l.cents);
+  return null;
+}
+
+/** Buys sealed packs from the store. They are yours at once, ready to open. */
+export function buyPacks(g: Game, set: string, count: number): Refusal {
+  const product = `${set}-pack`, left = g.store[set] ?? 0;
+  if (!Number.isInteger(count) || count < 1 || count > left) return 'The store has sold out of those until the next delivery.';
+  const each = guidePrice(g, product);
+  if (each * count > g.cash) return 'You don’t have enough cash.';
+  g.cash -= each * count;
+  g.store[set] = left - count;
+  for (let i = 0; i < count; i++) g.items.push({ id: g.nextId++, product, condition: 1, cost: each, arrives: g.hour });
+  note(g, 'bought', `Bought ${count > 1 ? `${count} ${BY_ID.get(product)!.name}s` : BY_ID.get(product)!.name}`, -each * count);
   return null;
 }
 
@@ -254,7 +301,7 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
   if (!item) return 'You don’t have that any more.';
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
   if (!Number.isInteger(cents) || cents < 5) return 'The lowest price is $0.05.';
-  if (myListings(g).length >= C.listingSlots) return `You can sell ${C.listingSlots} things at a time.`;
+  if (myListings(g).length >= slots(g)) return `You can sell ${slots(g)} things at a time.`;
   g.items = g.items.filter(x => x !== item);
   g.listings.push({
     id: g.nextId++, product: item.product, condition: item.condition, cents, seller: PLAYER,
@@ -277,6 +324,7 @@ export function sellBulk(g: Game, itemIds: number[]): Refusal {
   g.cash += earned;
   g.items = g.items.filter(x => !gone.has(x));
   note(g, 'sold', sold.length === 1 ? `Sold ${BY_ID.get(sold[0].product)!.name}` : `Sold ${sold.length} commons and uncommons`, earned);
+  credit(g, earned);
   return null;
 }
 

@@ -5,35 +5,38 @@ import { Art } from './Art';
 import { money, RARITY } from './format';
 import { act } from './store';
 
-/** Shows the cards from a pack one at a time, then all of them together. */
-export function Reveal({ g, cards, paid, onOpen, onClose }:
-  { g: Game; cards: Item[]; paid: number; onOpen: (itemId: number) => void; onClose: () => void }) {
-  const [at, setAt] = useState(0);
+/** Shows the cards from a pack one at a time, then together. Several packs go straight to their best cards. */
+export function Reveal({ g, packs, paid, onOpen, onClose }:
+  { g: Game; packs: Item[][]; paid: number; onOpen: (itemIds: number[]) => void; onClose: () => void }) {
+  const cards = packs.flat(), many = packs.length > 1;
+  const [at, setAt] = useState(many ? cards.length : 0);
   const products = cards.map(c => BY_ID.get(c.product)!), done = at >= cards.length;
   const worth = cards.reduce((sum, c) => sum + guidePrice(g, c.product), 0);
   const extra = spares(g).filter(x => cards.some(c => c.id === x.id));
   const waiting = g.items.filter(x => BY_ID.get(x.product)!.rarity === 'pack' && x.arrives <= g.hour);
 
   // Fetch the pictures ahead of time, so each card is there when it turns over.
-  useEffect(() => { for (const p of products) if (p.art) new Image().src = `${p.art}/high.webp`; }, []);
+  useEffect(() => { if (!many) for (const p of products) if (p.art) new Image().src = `${p.art}/high.webp`; }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') done ? onClose() : setAt(cards.length); };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [done, onClose]);
 
+  // For several packs, show the rare from each, best first.
+  const best = many ? packs.map(p => BY_ID.get(p[p.length - 1].product)!).sort((a, b) => guidePrice(g, b.id) - guidePrice(g, a.id)) : products;
   if (done) return (
     <div class="veil"><div class="reveal" role="dialog" aria-modal="true" aria-label="Pack opened">
-      <h2>Your pack is worth {money(worth)}</h2>
-      <p>You paid {money(paid)} for it. The cards are in your binder.</p>
-      <ul class="pulls">{products.map(p => (
-        <li key={p.id}><div class={`frame ${p.rarity}`}><Art p={p} /></div>{money(guidePrice(g, p.id))}</li>
+      <h2>{many ? `Your ${packs.length} packs are` : 'Your pack is'} worth {money(worth)}</h2>
+      <p>You paid {money(paid)}. {many ? 'These are the rares. All the cards are' : 'The cards are'} in your binder.</p>
+      <ul class="pulls">{best.map((p, i) => (
+        <li key={i}><div class={`frame ${p.rarity}`}><Art p={p} /></div>{money(guidePrice(g, p.id))}</li>
       ))}</ul>
       {extra.length > 0 ? <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
         Sell the {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>
-        : <p>Commons and uncommons sold. Your {products[products.length - 1].name} is in your binder.</p>}
+        : <p>Commons and uncommons sold. {many ? 'The rares are' : `Your ${products[products.length - 1].name} is`} in your binder.</p>}
       <div class="reveal-buttons">
-        {waiting.length > 0 && <button class="secondary" onClick={() => onOpen(waiting[0].id)}>Open another ({waiting.length} left)</button>}
+        {waiting.length > 0 && <button class="secondary" onClick={() => onOpen([waiting[0].id])}>Open another ({waiting.length} left)</button>}
         <button class="primary" ref={focus} onClick={onClose}>Done</button>
       </div>
     </div></div>

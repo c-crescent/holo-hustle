@@ -10,7 +10,6 @@ export const CONFIG = {
   msPerDay: 10_000,
 
   feeRate: 0.1,
-  listingSlots: 10,
   pocketMoney: 200,
   deliveryDays: [2, 4],
 
@@ -31,6 +30,19 @@ export const CONFIG = {
   packPricePull: 0.03,
   /** Commons and uncommons can be sold at once, without a listing, for this share of the guide price. */
   bulkRate: 0.75,
+
+  /**
+   * Reputation grows with everything the player sells, counted in cents of value, so dumping cheap
+   * cards earns little. It never drops. Each level sets the weekly delivery to the pack store, which
+   * sells at guide price, and how many things can be up for sale at once.
+   */
+  reputation: [
+    { name: 'Newcomer', sold: 0, packs: { base1: 2, base2: 3, base3: 2 }, slots: 10 },
+    { name: 'Regular', sold: 25_000, packs: { base1: 3, base2: 4, base3: 3 }, slots: 12 },
+    { name: 'Trusted seller', sold: 75_000, packs: { base1: 4, base2: 6, base3: 4 }, slots: 15 },
+    { name: 'Power seller', sold: 200_000, packs: { base1: 6, base2: 9, base3: 6 }, slots: 20 },
+    { name: 'Top dealer', sold: 500_000, packs: { base1: 8, base2: 12, base3: 8 }, slots: 25 },
+  ] as { name: string; sold: number; packs: Record<string, number>; slots: number }[],
 
   /** New listings by simulated sellers. */
   arrivalsPerDay: 22,
@@ -53,7 +65,23 @@ export const CONFIG = {
   /** Buyers mostly pick the cheapest copy on offer. */
   undercutPenalty: 0.35,
   demand: { common: 0.7, uncommon: 0.8, rare: 1, holo: 1.25, pack: 1.4 } as Record<Rarity, number>,
-  supply: { common: 0.12, uncommon: 0.15, rare: 0.27, holo: 0.29, pack: 0.17 } as Record<Rarity, number>,
+  supply: { common: 0.15, uncommon: 0.18, rare: 0.32, holo: 0.35, pack: 0 } as Record<Rarity, number>,
+
+  /** Deals between you and a stranger, with no fee. Pairs are the lowest and highest share. */
+  offers: {
+    /** How far below their price sellers will go, normally and when they already ask too little. */
+    give: [0.03, 0.15] as [number, number], giveCheap: [0, 0.04] as [number, number],
+    /** What people think cards are worth against the guide, if they match their taste or not. */
+    liked: 1.15, other: 0.85,
+    /** The most strangers pay for your cards against the guide, and how much of that they open with. */
+    payLiked: [1, 1.3] as [number, number], pay: [0.85, 1.05] as [number, number], opening: [0.78, 0.98] as [number, number],
+    /** What strangers ask for their own cards. */
+    sale: [0.72, 1.05] as [number, number],
+    patience: 3, days: 3, mostOpen: 6,
+    perItemPerDay: 0.06, perDayMax: 0.6, salesPerDay: 0.25,
+    /** Cards worth less than this draw no offers. Deals below `big` can be settled by a rule. */
+    smallest: 100, big: 500,
+  },
 
   /** Prices. Holos grow fastest, so lucky packs pay more as time passes. Packs follow their contents. */
   growthPerYear: { common: 0.105, uncommon: 0.105, rare: 0.105, holo: 0.25, pack: 0 } as Record<Rarity, number>,
