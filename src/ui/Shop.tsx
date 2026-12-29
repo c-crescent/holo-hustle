@@ -1,12 +1,14 @@
 import { useId, useLayoutEffect, useState } from 'preact/hooks';
+import { graceLeft, loanLimit, overdue, payOverdue } from '../engine/bank';
 import { BY_ID, SETS } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import type { Game } from '../engine/game';
+import { level, type Game } from '../engine/game';
 import {
-  acceptAsk, addShelf, boxesAWeek, counterAsk, declineAsk, endLease, guideFor, isOpen, order, payRent, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, signLease, takeBox, wholesale,
-  lastDays, needs, orderAll, profit, setAllPercents, total, type Ask, type Kind, type Need, type Tally, type Shop as TheShop,
+  acceptAsk, addShelf, boxesAWeek, counterAsk, declineAsk, endLease, guideFor, isOpen, order, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, signLease, takeBox, wholesale,
+  AD_KINDS, advertise, bills, lastDays, needs, orderAll, profit, setAllPercents, total, type Ask, type Kind, type Need, type Tally, type Shop as TheShop,
 } from '../engine/shop';
 import { Art } from './Art';
+import { Bank } from './Bank';
 import { Floor } from './Floor';
 import { clock, inDays, money, parseMoney, timeLeft } from './format';
 import { act } from './store';
@@ -15,7 +17,7 @@ import { useKept } from './view';
 
 const S = CONFIG.shop;
 const PERCENTS = [80, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150];
-const PARTS = { shelves: 'Shelves', stock: 'Stock', offers: 'Offers', results: 'Results', lease: 'Lease' } as const;
+const PARTS = { shelves: 'Shelves', stock: 'Stock', offers: 'Offers', results: 'Results', lease: 'Manage' } as const;
 type Part = keyof typeof PARTS;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -45,7 +47,7 @@ export function Shop({ g, speed }: { g: Game; speed: number }) {
 }
 
 function Pitch({ g, onSigned }: { g: Game; onSigned: () => void }) {
-  const cost = S.deposit + S.rent, short = cost - g.cash;
+  const cost = S.deposit + S.rent, short = cost - g.cash, first = SETS.reduce((sum, o) => sum + wholesale(g, o.id), 0), after = g.cash - cost - first - S.rent;
   return <>
     <Heading title="Open your own shop" />
     <div class="scroll"><div class="settings">
@@ -56,10 +58,11 @@ function Pitch({ g, onSigned }: { g: Game; onSigned: () => void }) {
           <tr><th scope="row">Deposit, back when you leave</th><td>{money(S.deposit)}</td></tr>
           <tr><th scope="row">Lights and heating</th><td>{money(S.hourCost)} for each hour you’re open</td></tr>
         </tbody></table>
-        <p>If you ever can’t pay the rent, the shop stays closed until you do. You won’t lose it.</p>
+        <p>If you can’t pay a bill, the shop closes until you do. After {CONFIG.loans.graceDays} days with unpaid bills you go bankrupt and lose it.</p>
         <p class="buttons"><button class="primary" disabled={short > 0} onClick={() => { if (act(signLease(g), 'The shop is yours. Order your first boxes.')) onSigned(); }}>Sign the lease for {money(cost)}</button></p>
-        {short > 0 && <p>You need {money(short)} more in cash.</p>}
+        <p>{short > 0 ? `You need ${money(short)} more in cash.` : after < 0 ? `A box of each set costs ${money(first)} more, so you’d be ${money(-after)} short of the first boxes and the next rent. Save up a little, or take a loan.` : `You’d still have enough for a box of each set, ${money(first)}, and the next rent.`}</p>
       </section>
+      {loanLimit(g) > 0 && <Bank g={g} />}
     </div></div>
   </>;
 }
@@ -82,16 +85,16 @@ function Day({ g, s }: { g: Game; s: TheShop }) {
 function Notice({ g, s, onPart, onShelf }: { g: Game; s: TheShop; onPart: (p: Part) => void; onShelf: (i: number) => void }) {
   const all = needs(g), n = all[0], name = (set: string) => SETS.find(o => o.id === set)!.name;
   const says = (x: Need): string => {
-    if (x.kind === 'owed') return `You owe ${money(s.owes)} in rent. The shop stays closed until you pay.`;
-    if (x.kind === 'rent') return `The rent is due in ${inDays(s.rentDue - g.hour)}, and you’re ${money(S.rent - g.cash)} short.`;
+    if (x.kind === 'owed') return `You owe ${money(overdue(g))}. You go bankrupt in ${inDays(graceLeft(g) ?? 0)}.`;
+    if (x.kind === 'rent') return `Bills of ${money(bills(g, 72))} are due within 3 days, and you’re ${money(bills(g, 72) - g.cash)} short.`;
     if (x.kind === 'asks') return s.asks.length === 1 ? 'Someone made you an offer for a box.' : `${s.asks.length} people made you offers for boxes.`;
     return x.kind === 'empty' ? `Shelf ${x.shelf + 1} is empty, and no ${name(x.set)} boxes are on the way.` : `Shelf ${x.shelf + 1} will be empty soon, and no ${name(x.set)} boxes are on the way.`;
   };
   const button = (label: string, go: () => void, off = false) => <button class="chip" disabled={off} onClick={go}>{label}</button>;
   const box = (set: string, shelf: number) => !s.supply[set] ? button('Change the shelf', () => onShelf(shelf))
     : button(`Order 1 for ${money(wholesale(g, set))}`, () => act(order(g, set), 'Ordered. It comes to the shop.'), wholesale(g, set) > g.cash);
-  return <div class="notice" data-kind={n?.kind}><p>{n ? says(n) : 'Nothing needs your attention.'}{all.length > 1 && <span class="muted"> {all.length - 1} more to look at.</span>}</p>
-    {n?.kind === 'owed' && button(`Pay ${money(Math.min(g.cash, s.owes))}`, () => act(payRent(g)), !g.cash)}
+  return <div class="notice" data-kind={n?.kind}><p>{n ? says(n) : 'Nothing needs your attention.'}{all.length > 1 && <span class="muted more"> {all.length - 1} more to look at.</span>}</p>
+    {n?.kind === 'owed' && button(`Pay ${money(Math.min(g.cash, overdue(g)))}`, () => act(payOverdue(g)), !g.cash)}
     {n?.kind === 'asks' && button('See offers', () => onPart('offers'))}
     {(n?.kind === 'empty' || n?.kind === 'low') && box(n.set, n.shelf)}
   </div>;
@@ -101,7 +104,7 @@ function Notice({ g, s, onPart, onShelf }: { g: Game; s: TheShop; onPart: (p: Pa
 function Results({ s }: { s: TheShop }) {
   if (!s.days.length) return <p class="empty">Results appear here after your first full day.</p>;
   const now = total(lastDays(s, 7)), before = s.days.length > 7 ? total(lastDays(s, 7, 7)) : null;
-  const rows: [string, (t: Tally) => number][] = [['Sales', t => t.sales], ['What that stock cost you', t => -t.goods], ['Lights and heating', t => -t.costs], ['Rent', t => -t.rent]];
+  const rows: [string, (t: Tally) => number][] = [['Sales', t => t.sales], ['What that stock cost you', t => -t.goods], ['Lights and heating', t => -t.costs], ['Rent', t => -t.rent], ['Advertising', t => -t.ads]];
   const left = now.dear + now.empty, most = Math.max(1, ...s.days.map(d => d.sales));
   const why = !now.visitors ? 'Nobody came in. Full shelves and longer hours bring people.'
     : now.empty > now.dear && now.empty > now.visitors * 0.15 ? `${now.empty} of ${now.visitors} people found nothing they wanted on the shelves. More boxes would help.`
@@ -112,7 +115,7 @@ function Results({ s }: { s: TheShop }) {
   return <div class="results">
     <section><h3>Profit and loss</h3><table class="sums">
       <thead><tr><td /><th scope="col">Last {s.days.length < 7 ? plural(s.days.length, 'day') : '7 days'}</th>{before && <th scope="col">Before that</th>}</tr></thead>
-      <tbody>{rows.map(([label, f]) => <tr key={label}><th scope="row">{label}</th><td>{money(f(now))}</td>{before && <td>{money(f(before))}</td>}</tr>)}</tbody>
+      <tbody>{rows.filter(([label]) => label !== 'Advertising' || now.ads || before?.ads).map(([label, f]) => <tr key={label}><th scope="row">{label}</th><td>{money(f(now))}</td>{before && <td>{money(f(before))}</td>}</tr>)}</tbody>
       <tfoot><tr><th scope="row">{profit(now) < 0 ? 'Loss' : 'Profit'}</th><td class={profit(now) > 0 ? 'up' : ''}>{money(Math.abs(profit(now)))}</td>{before && <td>{money(profit(before))}</td>}</tr></tfoot>
     </table><p class="muted">{why}</p></section>
     <section><h3>What sold</h3>{items.length ? <table class="sums">
@@ -201,6 +204,7 @@ function AskCard({ g, a, s }: { g: Game; a: Ask; s: TheShop }) {
   </li>;
 }
 
+const ADS = { flyers: 'More people come in.', magazine: 'Many more people come in, and more of them want a whole box.', sale: `Every price is ${Math.round((1 - CONFIG.ads.sale.price) * 100)}% lower, and a crowd comes in.` };
 function Lease({ g, s }: { g: Game; s: TheShop }) {
   const [asking, setAsking] = useState(false);
   const hours = (label: string, value: number, all: number[], pick: (h: number) => void) => <select aria-label={label} value={value} onChange={e => pick(Number(e.currentTarget.value))}>{all.map(h => <option key={h} value={h}>{clock(h)}</option>)}</select>;
@@ -208,8 +212,14 @@ function Lease({ g, s }: { g: Game; s: TheShop }) {
     <section><h3>Opening hours</h3>
       <p class="auto">From {hours('Opens at', s.opens, S.openFrom, h => act(setHours(g, h, s.closes)))} to {hours('Closes at', s.closes, S.openTo, h => act(setHours(g, s.opens, h)))}</p>
       <p>Each hour costs {money(S.hourCost)}. Afternoons and weekends are the busiest.</p></section>
+    <section><h3>Advertising</h3>
+      <ul class="ads">{AD_KINDS.map(kind => { const a = CONFIG.ads[kind], runs = s.ad?.kind === kind, locked = level(g) < a.level; return <li key={kind} data-on={runs ? '' : undefined}>
+        <p><b>{a.name}</b><span class="muted">{ADS[kind]} {money(a.cost)} for {a.days} days.</span></p>
+        <button class="chip" disabled={!!s.ad || locked || g.cash < a.cost} title={locked ? `Opens at the ${CONFIG.reputation[a.level].name} level` : s.ad ? 'One campaign at a time' : undefined} onClick={() => act(advertise(g, kind), `${a.name} started.`)}>{runs ? `${timeLeft(s.ad!.ends - g.hour)} left` : locked ? CONFIG.reputation[a.level].name : 'Start'}</button></li>; })}</ul>
+      <p>One campaign runs at a time. People who find nothing on the shelves were money wasted.</p></section>
+    <Bank g={g} />
     <section><h3>Lease</h3>
-      <p>Rent is {money(S.rent)} a week. Your {money(S.deposit)} deposit comes back when you leave.</p>
+      <p>Rent is {money(S.rent)} a week. Your {money(S.deposit)} deposit comes back when you leave{s.owes ? ', less the rent you owe' : ''}.</p>
       {asking ? <><p>Give up the shop? All your stock comes home as packs, and you can sign a new lease later.</p><p class="buttons"><button class="primary" onClick={() => { if (!act(endLease(g), 'You gave up the shop.')) setAsking(false); }}>Yes, give it up</button>
         <button class="secondary" onClick={() => setAsking(false)}>Keep the shop</button></p></>
         : <p class="buttons"><button class="secondary" onClick={() => setAsking(true)}>Give up the shop</button></p>}

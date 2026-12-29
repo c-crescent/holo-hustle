@@ -13,11 +13,14 @@ const test = base.extend<{ errors: string[] }>({
   }, { auto: true }],
 });
 
+const GOALS = ['sale', 'holo', 'auction', 'thousand', 'ten', 'shop', 'week', 'packs', 'set', 'dealer', 'sets', 'fortune'];
 const rows = (page: Page) => page.locator('.list .row');
 const tab = (page: Page, name: string | RegExp) => page.getByRole('navigation').getByRole('button', { name });
 const stored = (page: Page) => page.evaluate(k => localStorage.getItem(k)!, KEY);
 /** Opens the game with this text as the saved game. */
-async function openWith(page: Page, save: string) {
+async function openWith(page: Page, save: string, milestones = false) {
+  // Milestones hand out packs, which would change what most tests count.
+  if (!milestones) try { save = JSON.stringify({ ...JSON.parse(save), goals: Object.fromEntries(GOALS.map(id => [id, 0])) }); } catch { /* a damaged save stays as it is */ }
   await page.goto('/');
   await page.evaluate(v => sessionStorage.setItem('next', v), save);
   await page.addInitScript(k => {
@@ -40,7 +43,8 @@ test('buy a card, wait for it, sell it, and keep the game after a reload', async
   await page.getByLabel('Your price').fill('0.05');
   await page.getByRole('button', { name: 'Put up for sale' }).click();
   await page.getByRole('button', { name: 'Close details' }).click();
-  await tab(page, 'History').click();
+  await tab(page, 'Progress').click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(page.getByText(/^Sold /).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Pause' }).click();
   const cash = await page.locator('.player .purse b').first().textContent();
@@ -55,7 +59,7 @@ test('nothing is wider than the screen', async ({ page }) => {
 });
 
 test('a damaged save starts a new game and keeps the old text', async ({ page }) => {
-  await openWith(page, '{"version":1}');
+  await openWith(page, '{"version":1}', true);
   await expect(rows(page).first()).toBeVisible();
   await expect(page.getByRole('status')).toContainText('damaged');
   expect(await page.evaluate(() => localStorage.getItem('holo-hustle:damaged-save'))).toBe('{"version":1}');
@@ -143,7 +147,8 @@ test('listings stay put while the clock runs, until the player asks for new ones
 
 test('searching from any page shows matching listings', async ({ page }) => {
   await page.goto('/');
-  await tab(page, 'History').click();
+  await tab(page, 'Progress').click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.getByLabel('Search the market').fill('saur');
   await expect(page.getByRole('heading', { name: 'Results for “saur”' })).toBeVisible();
   for (const name of await page.locator('.list .name').allTextContents()) expect(name).toContain('saur');
@@ -171,7 +176,8 @@ test('haggle over a listing, and trade a card for it', async ({ page }) => {
   await page.getByRole('button', { name: 'Send offer' }).click();
   await expect(page.getByText('In the post.')).toBeVisible();
   await page.getByRole('button', { name: 'Close details' }).click();
-  await tab(page, 'History').click();
+  await tab(page, 'Progress').click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(page.getByText(/^Traded Charizard and \$5.00 for /)).toBeVisible();
 });
 
@@ -210,7 +216,8 @@ test('buy packs from the store and open them all', async ({ page }) => {
   await expect(page.locator('.pulls li')).toHaveCount(3);
   await page.getByRole('button', { name: /^Sell the 30 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(tab(page, 'Inventory 3')).toBeVisible();
+  // The three rares, a pack for the first sale, and another if there was a holo.
+  await expect(tab(page, /^Inventory [45]$/)).toBeVisible();
 });
 
 test('cards keep their size when details open, and the chosen one stays in view', async ({ page }) => {
@@ -275,8 +282,9 @@ test('list several cards at once, then change their prices together', async ({ p
   await page.getByRole('button', { name: 'Cancel' }).click();
   expect(await place()).toBe(before);
   await page.getByRole('button', { name: 'List several' }).click();
-  await rows(page).nth(0).click();
-  await rows(page).nth(1).click();
+  const cards = rows(page).and(page.locator(':enabled'));   // packs can't be listed together
+  await cards.nth(0).click();
+  await cards.nth(1).click();
   await page.getByLabel('Price each at').selectOption('90');
   await page.getByRole('button', { name: 'List 2' }).click();
   await expect(tab(page, 'Selling 2')).toBeVisible();
@@ -535,20 +543,20 @@ test('auctions and grading say when they open for a new player', async ({ page }
   await page.getByRole('button', { name: 'Open a pack' }).click();
   await page.getByRole('button', { name: 'Skip to the end' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await rows(page).first().click();
+  await rows(page).filter({ hasNotText: 'booster pack' }).first().click();
   await expect(page.getByRole('button', { name: 'Auction', exact: true })).toBeDisabled();
   await expect(page.locator('.detail')).toContainText('Selling by auction opens at the Regular level.');
   await expect(page.locator('.detail')).toContainText('Getting cards graded opens at the Trusted seller level.');
 });
 
 /** A new game whose player is known well enough to rent a shop. */
-async function openRich(page: Page, change: (save: any) => void = () => {}) {
+async function openRich(page: Page, change: (save: any) => void = () => {}, milestones = false) {
   await page.goto('/');
   await buyFirst(page);
   const save = JSON.parse(await stored(page));
   save.cash = 100_000; save.sold = 200_000; save.wonAt = 1;
   change(save);
-  await openWith(page, JSON.stringify(save));
+  await openWith(page, JSON.stringify(save), milestones);
 }
 
 test('rent a shop, fill it, set a price and sell to customers', async ({ page }) => {
@@ -631,8 +639,59 @@ test('haggle over a box, then give up the shop', async ({ page }) => {
   await page.getByLabel('Cash you want').fill('115');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(page.getByText('Nobody is waiting.')).toBeVisible();
-  await page.getByRole('button', { name: 'Lease', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
   await page.getByRole('button', { name: 'Give up the shop' }).click();
   await page.getByRole('button', { name: 'Yes, give it up' }).click();
   await expect(page.getByRole('heading', { name: 'Open your own shop' })).toBeVisible();
+});
+
+test('milestones give packs, and a set shows what is missing', async ({ page }) => {
+  await openRich(page, s => { s.goals = {}; s.wonAt = null; }, true);
+  await expect(tab(page, /^Inventory \d+$/)).toBeVisible();
+  await tab(page, 'Progress').click();
+  await expect(page.locator('.page .goals [data-done]').first()).toContainText('gave 1 booster pack');
+  await page.getByRole('button', { name: 'Sets', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep one of each' }).click();
+  await page.getByRole('button', { name: 'Only missing' }).click();
+  await page.getByRole('button', { name: /^Charizard, missing/ }).click();
+  await expect(page.getByLabel('Search the market')).toHaveValue('Charizard');
+  await page.getByRole('button', { name: 'Missing from my sets' }).click();
+  expect(JSON.parse(await stored(page)).keepOne).toBe(true);
+});
+
+test('borrow money, advertise, and pay it all back', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByLabel('Amount to borrow').fill('200');
+  await page.getByRole('button', { name: 'Borrow' }).click();
+  await expect(page.getByText('You owe the bank $200.00.')).toBeVisible();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Flyers' }).getByRole('button').click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Flyers' }).getByRole('button')).toContainText('5 days left');
+  await page.getByRole('button', { name: 'Pay it all' }).click();
+  await expect(page.getByRole('button', { name: 'Borrow' })).toBeVisible();
+});
+
+test('unpaid bills end in bankruptcy, and the game goes on', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  const save = JSON.parse(await stored(page));
+  save.cash = 0; save.shop.owes = 4500; save.hour = 600; save.lateSince = 600 - 21 * 24 + 4; save.shop.rentDue = 700;
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  await expect(page.getByText(/^You owe \$45.00. You go bankrupt in 1 day/)).toBeVisible();
+  await page.getByRole('button', { name: '8×' }).click();
+  await page.getByRole('button', { name: 'Carry on with what’s left' }).click();
+  await expect(page.getByRole('heading', { name: 'Open your own shop' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the bottom bar keeps its height when the next goal is $10,000', async ({ page }) => {
+  await page.goto('/');
+  const before = (await page.locator('.player').boundingBox())!.height;
+  await openRich(page);
+  expect((await page.locator('.player').boundingBox())!.height).toBe(before);
 });

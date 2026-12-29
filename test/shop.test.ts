@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
 import { CONFIG } from '../src/engine/config';
 import { netWorth, newGame, step, type Game } from '../src/engine/game';
+import { payOverdue } from '../src/engine/bank';
 import { restore, serialize } from '../src/engine/save';
 import {
-  acceptAsk, addShelf, counterAsk, endLease, guideFor, isOpen, lastDays, needs, order, orderAll, profit, total, payRent, PER_BOX, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, shopWorth, signLease, takeBox, wholesale,
+  acceptAsk, addShelf, counterAsk, endLease, guideFor, isOpen, lastDays, needs, order, orderAll, profit, total, PER_BOX, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, shopWorth, signLease, takeBox, wholesale,
 } from '../src/engine/shop';
 
 const S = CONFIG.shop, start = newGame(31);
@@ -84,9 +85,8 @@ it('closes the shop while rent is owed, and never takes more than there is', () 
   run(g, 24 * 3);
   expect(isOpen(g)).toBe(false);
   expect(g.shop!.today.visitors).toBe(0);
-  expect(endLease(g)).not.toBeNull();
   g.cash = S.rent;
-  expect(payRent(g)).toBeNull();
+  expect(payOverdue(g)).toBeNull();
   expect([g.shop!.owes, g.cash]).toEqual([0, 1000]);
 });
 

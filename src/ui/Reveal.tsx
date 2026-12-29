@@ -34,7 +34,7 @@ export function Reveal({ g, packs, paid, onOpen, onClose }:
       ))}</ul>
       {extra.length > 0 ? <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
         Sell the {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>
-        : <p>Commons and uncommons sold. {many ? 'The rares are' : `Your ${products[products.length - 1].name} is`} in your inventory.</p>}
+        : <p>Commons and uncommons sold{g.keepOne && ', except one of each'}. {many ? 'The rares are' : `Your ${products[products.length - 1].name} is`} in your inventory.</p>}
       <div class="reveal-buttons">
         {waiting.length > 0 && <button class="secondary" onClick={() => onOpen([waiting[0].id])}>Open another ({waiting.length} left)</button>}
         <button class="primary" ref={focus} onClick={onClose}>Done</button>

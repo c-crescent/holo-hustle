@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
+import { debt } from '../engine/bank';
 import { held } from '../engine/auctions';
 import { netWorth, rank, unlocks, type Game } from '../engine/game';
 import { clock, fullDay, money } from './format';
 import { setSpeed } from './store';
 
 const SPEEDS = [1, 3, 8];
-const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+const dollars = (cents: number) => `${cents < 0 ? '−' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
 
 // Whether the player last moved around with Tab. Browsers can't tell us once a key has been pressed.
 let tabbing = false;
@@ -30,12 +31,12 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [speed, last]);
-  const worth = netWorth(g), goal = worth < CONFIG.goal;
+  const worth = netWorth(g), target = g.wonAt === null ? CONFIG.goal : CONFIG.fortune, goal = worth < target;
   return (
     <footer class="player">
       <div class="purse">
-        <span>Cash + inventory{held(g) > 0 && <i> and bids</i>}{goal && <small> / goal</small>}</span>
-        <p><b>{money(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {dollars(CONFIG.goal)}</small>}</p>
+        <span>Cash + inventory{held(g) > 0 && <i> and bids</i>}{debt(g) > 0 && <i> − debt</i>}{goal && <small> / goal</small>}</span>
+        <p><b>{money(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {target >= 1_000_000 ? `$${target / 100_000}k` : dollars(target)}</small>}</p>
       </div>
       <div class="speeds" role="group" aria-label="Game clock">
         <span class="date">{fullDay(g.hour)} <b>{clock(g.hour)}</b></span>
