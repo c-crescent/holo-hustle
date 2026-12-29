@@ -2,9 +2,11 @@
 import { BY_ID } from '../src/engine/catalog';
 import { buy, guidePrice, myListings, netWorth, newGame, openPack, reprice, sell, sellBulk, spares, step, type Game } from '../src/engine/game';
 import { CONFIG } from '../src/engine/config';
+import { acceptOffer, makeOffer, offerItem, offerValue } from '../src/engine/offers';
 
-interface Bot { name: string; everyHours: number; maxRatio: number; ask: number; rips?: boolean }
+interface Bot { name: string; everyHours: number; maxRatio: number; ask: number; rips?: boolean; trades?: boolean }
 const BOTS: Bot[] = [
+  { name: 'trader: sharp, haggles and takes good offers', everyHours: 6, maxRatio: 0.85, ask: 1.08, trades: true },
   { name: 'sharp: looks every 6 h, buys under 85%', everyHours: 6, maxRatio: 0.85, ask: 1.08 },
   { name: 'steady: looks once a day, buys under 92%', everyHours: 24, maxRatio: 0.92, ask: 1.05 },
   { name: 'careless: looks once a day, buys anything', everyHours: 24, maxRatio: 9, ask: 1.05 },
@@ -14,6 +16,16 @@ const BOTS: Bot[] = [
 const isPack = (product: string) => BY_ID.get(product)!.rarity === 'pack';
 
 function act(g: Game, b: Bot): void {
+  if (b.trades) {
+    for (const o of [...g.offers]) {
+      const item = offerItem(g, o), value = offerValue(g, o);
+      if (item ? value >= guidePrice(g, item.product) * 0.95 : value >= -o.cash * 0.2) acceptOffer(g, o.id);
+    }
+    for (const l of [...g.listings]) {
+      if (l.item || l.cents < 200 || l.cents > g.cash * 0.6 || l.cents > guidePrice(g, l.product) || g.patience[l.id] !== undefined || g.items.length >= 12) continue;
+      makeOffer(g, l.id, Math.round(Math.min(l.cents * 0.9, guidePrice(g, l.product) * 0.85)), []);
+    }
+  }
   if (b.rips) for (const it of g.items) if (isPack(it.product)) openPack(g, it.id);
   if (b.rips) sellBulk(g, spares(g).map(it => it.id));
   for (const l of [...g.listings].sort((a, z) => z.cents - a.cents))

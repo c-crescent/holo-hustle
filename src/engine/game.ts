@@ -1,6 +1,7 @@
 import { BY_ID, PRODUCTS, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
+import { strangers, type Offer } from './offers';
 import { between, happens, normal, pick, rand, type HasRng } from './rng';
 
 /** The market for one product. Prices are fractional cents. */
@@ -38,7 +39,7 @@ export interface Listing {
   item?: Item;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal'; text: string; cents: number }
 
 export interface Game extends HasRng {
   version: 1;
@@ -54,6 +55,11 @@ export interface Game extends HasRng {
   holosPulled: number;
   /** Which version of the starting prices this game uses. See restore. */
   prices: 2;
+  offers: Offer[];
+  /** How much haggling each seller will still put up with, once you have made them an offer. */
+  patience: Record<number, number>;
+  /** Accept small offers worth at least this percentage of the guide price. 0 is never. */
+  autoAccept: number;
 }
 
 const PLAYER = 'You';
@@ -90,7 +96,7 @@ export const newMarket = (cents: number): Market =>
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
-    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2,
+    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], patience: {}, autoAccept: 0,
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   for (const p of byRarity.pack) {
@@ -117,6 +123,7 @@ export function step(g: Game): void {
   for (const it of g.items)
     if (it.arrives === g.hour) note(g, 'arrived', `${BY_ID.get(it.product)!.name} arrived`, 0);
   trade(g);
+  strangers(g);
   if (g.hour % 24 === 0) {
     const weekEnds = g.hour % 168 === 0;
     movePrices(g, weekEnds);
@@ -177,6 +184,10 @@ function trade(g: Game): void {
   if (happens(g, C.arrivalsPerDay)) g.listings.push(sellerListing(g));
 }
 
+export const stranger = (g: Game) => `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${Math.floor(between(g, 1, 99))}`;
+/** The hour something sent now will arrive. */
+export const delivery = (g: Game) => g.hour + Math.round(24 * between(g, C.deliveryDays[0], C.deliveryDays[1]));
+
 function sellerListing(g: Game): Listing {
   let r = rand(g);
   const rarity = (Object.keys(C.supply) as Rarity[]).find(k => (r -= C.supply[k]) < 0) ?? 'rare';
@@ -186,18 +197,18 @@ function sellerListing(g: Game): Listing {
   return {
     id: g.nextId++, product, condition: rand(g),
     cents: Math.max(5, Math.round(g.markets[product].guide * between(g, lo, hi))),
-    seller: `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${Math.floor(between(g, 1, 99))}`,
+    seller: stranger(g),
     listed: g.hour, ends: g.hour + Math.round(24 * between(g, C.listingLifeDays[0], C.listingLifeDays[1])),
   };
 }
 
-function recordSale(g: Game, l: Listing): void {
+export function recordSale(g: Game, l: Listing): void {
   const { sales } = g.markets[l.product];
   sales.unshift([g.hour, l.cents]);
   if (sales.length > 6) sales.length = 6;
 }
 
-function note(g: Game, kind: Entry['kind'], text: string, cents: number): void {
+export function note(g: Game, kind: Entry['kind'], text: string, cents: number): void {
   g.log.unshift({ hour: g.hour, kind, text, cents });
   if (g.log.length > 200) g.log.length = 200;
 }
@@ -215,7 +226,7 @@ export function buy(g: Game, listingId: number): Refusal {
   recordSale(g, l);
   g.items.push({
     id: g.nextId++, product: l.product, condition: l.condition, cost: l.cents,
-    arrives: g.hour + Math.round(24 * between(g, C.deliveryDays[0], C.deliveryDays[1])),
+    arrives: delivery(g),
   });
   note(g, 'bought', `Bought ${BY_ID.get(l.product)!.name}`, -l.cents);
   return null;

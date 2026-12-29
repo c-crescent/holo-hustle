@@ -6,7 +6,8 @@ import {
 import { Art, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
-import { act } from './store';
+import { Haggle } from './Offers';
+import { act, setSpeed, store } from './store';
 
 /** What the side panel shows: someone's listing, or something you own. */
 export type Selection = { kind: 'listing' | 'item'; id: number; product: string };
@@ -56,6 +57,14 @@ export function Detail({ g, sel, onSelect, onOpen }:
 
 function Buy({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection | null) => void }) {
   const short = l.cents - g.cash;
+  // The clock waits while the player puts an offer together. Null means they aren't.
+  const [paused, setPaused] = useState<number | null>(null);
+  const resume = () => { if (paused) setSpeed(paused); setPaused(null); };
+  useEffect(() => () => { if (paused) setSpeed(paused); }, [paused]);
+  if (paused !== null) return <Haggle g={g} l={l} onClose={resume} onDone={() => {
+    const it = g.items[g.items.length - 1];
+    onSelect({ kind: 'item', id: it.id, product: it.product });
+  }} />;
   const go = () => {
     if (act(buy(g, l.id), `Bought. It arrives in a few days.`)) {
       const it = g.items[g.items.length - 1];
@@ -65,6 +74,7 @@ function Buy({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection 
   return (
     <div class="action">
       <button class="primary" disabled={short > 0} onClick={go}>Buy for {money(l.cents)}</button>
+      <button class="secondary" onClick={() => { setPaused(store.speed); setSpeed(0); }}>Make an offer</button>
       <p class="muted">{short > 0 ? `You need ${money(short)} more.` : `Sold by ${l.seller}. Ends in ${inDays(l.ends - g.hour)}.`}</p>
     </div>
   );

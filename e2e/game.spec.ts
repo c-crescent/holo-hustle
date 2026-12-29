@@ -147,3 +147,49 @@ test('searching from any page shows matching listings', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Results for “booster”' })).toBeVisible();
   for (const name of await page.locator('.list .name').allTextContents()) expect(name).toContain('booster');
 });
+
+test('haggle over a listing, and trade a card for it', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page));
+  save.items = [{ id: save.nextId + 1, product: 'base1-4', condition: 1, cost: 400, arrives: 0 }];
+  await openWith(page, JSON.stringify(save));
+  await page.getByLabel('Sort by').selectOption('high');
+  await rows(page).nth(5).click();
+  await page.getByRole('button', { name: 'Make an offer' }).click();
+  await page.getByLabel('Cash', { exact: true }).fill('0.01');
+  await page.getByRole('button', { name: 'Send offer' }).click();
+  await expect(page.getByText(/^That’s far too low/)).toBeVisible();
+  await page.getByLabel('Cash', { exact: true }).fill('5');
+  await page.getByRole('button', { name: /^Charizard, guide/ }).click();
+  await page.getByRole('button', { name: 'Send offer' }).click();
+  await expect(page.getByText('In the post.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await tab(page, 'History').click();
+  await expect(page.getByText(/^Traded Charizard and \$5.00 for /)).toBeVisible();
+});
+
+test('answer offers from strangers', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page)), id = save.nextId + 10;
+  const card = { product: 'base1-4', condition: 1, cost: 400, arrives: 0 }, offer = { from: 'mall_kid7', patience: 3, said: 'Hello.', ends: 999 };
+  save.items = [{ id, ...card }, { id: id + 1, ...card }];
+  save.offers = [
+    { id: id + 2, item: id, cards: [], cash: 500, limit: 700, ...offer },
+    { id: id + 3, item: id + 1, cards: ['base2-1'], cash: 300, limit: 9000, ...offer },
+    { id: id + 4, cards: ['base2-2'], cash: -100, limit: 0, ...offer },
+  ];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, 'Offers 3').click();
+  const deals = page.locator('.deal');
+  await deals.nth(0).getByRole('button', { name: 'Decline' }).click();
+  await deals.nth(0).getByRole('button', { name: 'Accept' }).click();
+  await expect(tab(page, 'My cards 2')).toBeVisible();
+  await deals.nth(0).getByRole('button', { name: 'Counter' }).click();
+  await page.getByLabel('Cash you want').fill('9');
+  await page.getByRole('button', { name: 'Ask' }).click();
+  await expect(deals.nth(0)).toContainText('I can go up to $6.00.');
+  await deals.nth(0).getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText(/^No offers right now/)).toBeVisible();
+});

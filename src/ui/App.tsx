@@ -8,11 +8,12 @@ import { Backup } from './Backup';
 import { Detail, type Selection } from './Detail';
 import { ago, day, fullDay, inDays, money, RARITY } from './format';
 import { Icon, type IconName } from './Icon';
+import { Offers } from './Offers';
 import { Player } from './Player';
 import { Reveal } from './Reveal';
 import { act, playHere, restart, setSpeed, useStore } from './store';
 
-type Tab = 'market' | 'cards' | 'selling' | 'history' | 'settings';
+type Tab = 'market' | 'offers' | 'cards' | 'selling' | 'history' | 'settings';
 type Pick = (s: Selection) => void;
 
 const isPack = (product: string) => BY_ID.get(product)!.rarity === 'pack';
@@ -38,7 +39,7 @@ export function App() {
     setSpeed(0); setSel(null); setTab('cards');
   };
   const tabs: [Tab, string, IconName, number?][] = [
-    ['market', 'Market', 'market'], ['cards', 'My cards', 'cards', g.items.length],
+    ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'My cards', 'cards', g.items.length],
     ['selling', 'Selling', 'tag', myListings(g).length], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
   ];
 
@@ -71,6 +72,7 @@ export function App() {
         </div>
         <div class="page list">
           {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => setSearch('')} />}
+          {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
           {tab === 'history' && <History g={g} />}

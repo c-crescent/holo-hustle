@@ -92,10 +92,12 @@ setInterval(() => {
   if (!store.speed || document.hidden) return;
   owed += (passed * store.speed * 24) / CONFIG.msPerDay;
   if (owed < 1) return;
-  const before = store.game.log[0], won = store.game.wonAt;
+  const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt;
   for (; owed >= 1; owed--) step(store.game);
   const top = store.game.log[0];
   if (top !== before && (top.kind === 'sold' || top.kind === 'arrived')) say(top.text);
+  const offer = store.game.offers.at(-1);
+  if (offer && offer.id > newest) say(offer.item === undefined ? 'Someone has something to sell you.' : 'You have a new offer.');
   if (won === null && store.game.wonAt !== null) store.speed = 0;
   if (now - lastSave > 1000) save();
   changed();
