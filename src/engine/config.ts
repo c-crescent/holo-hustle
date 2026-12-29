@@ -4,6 +4,8 @@ import type { Rarity } from './catalog';
 export const CONFIG = {
   startCash: 10_000,
   goal: 100_000,
+  /** The last milestone. The game goes on after it. */
+  fortune: 1_000_000,
   /** The calendar date of hour 0. */
   startDate: Date.UTC(1999, 10, 1),
   /** Real milliseconds per in-game day at normal speed. */
@@ -147,6 +149,27 @@ export const CONFIG = {
     boxBuyers: 0.08, flexible: 0.5, mostPacks: 5,
     /** Box buyers who would pay at least this share of the price leave an offer. */
     askFrom: 0.75, mostAsks: 3,
+  },
+
+  /** Loans, in cents. Limits are by reputation level. */
+  loans: {
+    limits: [0, 0, 0, 40_000, 100_000], smallest: 5_000, weeks: 8,
+    /** Paid each week on what is still owed. */
+    interest: 0.02,
+    /** Days with unpaid bills before the player goes bankrupt. */
+    graceDays: 21,
+    /** What the shop and cards count for when the bank takes them. */
+    seizedAt: 0.7,
+  },
+
+  /**
+   * Advertising for the shop. `crowd` multiplies the customers, `boxes` the share who want a whole box,
+   * and `price` every shelf price while it runs.
+   */
+  ads: {
+    flyers: { name: 'Flyers', level: 3, cost: 1_200, days: 5, crowd: 1.45, boxes: 1, price: 1 },
+    magazine: { name: 'Magazine ad', level: 4, cost: 5_000, days: 14, crowd: 1.7, boxes: 2.5, price: 1 },
+    sale: { name: 'Sale week', level: 3, cost: 500, days: 7, crowd: 1.6, boxes: 1, price: 0.9 },
   },
 
   /** Prices. Holos grow fastest, so lucky packs pay more as time passes. Packs follow their contents. */

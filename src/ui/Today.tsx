@@ -1,9 +1,11 @@
 import { useReducer, useRef } from 'preact/hooks';
 import { leading, myBids } from '../engine/auctions';
+import { graceLeft, overdue } from '../engine/bank';
 import { BY_ID } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
 import { ago, inDays, money } from './format';
+import { GoalRow, nextGoals } from './Progress';
 import { isPack } from './Tile';
 
 const ready = (g: Game) => g.items.filter(x => isPack(x.product) && x.arrives <= g.hour);
@@ -34,9 +36,10 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
           {packs.length > 0 && <button class="chip" onClick={() => onOpen(packs.map(x => x.id))}>Open</button>}</li>
         <li><span>{bids.length ? `Winning ${bids.filter(leading).length} of ${bids.length} ${bids.length === 1 ? 'auction' : 'auctions'}` : 'No open bids'}</span><button class="chip" onClick={() => onGo('auctions')}>See<span class="hide"> auctions</span></button></li>
         <li><span>{slotsUsed(g)} of {slots(g)} selling places used</span><button class="chip" onClick={() => onGo('selling')}>See<span class="hide"> what you sell</span></button></li>
-        {g.shop && <li><span>{g.shop.owes ? 'Your shop is closed until you pay the rent' : `${g.shop.today.buyers} of ${g.shop.today.visitors} customers bought today`}<small>Rent in {inDays(g.shop.rentDue - g.hour)}</small></span><button class="chip" onClick={() => onGo('shop')}>See<span class="hide"> your shop</span></button></li>}
+        {g.shop && <li><span>{overdue(g) ? `Bills unpaid, ${inDays(graceLeft(g) ?? 0)} until you go bankrupt` : `${g.shop.today.buyers} of ${g.shop.today.visitors} customers bought today`}<small>Rent in {inDays(g.shop.rentDue - g.hour)}</small></span><button class="chip" onClick={() => onGo('shop')}>See<span class="hide"> your shop</span></button></li>}
         <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
+    {nextGoals(g, 2).length > 0 && <section><h3>Next milestones</h3><ul class="goals">{nextGoals(g, 2).map(goal => <GoalRow key={goal.id} g={g} goal={goal} />)}</ul></section>}
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
     <section><h3>Latest sales</h3>
       {sales.length ? <ul class="sales">{sales.map((e, i) => <li key={i}><span>{e.text.replace('Sold ', '')}<small>{ago(g.hour - e.hour)}</small></span><b class="up">+{money(e.cents)}</b></li>)}</ul>

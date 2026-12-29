@@ -1,6 +1,7 @@
 import { openAuctions, YOU, type Auction } from './auctions';
 import { BY_ID, PRODUCTS } from './catalog';
 import { level, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
+import { GOALS } from './goals';
 import type { Offer } from './offers';
 import { readShop } from './shop';
 
@@ -32,6 +33,7 @@ export function restore(text: string): Game | null {
     wonAt: isNumber(s.wonAt) ? s.wonAt : null,
     packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), prices: 2,
     offers: [], auctions: [], patience: {}, autoAccept: count(s.autoAccept),
+    goals: {}, keepOne: s.keepOne === true,
     store: {}, sold: 0, markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string' && (e.product === undefined || BY_ID.has(e.product as string))) : [],
   };
@@ -47,7 +49,7 @@ export function restore(text: string): Game | null {
     if (!isObject(x) || !isNumber(x.id) || typeof x.product !== 'string' || !isNumber(x.cost)) return null;
     if (!BY_ID.has(x.product)) { g.cash += Math.max(0, Math.round(x.cost)); return null; }
     // Packs come from the store at once now, so any still in the post have arrived.
-    const arrives = isNumber(x.arrives) && !isPack(x.product) ? x.arrives : g.hour;
+    const arrives = isNumber(x.arrives) ? (isPack(x.product) ? Math.min(x.arrives, g.hour) : x.arrives) : g.hour;
     return {
       id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives,
       ...graded(x.grade), ...(x.grading === true && arrives > g.hour && { grading: true as const }),
@@ -95,6 +97,13 @@ export function restore(text: string): Game | null {
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
   const shop = readShop(s.shop, g.hour);
   if (shop) g.shop = shop;
+  const loan = s.loan;
+  if (isObject(loan) && [loan.left, loan.weekly, loan.due, loan.late].every(x => Number.isInteger(x) && (x as number) >= 0))
+    g.loan = { left: loan.left as number, weekly: loan.weekly as number, due: loan.due as number, late: loan.late as number };
+  if (isNumber(s.lateSince)) g.lateSince = s.lateSince;
+  if (isNumber(s.bankruptAt)) g.bankruptAt = s.bankruptAt;
+  if (isObject(s.goals)) for (const { id } of GOALS) if (isNumber(s.goals[id])) g.goals[id] = s.goals[id] as number;
+  if (isObject(s.best) && BY_ID.has(s.best.product as string) && positive(s.best.cents)) g.best = { product: s.best.product as string, cents: s.best.cents };
   const ids = [...(shop ? [...shop.asks, ...shop.visits] : []), ...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
   g.nextId = ids.reduce((max, id) => Math.max(max, id + 1), g.nextId);
   if (!Array.isArray(s.auctions)) openAuctions(g);   // saves from before there were auctions

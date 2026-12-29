@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
+import { checkGoals } from '../engine/goals';
 import { level, newGame, rank, slots, step, unlocks, week, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
 import { money } from './format';
@@ -16,7 +17,7 @@ const storage = {
 function load(): { game: Game; message: string } {
   const text = storage.read(KEY);
   const game = text === null ? null : restore(text);
-  if (game) return { game, message: '' };
+  if (game) { checkGoals(game); return { game, message: '' }; }
   if (text !== null) storage.write(DAMAGED, text);   // kept, in case it can be rescued by hand
   return { game: newGame(freshSeed()), message: text === null ? '' : 'Your saved game was damaged, so this is a new one.' };
 }
@@ -83,9 +84,14 @@ function announce() {
   levelSeen = now;
 }
 
+let milestone = store.game.log[0];
 /** Runs a player action, shows why if it was refused, and saves. Returns true if it worked. */
 export function act(result: Refusal, done?: string): boolean {
   if (result ?? done) say((result ?? done)!);
+  checkGoals(store.game);
+  const top = store.game.log[0];
+  if (top?.kind === 'milestone' && top !== milestone) say(top.text);
+  milestone = top;
   announce();
   save(); changed();
   return result === null;
@@ -95,7 +101,7 @@ export function setSpeed(speed: number) { store.speed = speed; changed(); }
 export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
 
 /** Things that happen by themselves and are worth a message. */
-const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'graded', 'delivered', 'late'];
+const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'graded', 'delivered', 'late', 'milestone'];
 let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();
@@ -104,7 +110,7 @@ setInterval(() => {
   if (!store.speed || document.hidden) return;
   owed += (passed * store.speed * 24) / CONFIG.msPerDay;
   if (owed < 1) return;
-  const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt, weeks = Math.floor(store.game.hour / 168);
+  const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt, { fortune } = store.game.goals, broke = store.game.bankruptAt, weeks = Math.floor(store.game.hour / 168);
   for (; owed >= 1; owed--) step(store.game);
   const top = store.game.log[0];
   if (top !== before && NEWS.includes(top.kind)) say(top.text);
@@ -115,7 +121,7 @@ setInterval(() => {
     say(`New packs are in. Last week: ${money(last.in)} in, ${money(last.out)} out.`);
   }
   announce();
-  if (won === null && store.game.wonAt !== null) store.speed = 0;
+  if ((won === null && store.game.wonAt !== null) || store.game.goals.fortune !== fortune || store.game.bankruptAt !== broke) store.speed = 0;
   if (now - lastSave > 1000) save();
   changed();
 }, 50);
