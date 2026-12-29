@@ -2,14 +2,14 @@
 
 A free, open-source browser game about dealing trading cards. It is 1999, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
 
-**Status:** early. You can buy, sell and trade on the simulated marketplace, follow new sets as they come out, haggle over prices, open packs from a store that restocks weekly, bid and sell in timed auctions, inspect cards, look out for fakes, get cards graded by one of three companies, rent a small shop where customers buy sealed packs, plan trade nights and tournaments, get to know your regulars, borrow money, advertise, complete sets, chase milestones, and take the crooked way at your own risk.
+You can buy, sell and trade on the simulated marketplace, follow new sets as they come out, haggle over prices, open packs from a store that restocks weekly, bid and sell in timed auctions, inspect cards, look out for fakes, get cards graded by one of three companies, rent a small shop where customers buy sealed packs, plan trade nights and tournaments, get to know your regulars, borrow money, advertise, complete sets, chase milestones, and take the crooked way at your own risk.
 
-## First version
+## What’s in it
 
 - A simulated marketplace with listings and offers in cash, cards or both
-- Three classic sets, pack opening and an inventory
+- Three classic sets at the start, with five more coming out while you play
 - A market that moves differently in every game
-- A goal of $1,000 in cash and cards
+- A goal of $1,000 in cash and cards, then a shop of your own and bigger goals
 
 The game runs entirely in the browser, with no accounts and no server.
 
@@ -31,6 +31,8 @@ npm run test:browser  # play the built game in Chromium (first: npx playwright i
 - `src/engine` holds the rules and has no display code. Every balance number is in `src/engine/config.ts`.
 - `src/ui` is the screen, written with Preact.
 - `src/data/cards.json` holds all set data and art links. `python3 tools/build_data.py` rebuilds it.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to help out, or to play with your own card sets.
 
 ## Data and art
 

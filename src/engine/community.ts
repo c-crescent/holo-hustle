@@ -1,6 +1,6 @@
 // Events and the people behind them: evenings the player plans in their shop, regulars with their own taste,
 // and big tournaments elsewhere that make some cards more wanted for a while.
-import { BY_ID, out, SETS, type Product } from './catalog';
+import { LOVED, BY_ID, out, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import { credit, guidePrice, level, note, stranger, type Game, type Item, type Refusal } from './game';
 import { sentBack } from './fakes';
@@ -148,7 +148,6 @@ export function grant(g: Game, id: number): Refusal {
 }
 
 const NAMES = ['City Championship', 'Regional Cup', 'Spring Open', 'Mall Tour Finals', 'State Championship', 'League Finals'];
-const TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Colorless'];
 /** The daily push on a card's price while people get ready for a tournament. */
 export function pull(g: Game, p: Product): number {
   const c = g.cup, now = today(g);
@@ -160,7 +159,7 @@ export function runCommunity(g: Game): void {
   if (g.hour % 24 === 0) {
     if (g.cup && today(g) > g.cup.day) delete g.cup;
     if (!g.cup && happens(g, 24 / E.cupEvery)) {
-      g.cup = { name: pick(g, NAMES), type: pick(g, TYPES), day: today(g) + E.cupNotice };
+      g.cup = { name: pick(g, NAMES), type: pick(g, LOVED), day: today(g) + E.cupNotice };
       // They play on a Saturday.
       g.cup.day += (12 - weekday(g.cup.day)) % 7;
       note(g, 'cup', `${g.cup.name} is coming, and ${g.cup.type} decks look strong`, 0);
@@ -234,4 +233,4 @@ export function readClub(x: unknown): Club {
   }
   return c;
 }
-export const readCup = (x: unknown): Cup | undefined => isObject(x) && typeof x.name === 'string' && TYPES.includes(x.type) && whole(x.day) ? { name: x.name, type: x.type, day: x.day } : undefined;
+export const readCup = (x: unknown): Cup | undefined => isObject(x) && typeof x.name === 'string' && LOVED.includes(x.type) && whole(x.day) ? { name: x.name, type: x.type, day: x.day } : undefined;

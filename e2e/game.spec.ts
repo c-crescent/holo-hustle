@@ -624,6 +624,47 @@ test('being thrown out ends the game, and a new one can start', async ({ page })
   await expect(page.locator('.player .purse b').first()).toHaveText('$100.00');
 });
 
+test('move between cards with the arrow keys', async ({ page }) => {
+  await dealer(page);
+  await rows(page).first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  const below = await page.evaluate(() => [...document.querySelectorAll('.list .row')].indexOf(document.activeElement!));
+  expect(below).toBeGreaterThan(1);
+  await page.keyboard.press('ArrowUp');
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Close details' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Close details' })).toHaveCount(0);
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press('/');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+});
+
+test('sound can be turned off and stays off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = AudioContext.prototype.createOscillator;
+    (window as any).notes = 0;
+    AudioContext.prototype.createOscillator = function () { (window as any).notes++; return real.call(this); };
+  });
+  await dealer(page);
+  const notes = () => page.evaluate(() => (window as any).notes);
+  await tab(page, 'Settings').click();
+  await page.getByRole('button', { name: 'Sound is on' }).click();
+  await page.getByRole('button', { name: 'Sound is off' }).click();
+  expect(await notes()).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Sound is on' }).click();
+  await page.reload();
+  await tab(page, 'Settings').click();
+  await expect(page.getByRole('button', { name: 'Sound is off' })).toBeVisible();
+  await tab(page, 'Market').click();
+  await rows(page).first().click();
+  await page.locator('.detail').getByRole('button', { name: /^Buy/ }).first().click();
+  expect(await notes()).toBe(0);
+});
+
 test('auctions and grading say when they open for a new player', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();

@@ -10,15 +10,28 @@ import concurrent.futures as cf, json, pathlib, statistics, time, urllib.request
 
 PRICE_DIVISOR = 15
 FLOOR_CENTS = 10
-SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented)
-    ("base1", 604, "Base Set", 499),
-    ("base2", 635, "Jungle", 349),
-    ("base3", 630, "Fossil", 349),
-    ("base4", 605, "Base Set 2", 399),
-    ("base5", 1373, "Team Rocket", 349),
-    ("gym1", 1441, "Gym Heroes", 349),
-    ("gym2", 1440, "Gym Challenge", 349),
-    ("neo1", 1396, "Neo Genesis", 399),
+SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented), wrapper colour, number of the card on the wrapper
+    ("base1", 604, "Base Set", 499, "#c9442f", 4),
+    ("base2", 635, "Jungle", 349, "#3b7d46", 10),
+    ("base3", 630, "Fossil", 349, "#3a6f94", 1),
+    ("base4", 605, "Base Set 2", 399, "#2f7f8c", 4),
+    ("base5", 1373, "Team Rocket", 349, "#4a3a52", 4),
+    ("gym1", 1441, "Gym Heroes", 349, "#b9822b", 9),
+    ("gym2", 1440, "Gym Challenge", 349, "#93304a", 2),
+    ("neo1", 1396, "Neo Genesis", 399, "#5a6fb8", 9),
+]
+TYPES = [  # name, colour, whether people collect it
+    ("Grass", "#4c8c3f", True),
+    ("Fire", "#d4502a", True),
+    ("Water", "#2f79b5", True),
+    ("Lightning", "#d9a514", True),
+    ("Psychic", "#8a4f9e", True),
+    ("Fighting", "#a0603a", True),
+    ("Colorless", "#8b8579", True),
+    ("Darkness", "#4d4a5c", False),
+    ("Metal", "#7b858f", False),
+    ("Trainer", "#55657a", False),
+    ("Energy", "#3f4552", False),
 ]
 RARITY = {"Holo Rare": "holo", "Rare": "rare", "Uncommon": "uncommon", "Common": "common"}
 VARIANTS = ("Unlimited Holofoil", "Unlimited", "Holofoil", "Normal")  # never first edition
@@ -33,7 +46,7 @@ def field(product, name):
     return next((e["value"] for e in product["extendedData"] if e["name"] == name), None)
 
 cards, sets = [], []
-for set_id, group, set_name, pack in SETS:
+for set_id, group, set_name, pack, color, cover in SETS:
     products = get(f"https://tcgcsv.com/tcgplayer/3/{group}/products")["results"]; time.sleep(1)
     rows = get(f"https://tcgcsv.com/tcgplayer/3/{group}/prices")["results"]; time.sleep(1)
     price = {(r["productId"], r["subTypeName"]): r["marketPrice"] for r in rows if r["marketPrice"]}
@@ -60,8 +73,11 @@ for set_id, group, set_name, pack in SETS:
     mean = lambda r: statistics.mean(c["cents"] for c in cards if c["set"] == set_id and c["rarity"] == r)
     value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3
     print(f"{set_name}: pack {pack} cents, average contents {value:.0f} cents")
-    sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "packCents": pack})
+    sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "packCents": pack,
+                 "color": color, "logo": info["logo"] + ".png", "cover": f"{set_id}-{cover}"})
 
-OUT.write_text('{"sets":' + json.dumps(sets) + ',\n"cards":[\n' +
+types = [{"name": n, "color": c} if loved else {"name": n, "color": c, "loved": False} for n, c, loved in TYPES]
+
+OUT.write_text('{"sets":' + json.dumps(sets) + ',\n"types":' + json.dumps(types) + ',\n"cards":[\n' +
                ",\n".join(json.dumps(c, ensure_ascii=False) for c in cards) + "\n]}\n")
 print(len(cards), "cards,", OUT.stat().st_size, "bytes")

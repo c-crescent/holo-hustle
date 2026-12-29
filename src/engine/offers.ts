@@ -1,6 +1,6 @@
 // Deals made person to person: your offers on listings, and strangers' offers to you.
 // They carry no fee, and cards can change hands instead of cash.
-import { BY_ID, out, SETS, type Product } from './catalog';
+import { LOVED, BY_ID, out, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import {
   credit, delivery, guidePrice, isMine, myListings, note, recordSale, stranger, type Game, type Item, type Listing, type Refusal,
@@ -29,14 +29,13 @@ export interface Offer {
   ends: number;
 }
 
-const TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Colorless'];
 export const likes = (t: Taste, p: Product) => 'set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : p.rarity === 'holo';
 export const describe = (t: Taste) =>
   'set' in t ? `Collects ${SETS.find(s => s.id === t.set)!.name}` : 'type' in t ? `Loves ${t.type} cards` : 'Hunts for holos';
 
 export function randomTaste(s: HasRng, g: Game): Taste {
   const r = rand(s);
-  return r < 0.45 ? { set: pick(s, out(g).sets).id } : r < 0.8 ? { type: pick(s, TYPES) } : { holo: true };
+  return r < 0.45 ? { set: pick(s, out(g).sets).id } : r < 0.8 ? { type: pick(s, LOVED) } : { holo: true };
 }
 
 /** A seller's taste and lowest price. They follow from the listing, so they never need saving. */

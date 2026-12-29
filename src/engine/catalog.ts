@@ -31,11 +31,15 @@ export const PRODUCTS: Product[] = [
   ...data.cards.map(c => ({ ...c, dataCents: c.cents, cents: startPrice(c.cents, c.rarity as Rarity), rarity: c.rarity as Rarity, setName: setName.get(c.set)! })),
 ];
 
+/** Card types with their colours. People collect the loved ones. */
+export const TYPES: { name: string; color: string; loved?: boolean }[] = data.types;
+export const LOVED = TYPES.filter(t => t.loved !== false).map(t => t.name);
+
 export const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
 /** Every set in the order it came out. `from` is the hour that happens, long ago for the ones the game starts with. */
 export const SETS = data.sets.map(s => {
   const from = Math.round((Date.parse(s.released) - CONFIG.startDate) / 3_600_000);
-  return { id: s.id, name: s.name, year: Number(s.released.slice(0, 4)), from: from > 0 ? from : -Infinity };
+  return { id: s.id, name: s.name, color: s.color, logo: s.logo, cover: s.cover, year: Number(s.released.slice(0, 4)), from: from > 0 ? from : -Infinity };
 });
 export type CardSet = (typeof SETS)[number];
 

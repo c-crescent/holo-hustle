@@ -5,7 +5,7 @@ import { CONFIG } from '../engine/config';
 import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
 import { owned } from '../engine/goals';
 import { worth } from '../engine/grading';
-import { Art } from './Art';
+import { Art, Mark } from './Art';
 import { Auctions } from './Auctions';
 import { Backup } from './Backup';
 import { Bankrupt, Fortune, ThrownOut } from './Bank';
@@ -20,6 +20,7 @@ import { Progress } from './Progress';
 import { Player } from './Player';
 import { Reveal } from './Reveal';
 import { Shop } from './Shop';
+import { setSound, soundOn } from './sound';
 import { act, playHere, restart, setSpeed, store, useStore } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today } from './Today';
@@ -204,7 +205,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
 }
 
 function Settings({ onReset }: { onReset: (won: boolean) => void }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(false), [sound, setHeard] = useState(soundOn());
   return <div class="scroll"><div class="settings">
     <Heading title="Settings" />
     <section><Backup onRestored={() => onReset(true)} /></section>
@@ -216,8 +217,16 @@ function Settings({ onReset }: { onReset: (won: boolean) => void }) {
         : <p class="buttons"><button class="secondary" onClick={() => setAsking(true)}>Start a new game</button></p>}
     </section>
     <section>
+      <h3>Sound</h3>
+      <p class="buttons"><button class="chip" aria-pressed={sound} onClick={() => { setSound(!sound); setHeard(!sound); }}>{sound ? 'Sound is on' : 'Sound is off'}</button></p>
+    </section>
+    <section>
+      <h3>Rarity signs</h3>
+      <ul class="signs">{RARITIES.map(r => <li key={r}><Mark r={r} /> {RARITY[r]}</li>)}</ul>
+    </section>
+    <section>
       <h3>Keyboard shortcuts</h3>
-      <p>Space plays or pauses the clock. 1, 2 and 3 set the speed to 1×, 3× and 8×.</p>
+      <p>Space plays or pauses the clock. 1, 2 and 3 set the speed to 1×, 3× and 8×. / goes to the search box. The arrow keys move between cards, Enter opens one and Escape closes it.</p>
     </section>
     <section>
       <h3>About</h3>

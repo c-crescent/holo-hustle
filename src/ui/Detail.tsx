@@ -3,7 +3,7 @@ import { BY_ID } from '../engine/catalog';
 import {
   bulkPrice, buy, expectedDays, fee, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
-import { Art, PACK, TYPE } from './Art';
+import { Art, Mark, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
 import type { Auction } from '../engine/auctions';
@@ -40,7 +40,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
         <div class={`frame ${p.rarity}`}><Art p={p} big /></div>
         <div>
           <h2>{p.name}</h2>
-          <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br />{RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
+          <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br /><Mark r={p.rarity} /> {RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
           <p class="guide"><span>{item?.exposed ? 'Worth' : 'Guide price'}{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
         </div>
       </div>

@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 .hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .muted,.sub{color:var(--soft);font-size:14px}a{color:var(--act)}
 .link{padding:6px 0;color:var(--act);text-decoration:underline;text-underline-offset:3px}
-.icon{flex:none;display:block}
+.icon{flex:none;display:block}.mark{flex:none;display:inline-block;vertical-align:-1px}.sub .mark{margin-right:5px}.signs{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft)}
 
 .app{display:grid;grid:minmax(0,1fr) auto/248px minmax(0,1fr) 364px;gap:8px;height:100%;padding:8px 8px 0}
 .side{display:flex;flex-direction:column;gap:8px}
