@@ -14,6 +14,8 @@ export function inDays(hours: number): string {
   const d = Math.max(1, Math.round(hours / 24));
   return d === 1 ? '1 day' : `${d} days`;
 }
+/** Time left, down to the hour. */
+export const timeLeft = (hours: number) => hours >= 24 ? inDays(hours) : hours <= 1 ? 'less than an hour' : `${hours} hours`;
 export const ago = (hours: number) => (hours < 24 ? 'today' : `${inDays(hours)} ago`);
 
 /** Reads what someone typed in a price box. Returns cents, or null if it isn't a price. */

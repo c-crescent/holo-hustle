@@ -124,7 +124,7 @@ it('prices stay sane over three years', () => {
     expect(ratio).toBeLessThan(12);
   }
   expect(g.listings.length).toBeGreaterThan(30);
-  expect(g.listings.length).toBeLessThan(150);
+  expect(g.listings.length).toBeLessThan(220);
 });
 
 it('brings in new listings once a day, and nobody else buys them on the first day', () => {

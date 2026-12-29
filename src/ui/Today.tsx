@@ -1,6 +1,8 @@
 import { useReducer, useRef } from 'preact/hooks';
+import { leading, myBids } from '../engine/auctions';
 import { BY_ID } from '../engine/catalog';
-import { level, myListings, rank, slots, week, type Game } from '../engine/game';
+import { CONFIG } from '../engine/config';
+import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
 import { ago, inDays, money } from './format';
 import { isPack } from './Tile';
 
@@ -21,8 +23,8 @@ export function Weeks({ g }: { g: Game }) {
 }
 
 /** Fills the side panel on wide screens while no card is open, so opening one never moves the page. */
-export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'selling') => void; onOpen: (itemIds: number[]) => void }) {
-  const packs = ready(g), sales = g.log.filter(e => e.kind === 'sold').slice(0, 6), left = Object.values(g.store).reduce((a, b) => a + b, 0);
+export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'selling' | 'auctions') => void; onOpen: (itemIds: number[]) => void }) {
+  const bids = myBids(g), packs = ready(g), sales = g.log.filter(e => e.kind === 'sold').slice(0, 6), left = Object.values(g.store).reduce((a, b) => a + b, 0);
   return <aside class="detail today" aria-label="Your day">
     <section><h2>Your day</h2>
       <ul class="todo">
@@ -30,7 +32,8 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'se
           {g.offers.length > 0 && <button class="chip" onClick={() => onGo('offers')}>Answer</button>}</li>
         <li><span>{packs.length ? `${packs.length} ${packs.length === 1 ? 'pack' : 'packs'} to open` : 'No packs to open'}</span>
           {packs.length > 0 && <button class="chip" onClick={() => onOpen(packs.map(x => x.id))}>Open</button>}</li>
-        <li><span>{myListings(g).length} of {slots(g)} selling places used</span><button class="chip" onClick={() => onGo('selling')}>See</button></li>
+        <li><span>{bids.length ? `Winning ${bids.filter(leading).length} of ${bids.length} ${bids.length === 1 ? 'auction' : 'auctions'}` : 'No open bids'}</span><button class="chip" onClick={() => onGo('auctions')}>See<span class="hide"> auctions</span></button></li>
+        <li><span>{slotsUsed(g)} of {slots(g)} selling places used</span><button class="chip" onClick={() => onGo('selling')}>See<span class="hide"> what you sell</span></button></li>
         <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
@@ -40,7 +43,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'se
   </aside>;
 }
 
-type Go = 'market' | 'cards' | 'offers' | 'selling';
+type Go = 'market' | 'auctions' | 'cards' | 'offers' | 'selling';
 interface Hint { id: string; when: (g: Game, speed: number) => boolean; title: string; text: string; go?: [string, Go] }
 /** Shown one at a time, at the moment each one helps. The first that fits wins. */
 const HINTS: Hint[] = [
@@ -50,6 +53,10 @@ const HINTS: Hint[] = [
     text: 'It holds 11 cards. The last one is the rare, and about 1 in 3 is a holo.', go: ['Go to your inventory', 'cards'] },
   { id: 'level', when: g => level(g) > 0, title: 'Your reputation went up',
     text: 'Everything you sell counts. Each level brings more packs of every set and more selling places. Point at your level in the bottom bar, or tap it, to see what comes next.' },
+  { id: 'auction', when: g => level(g) >= CONFIG.auctions.level, title: 'You can sell by auction now',
+    text: 'Pick a card and choose Auction instead of a fixed price. Bidders decide what it goes for. You can bid on other people’s auctions too.', go: ['See the auctions', 'auctions'] },
+  { id: 'grade', when: g => level(g) >= CONFIG.grading.level, title: 'You can get cards graded now',
+    text: 'Open a card to see its condition and what each grade would make it worth. A top grade can triple the price of a holo. A low one isn’t worth the fee.', go: ['Go to your inventory', 'cards'] },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',
     text: 'Offers have no fee. Accept, decline or ask for more, but people lose patience if you push too far.', go: ['See offers', 'offers'] },
   { id: 'sell', when: g => g.sold === 0 && !myListings(g).length && g.items.some(x => x.arrives <= g.hour && !isPack(x.product)), title: 'Make your first sale',

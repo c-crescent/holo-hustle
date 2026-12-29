@@ -5,6 +5,7 @@ import { CONFIG as C } from './config';
 import {
   credit, delivery, guidePrice, isMine, myListings, note, recordSale, stranger, type Game, type Item, type Listing, type Refusal,
 } from './game';
+import { worth } from './grading';
 import { between, happens, pick, rand, type HasRng } from './rng';
 
 /** What someone likes. They value matching cards above the guide price and everything else below it. */
@@ -38,7 +39,7 @@ function randomTaste(s: HasRng): Taste {
 /** A seller's taste and lowest price. They follow from the listing, so they never need saving. */
 function seller(g: Game, l: Listing): { taste: Taste; lowest: number } {
   const s = { rng: Math.imul(l.id, 7919) ^ Math.imul(l.cents, 31) ^ l.listed }, taste = randomTaste(s);
-  const cheap = l.cents < guidePrice(g, l.product) * 0.9;
+  const cheap = l.cents < worth(g, l) * 0.9;
   return { taste, lowest: Math.round(l.cents * (1 - between(s, ...(cheap ? C.offers.giveCheap : C.offers.give)))) };
 }
 export const sellerTaste = (g: Game, l: Listing) => seller(g, l).taste;
@@ -46,7 +47,7 @@ export const patienceLeft = (g: Game, l: Listing) => g.patience[l.id] ?? C.offer
 
 /** What a seller thinks your cards are worth. */
 export const valueTo = (g: Game, t: Taste, items: Item[]) => items.reduce((sum, x) =>
-  sum + Math.round(guidePrice(g, x.product) * (likes(t, BY_ID.get(x.product)!) ? C.offers.liked : C.offers.other)), 0);
+  sum + Math.round(worth(g, x) * (likes(t, BY_ID.get(x.product)!) ? C.offers.liked : C.offers.other)), 0);
 
 /** Takes things out of the inventory, or off the marketplace if they were up for sale. */
 function handOver(g: Game, ids: number[]): Item[] {
@@ -83,13 +84,13 @@ export function makeOffer(g: Game, listingId: number, cash: number, itemIds: num
     delete g.patience[l.id];
     recordSale(g, l);
     g.items.push({
-      id: g.nextId++, product: l.product, condition: l.condition, arrives: delivery(g),
+      id: g.nextId++, product: l.product, condition: l.condition, arrives: delivery(g), ...(l.grade && { grade: l.grade }),
       cost: cash + given.reduce((sum, x) => sum + x.cost, 0),
     });
     const name = BY_ID.get(l.product)!.name;
     note(g, given.length ? 'traded' : 'bought',
       given.length ? `Traded ${listOf([names(given.map(x => x.product)), cash ? dollars(cash) : ''])} for ${name}` : `Bought ${name}`, -cash);
-    credit(g, given.reduce((sum, x) => sum + guidePrice(g, x.product), 0));
+    credit(g, given.reduce((sum, x) => sum + worth(g, x), 0));
     return { done: true };
   }
 
@@ -112,7 +113,7 @@ export function strangers(g: Game): void {
   if (g.offers.length >= C.offers.mostOpen) return;
 
   const wanted = [...g.items.filter(x => x.arrives <= g.hour), ...myListings(g).map(l => l.item!)]
-    .filter(x => guidePrice(g, x.product) >= C.offers.smallest && !g.offers.some(o => o.item === x.id));
+    .filter(x => worth(g, x) >= C.offers.smallest && !g.offers.some(o => o.item === x.id));
   if (happens(g, Math.min(C.offers.perDayMax, C.offers.perItemPerDay * wanted.length))) add(g, wantsYours(g, pick(g, wanted)));
   if (happens(g, C.offers.salesPerDay)) add(g, sellsTheirs(g));
 }
@@ -121,14 +122,14 @@ function add(g: Game, o: Offer): void {
   g.offers.push(o);
   const item = offerItem(g, o);
   if (!item || !g.autoAccept) return;
-  const guide = guidePrice(g, item.product);
+  const guide = worth(g, item);
   if (guide < C.offers.big && offerValue(g, o) >= (guide * g.autoAccept) / 100) acceptOffer(g, o.id);
 }
 
 const someone = (g: Game) => ({ id: g.nextId++, from: stranger(g), patience: C.offers.patience, ends: g.hour + 24 * C.offers.days });
 
 function wantsYours(g: Game, item: Item): Offer {
-  const p = BY_ID.get(item.product)!, guide = guidePrice(g, p.id), taste = randomTaste(g);
+  const p = BY_ID.get(item.product)!, guide = worth(g, item), taste = randomTaste(g);
   const limit = Math.round(guide * between(g, ...(likes(taste, p) ? C.offers.payLiked : C.offers.pay)));
   const opening = limit * between(g, ...C.offers.opening), style = rand(g), cards: string[] = [];
   if (style > 0.45) {

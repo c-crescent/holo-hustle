@@ -2,6 +2,7 @@ const PATHS = {
   market: 'M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6',
   cards: 'M8 4h11v15H8zM8 7l-4 1 3 12 5-1',
   tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01',
+  gavel: 'M13 4l7 7M10 7l7 7M12 5.5l-4 4 6.5 6.5 4-4M10 12l-7 7M12 21h9',
   offers: 'M4 8h14l-4-4M20 16H6l4 4',
   clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
   gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',

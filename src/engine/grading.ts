@@ -1,0 +1,79 @@
+// Condition, inspection and grading. Every card has a hidden condition from 0 to 1. The player sees
+// clues about it, and one grading company turns it into a grade from 1 to 10 that changes its value.
+import { BY_ID } from './catalog';
+import { CONFIG as C } from './config';
+import { guidePrice, level, note, type Game, type Item, type Refusal } from './game';
+import { between } from './rng';
+
+/** A card as far as its value goes. */
+export interface Priced { product: string; grade?: number }
+
+/** How much a grade changes what a card is worth. Cards without a grade count as 1. */
+export function factor(x: Priced): number {
+  if (!x.grade) return 1;
+  const value = C.grading.value[x.grade - 1];
+  // A top grade means less on a plain card than on a holo.
+  return value > 1 ? 1 + (value - 1) * C.grading.premium[BY_ID.get(x.product)!.rarity] : value;
+}
+/** What the public guide says this card is worth, with its grade if it has one. */
+export const worth = (g: Game, x: Priced) => x.grade ? Math.max(1, Math.round(guidePrice(g, x.product) * factor(x))) : guidePrice(g, x.product);
+
+/** The grade a condition earns. */
+export const gradeOf = (condition: number) => 1 + C.grading.steps.filter(least => condition >= least).length;
+
+export interface Look {
+  /** The lowest and highest grade it could get. The real one is always in between. */
+  from: number; to: number;
+  /** How good each area looks, from 1 to 5, or null if the photos don't show it. */
+  areas: { name: string; score: number | null; says: string }[];
+}
+const AREAS: [name: string, inPhotos: boolean, says: string[]][] = [
+  ['Corners', true, ['Bent', 'Rounded', 'Soft', 'Nearly sharp', 'Sharp']],
+  ['Edges', false, ['Chipped', 'Worn', 'Some whitening', 'Nearly clean', 'Clean']],
+  ['Surface', false, ['Creased', 'Scratched', 'Light scratches', 'Nearly flawless', 'Flawless']],
+  ['Centering', true, ['Far off', 'Off', 'A little off', 'Nearly even', 'Even']],
+];
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+
+/**
+ * What the player can tell by looking, in hand or from a seller's photos. It follows from the
+ * condition alone, so looking twice shows the same thing and nothing needs saving.
+ */
+export function look(condition: number, photos: boolean): Look {
+  const s = { rng: Math.floor(condition * 2 ** 31) }, hand = between(s, -1, 1), photo = between(s, -1, 1);
+  const error = photos ? C.grading.photoError : C.grading.handError, seen = condition + (photos ? photo : hand) * error;
+  return {
+    from: gradeOf(seen - error), to: gradeOf(seen + error),
+    areas: AREAS.map(([name, inPhotos, says]) => {
+      const score = Math.round(clamp(1 + 4 * (seen + between(s, -0.1, 0.1)), 1, 5));
+      return photos && !inPhotos ? { name, score: null, says: 'Can’t tell from photos' } : { name, score, says: says[score - 1] };
+    }),
+  };
+}
+
+export const canGrade = (g: Game) => level(g) >= C.grading.level;
+
+/** Sends a card to the grading company. It is out of the player's hands until it comes back. */
+export function sendToGrade(g: Game, itemId: number): Refusal {
+  const item = g.items.find(x => x.id === itemId), p = item && BY_ID.get(item.product)!;
+  if (!item || !p) return 'You don’t have that any more.';
+  if (!canGrade(g)) return `Grading opens at reputation level ${C.grading.level + 1}.`;
+  if (p.rarity === 'pack') return 'Only cards can be graded.';
+  if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
+  if (item.grade) return 'It already has a grade.';
+  if (C.grading.fee > g.cash) return 'You don’t have enough cash.';
+  g.cash -= C.grading.fee;
+  item.cost += C.grading.fee;
+  item.arrives = g.hour + 24 * C.grading.days;
+  item.grading = true;
+  g.offers = g.offers.filter(o => o.item !== item.id);
+  note(g, 'grading', `Sent ${p.name} to be graded`, -C.grading.fee);
+  return null;
+}
+
+/** A graded card comes home. */
+export function returnGraded(g: Game, item: Item): void {
+  item.grade = gradeOf(item.condition);
+  delete item.grading;
+  note(g, 'graded', `${BY_ID.get(item.product)!.name} came back as a grade ${item.grade}`, 0);
+}

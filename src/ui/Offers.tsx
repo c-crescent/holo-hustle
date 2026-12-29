@@ -1,9 +1,10 @@
 import { useId, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
-import { guidePrice, type Game, type Listing } from '../engine/game';
+import { type Game, type Listing } from '../engine/game';
 import {
   acceptOffer, counterOffer, declineOffer, describe, makeOffer, offerItem, offerValue, patienceLeft, sellerTaste, type Offer,
 } from '../engine/offers';
+import { worth, type Priced } from '../engine/grading';
 import { Art } from './Art';
 import { inDays, money, parseMoney } from './format';
 import { act, say } from './store';
@@ -28,10 +29,10 @@ export function Offers({ g }: { g: Game }) {
   </>;
 }
 
-const Side = ({ g, title, products, cash }: { g: Game; title: string; products: string[]; cash: number }) => (
+const Side = ({ g, title, cards, cash }: { g: Game; title: string; cards: Priced[]; cash: number }) => (
   <div class="deal-side"><h3>{title}</h3>
-    <div>{products.map((id, i) => { const p = BY_ID.get(id)!; return (
-      <figure key={i}><div class={`frame ${p.rarity}`}><Art p={p} /></div><figcaption>{p.name}<span>Guide {money(guidePrice(g, id))}</span></figcaption></figure>
+    <div>{cards.map((x, i) => { const p = BY_ID.get(x.product)!; return (
+      <figure key={i}><div class={`frame ${p.rarity}`}><Art p={p} /></div><figcaption>{p.name}{x.grade && `, grade ${x.grade}`}<span>Guide {money(worth(g, x))}</span></figcaption></figure>
     ); })}
       {cash > 0 && <b class="cash">{money(cash)}</b>}</div>
   </div>
@@ -42,7 +43,7 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
   const item = offerItem(g, o), selling = o.item === undefined, short = -o.cash > g.cash;
   if (!selling && !item) return null;
   const cents = text === null ? null : parseMoney(text);
-  const gain = offerValue(g, o) - (item ? guidePrice(g, item.product) : 0);
+  const gain = offerValue(g, o) - (item ? worth(g, item) : 0);
   const ask = (e: Event) => {
     e.preventDefault();
     if (cents === null) return;
@@ -54,8 +55,8 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
     <p class="deal-top"><b>{o.from}</b><Mood left={o.patience} /><span class="muted">Ends in {inDays(o.ends - g.hour)}</span></p>
     <p class="said">{o.said}</p>
     <div class="swap">
-      <Side g={g} title="You give" products={item ? [item.product] : []} cash={Math.max(0, -o.cash)} />
-      <Side g={g} title="You get" products={o.cards} cash={Math.max(0, o.cash)} />
+      <Side g={g} title="You give" cards={item ? [item] : []} cash={Math.max(0, -o.cash)} />
+      <Side g={g} title="You get" cards={o.cards.map(product => ({ product }))} cash={Math.max(0, o.cash)} />
     </div>
     {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{gain === 0 ? 'Even at guide prices' : `${money(Math.abs(gain))} ${gain > 0 ? 'better' : 'worse'} than guide prices`}</p>
       : <label class="gain" for={id}><b>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</b></label>}
@@ -77,8 +78,8 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
   const [picked, setPicked] = useState<number[]>([]);
   const [reply, setReply] = useState<{ said: string; more?: number } | null>(null);
   const taste = sellerTaste(g, l), left = patienceLeft(g, l), cents = text.trim() ? parseMoney(text) : 0;
-  const mine = g.items.filter(x => x.arrives <= g.hour).sort((a, b) => guidePrice(g, b.product) - guidePrice(g, a.product)).slice(0, 40);
-  const cards = mine.filter(x => picked.includes(x.id)), total = (cents ?? 0) + cards.reduce((sum, x) => sum + guidePrice(g, x.product), 0);
+  const mine = g.items.filter(x => x.arrives <= g.hour).sort((a, b) => worth(g, b) - worth(g, a)).slice(0, 40);
+  const cards = mine.filter(x => picked.includes(x.id)), total = (cents ?? 0) + cards.reduce((sum, x) => sum + worth(g, x), 0);
   const send = (cash: number) => {
     const r = makeOffer(g, l.id, cash, cards.map(x => x.id));
     act(null);
@@ -96,9 +97,9 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
       <label for="offer">Cash</label>
       <input id="offer" inputMode="decimal" autocomplete="off" value={text} onInput={e => { setText(e.currentTarget.value); setReply(null); }} />
       {mine.length > 0 && <fieldset><legend>Add cards</legend><div class="picks">{mine.map(x => { const p = BY_ID.get(x.product)!; return (
-        <button type="button" key={x.id} aria-pressed={picked.includes(x.id)} title={p.name} aria-label={`${p.name}, guide ${money(guidePrice(g, p.id))}`}
+        <button type="button" key={x.id} aria-pressed={picked.includes(x.id)} title={p.name} aria-label={`${p.name}${x.grade ? `, grade ${x.grade}` : ''}, guide ${money(worth(g, x))}`}
           onClick={() => { setReply(null); setPicked(picked.includes(x.id) ? picked.filter(i => i !== x.id) : [...picked, x.id]); }}>
-          <Art p={p} /><span>{money(guidePrice(g, p.id))}</span></button>
+          <Art p={p} /><span>{money(worth(g, x))}</span></button>
       ); })}</div></fieldset>}
       <p class="muted">{cents === null ? 'Enter an amount such as 4.50.' : cents > g.cash ? 'You don’t have that much cash.'
         : `Your offer is worth ${money(total)} at guide prices. They ask ${money(l.cents)}.`}</p>

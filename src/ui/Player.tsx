@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
-import { netWorth, rank, type Game } from '../engine/game';
+import { held } from '../engine/auctions';
+import { netWorth, rank, unlocks, type Game } from '../engine/game';
 import { clock, fullDay, money } from './format';
 import { setSpeed } from './store';
 
@@ -33,7 +34,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
   return (
     <footer class="player">
       <div class="purse">
-        <span>Cash + inventory{goal && <small> / goal</small>}</span>
+        <span>Cash + inventory{held(g) > 0 && <i> and bids</i>}{goal && <small> / goal</small>}</span>
         <p><b>{money(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {dollars(CONFIG.goal)}</small>}</p>
       </div>
       <div class="speeds" role="group" aria-label="Game clock">
@@ -60,6 +61,7 @@ function Rank({ g }: { g: Game }) {
   }, [open]);
   const mouse = (to: boolean) => (e: PointerEvent) => { if (e.pointerType === 'mouse') setOpen(to); };
   const gives = (l: typeof now) => `${l.packs} packs of each set a week and ${l.slots} selling places`;
+  const opens = (lv: number) => unlocks(lv).length ? ` It also opens ${unlocks(lv).join(' and ')}.` : '';
   return <div class="rank" role="group" aria-label="Reputation" ref={box} onPointerEnter={mouse(true)} onPointerLeave={mouse(false)}>
     <button aria-expanded={open} onBlur={() => setOpen(false)} onClick={e => { if ((e as unknown as PointerEvent).pointerType !== 'mouse') setOpen(!open); }}>
       <b>{now.name}</b><span>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : `Level ${lv + 1}, the top level for now`}</span>
@@ -67,7 +69,7 @@ function Rank({ g }: { g: Game }) {
     {open && <div class="about" role="status">
       <p><b>{now.name}</b> <span>Level {lv + 1}</span></p>
       <p>You get {gives(now)}.</p>
-      <p>{next ? `Sell ${money(next.sold - g.sold)} more to become ${next.name}, with ${gives(next)}.` : 'This is the top level for now.'}</p>
+      <p>{next ? `Sell ${money(next.sold - g.sold)} more to become ${next.name}, with ${gives(next)}.${opens(lv + 1)}` : 'This is the top level for now.'}</p>
     </div>}
   </div>;
 }

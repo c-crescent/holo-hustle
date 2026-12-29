@@ -86,6 +86,43 @@ export const CONFIG = {
     smallest: 100, big: 500,
   },
 
+  /** Timed auctions. `level` is the reputation level that opens selling by auction, counted from 0. */
+  auctions: {
+    level: 1,
+    /** New auctions by simulated sellers each morning, and how many days they run. */
+    perDay: 6, days: [2, 5] as [number, number],
+    supply: { common: 0.04, uncommon: 0.08, rare: 0.33, holo: 0.55, pack: 0 } as Record<Rarity, number>,
+    /** Share of them that come with a grade, and where bidding starts against the guide. */
+    graded: 0.2, startAt: [0.1, 0.5] as [number, number],
+    /** Bidders on an auction: a base, and more for the square root of its days. */
+    crowd: [1.5, 1.7] as [number, number],
+    /** Other sellers draw fewer people than the player does, so some of their auctions end cheap. */
+    quiet: 0.7,
+    /** Share of bidders put off by a starting price at full value. */
+    scare: 0.5,
+    /** The most bidders will pay against the true price, for most people and for fans of the card. */
+    pays: [0.5, 1.1] as [number, number], fans: 0.15, fanPays: [1.05, 1.5] as [number, number],
+    /** Share of bidders who wait for the last six hours. */
+    late: 0.45,
+    /** Days the player can choose from. */
+    lengths: [1, 3, 7],
+    /** Smallest raise by price: [below this price, raise]. */
+    steps: [[100, 5], [500, 25], [2500, 50], [10_000, 100], [Infinity, 250]] as [number, number][],
+  },
+
+  /** Grading, with one company at one speed. `level` is the reputation level that opens it. */
+  grading: {
+    level: 2, company: 'Lanternfish Grading', fee: 300, days: 10,
+    /** The lowest condition for each grade from 2 to 10. Cards fresh from a pack are at 0.6 or better. */
+    steps: [0.05, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.82, 0.95],
+    /** What grades 1 to 10 are worth against an ungraded copy. */
+    value: [0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.8, 1, 1.5, 3],
+    /** How much of the extra value of a high grade each rarity gets. */
+    premium: { common: 0.7, uncommon: 0.7, rare: 0.9, holo: 1, pack: 0 } as Record<Rarity, number>,
+    /** How far off the player's own look can be, with the card in hand and from photos. */
+    handError: 0.05, photoError: 0.15,
+  },
+
   /** Prices. Holos grow fastest, so lucky packs pay more as time passes. Packs follow their contents. */
   growthPerYear: { common: 0.105, uncommon: 0.105, rare: 0.105, holo: 0.25, pack: 0 } as Record<Rarity, number>,
   growthSpread: 0.25,

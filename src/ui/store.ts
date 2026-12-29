@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
-import { level, newGame, rank, slots, step, week, type Game, type Refusal } from '../engine/game';
+import { level, newGame, rank, slots, step, unlocks, week, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
 import { money } from './format';
 
@@ -79,7 +79,7 @@ let levelSeen = level(store.game);
 /** Celebrates a new reputation level, whichever way it was earned. */
 function announce() {
   const now = level(store.game);
-  if (now > levelSeen) say(`Reputation level ${now + 1}! ${rank(store.game).now.packs} packs of each set a week and ${slots(store.game)} selling places.`);
+  if (now > levelSeen) say(`Reputation level ${now + 1}! ${rank(store.game).now.packs} packs of each set a week and ${slots(store.game)} selling places.${unlocks(now).length ? ` New: ${unlocks(now).join(' and ')}.` : ''}`);
   levelSeen = now;
 }
 
@@ -94,6 +94,8 @@ export function act(result: Refusal, done?: string): boolean {
 export function setSpeed(speed: number) { store.speed = speed; changed(); }
 export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
 
+/** Things that happen by themselves and are worth a message. */
+const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'graded'];
 let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();
@@ -105,7 +107,7 @@ setInterval(() => {
   const newest = store.game.offers.at(-1)?.id ?? 0, before = store.game.log[0], won = store.game.wonAt, weeks = Math.floor(store.game.hour / 168);
   for (; owed >= 1; owed--) step(store.game);
   const top = store.game.log[0];
-  if (top !== before && (top.kind === 'sold' || top.kind === 'arrived')) say(top.text);
+  if (top !== before && NEWS.includes(top.kind)) say(top.text);
   const offer = store.game.offers.at(-1);
   if (offer && offer.id > newest) say(offer.item === undefined ? 'Someone has something to sell you.' : 'You have a new offer.');
   if (Math.floor(store.game.hour / 168) > weeks) {
