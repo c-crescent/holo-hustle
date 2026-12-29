@@ -20,7 +20,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # Without --with-deps: the runner has the libraries, and the extra fonts sometimes take minutes to download.
+      - run: npx playwright install chromium
       - run: npm run test:browser
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5

@@ -531,7 +531,7 @@ test('inspect a card, get it graded, and see the grade', async ({ page }) => {
   await expect(page.locator('.detail')).toContainText('Being graded. 10 days left');
   await page.getByRole('button', { name: 'Close details' }).click();
   await page.getByRole('button', { name: '8×' }).click();
-  await expect(rows(page).first()).toContainText('10 grade', { timeout: 25_000 });
+  await expect(rows(page).first()).toContainText('Grade 10, Lanternfish Grading', { timeout: 25_000 });
   await page.getByRole('button', { name: 'Pause' }).click();
   await rows(page).first().click();
   await expect(page.locator('.detail')).toContainText('Graded by Lanternfish Grading');
@@ -902,4 +902,22 @@ test('sell single cards from the case, and buy a collection', async ({ page }) =
   await page.getByLabel('What you’d pay').fill('13');
   await page.getByRole('button', { name: 'Offer', exact: true }).click();
   await expect(tab(page, /^Inventory 31$/)).toBeVisible();
+});
+
+test('a graded card is in a slab with its company’s own label, and takes the same space', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page)), card = { product: 'base1-4', condition: 1, cost: 400, arrives: 0 };
+  save.items = [{ ...card, id: 90001 }, { ...card, id: 90002, grade: 9 }, { ...card, id: 90003, grade: 9, by: 'pocket' }, { ...card, id: 90004, grade: 9, by: 'north' }, { ...card, id: 90005, grade: 10, by: 'north', arrives: save.hour + 90 }];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Inventory/).click();
+  for (const name of ['Lanternfish Grading', 'Pocket Slabs', 'Northlight Authentic']) await expect(rows(page).filter({ hasText: `Grade 9, ${name}` })).toHaveCount(1);
+  // The three labels are drawn differently, not only in other colours.
+  const shapes = await rows(page).locator('.label:not(.small) g').evaluateAll(all => all.map(g => [...g.querySelectorAll('path,circle')].map(e => e.getAttribute('d') ?? 'circle').join()));
+  expect(new Set(shapes).size).toBe(3);
+  const sizes = await rows(page).locator('.frame').evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)].join(); }));
+  expect(sizes).toHaveLength(5);
+  expect(new Set(sizes).size).toBe(1);
+  await rows(page).filter({ hasText: 'Pocket Slabs' }).click();
+  await expect(page.locator('.detail').getByRole('img', { name: 'Grade 9, Pocket Slabs' })).toBeVisible();
 });

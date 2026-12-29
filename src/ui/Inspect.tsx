@@ -4,6 +4,7 @@ import { signs, throwAway, type Traits } from '../engine/fakes';
 import type { Game, Item } from '../engine/game';
 import { canGrade, canRush, companyOf, look, sendToGrade, worth } from '../engine/grading';
 import { inDays, money } from './format';
+import { Badge } from './Slab';
 import { act } from './store';
 import { useKept } from './view';
 
@@ -27,7 +28,7 @@ export function Inspect({ g, x, photos = false, item }: {
   const [by, setBy] = useKept<string>('grade.by', G.companies[0].id, G.companies.map(c => c.id)), [speed, setSpeed] = useKept<string>('grade.speed', 'normal', ['normal', 'fast']);
   if (BY_ID.get(x.product)!.rarity === 'pack' || x.exposed || x.copy !== undefined) return null;
   if (x.grade) return <section class="inspect" aria-label="Condition"><h3>Condition</h3>
-    <p class="slab"><b>{x.grade}</b><span>Graded by {companyOf(x).name}<small>An ungraded copy is worth {money(worth(g, { product: x.product }))}</small></span></p></section>;
+    <p class="graded"><Badge x={x} /><span>Graded by {companyOf(x).name}<small>An ungraded copy is worth {money(worth(g, { product: x.product }))}</small></span></p></section>;
   const open = canGrade(g), rush = canRush(g), who = open ? companyOf({ by }) : G.companies[0], fast = rush && speed === 'fast', { fee, days } = fast ? who.fast : who;
   const { from, to, areas } = look(x.condition, photos), get = look(x.condition, photos, who), now = worth(g, x);
   const grades = Array.from({ length: get.to - get.from + 1 }, (_, i) => get.to - i);
@@ -51,7 +52,7 @@ export function Inspect({ g, x, photos = false, item }: {
       <button class="secondary" disabled={g.cash < fee} onClick={() => act(sendToGrade(g, item.id, who.id, fast), `Sent to ${who.name}. It’s back in ${inDays(days * 24)}.`)}>Get it graded for {money(fee)}</button>
     </>}
     <ul class="grades">{grades.map(n => { const value = worth(g, { product: x.product, grade: n, by: who.id }); return (
-      <li key={n}><span>As a grade {n}</span><b class={value > now ? 'up' : ''}>{money(value)}</b></li>); })}</ul>
+      <li key={n}><span><Badge x={{ grade: n, by: who.id }} />As a grade {n}</span><b class={value > now ? 'up' : ''}>{money(value)}</b></li>); })}</ul>
     {item && (open ? <p class="muted">{worth(g, { product: x.product, grade: get.to, by: who.id }) - fee > now
       ? `Ungraded, it’s worth ${money(now)}.` : 'Even the best grade it could get wouldn’t cover the fee.'}</p>
       : <p class="muted">Getting cards graded opens at the {CONFIG.reputation[G.level].name} level.</p>)}

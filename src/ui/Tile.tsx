@@ -3,9 +3,10 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { BY_ID, out, SETS, type Rarity } from '../engine/catalog';
 import { fee, trend, type Game } from '../engine/game';
 import { worth, type Priced } from '../engine/grading';
-import { Art, Mark } from './Art';
+import { Mark } from './Art';
 import { money, RARITY } from './format';
 import { Icon } from './Icon';
+import { Card } from './Slab';
 import { store } from './store';
 
 export const isPack = (product: string) => BY_ID.get(product)!.rarity === 'pack';
@@ -36,7 +37,7 @@ export function Tile({ x, on, gone, off, faded, good, badge, price, note, sub, c
 }) {
   const p = BY_ID.get(x.product)!;
   return <li><button class="row" aria-pressed={on} data-gone={gone || off || faded ? '' : undefined} disabled={off} onClick={onClick}>
-    <span class={`frame ${p.rarity}`}><Art p={p} />{(gone || badge) && <em data-good={good ? '' : undefined}>{gone ? 'Gone' : badge}</em>}{x.grade && <strong>{x.grade}<span class="hide"> grade</span></strong>}</span>
+    <Card p={p} x={x}>{(gone || badge) && <em data-good={good ? '' : undefined}>{gone ? 'Gone' : badge}</em>}</Card>
     <b class="name">{p.name}</b>
     <span class="sub"><Mark r={p.rarity} />{sub ?? (p.rarity === 'pack' ? 'Sealed pack' : `${p.setName}, ${RARITY[p.rarity].toLowerCase()}`)}</span>
     <span class="cost"><b>{price}</b>{compare}</span>
