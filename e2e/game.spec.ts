@@ -131,12 +131,13 @@ test('listings stay put while the clock runs, until the player asks for new ones
   const names = () => page.locator('.list .name').allTextContents();
   const before = await names();
   await page.getByRole('button', { name: '8×' }).click();
-  const more = page.getByRole('button', { name: /^Show \d+ new$/ });
+  const more = page.getByRole('button', { name: /^Refresh, \d+ new$/ });
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
   await expect(more).toBeVisible();
   await page.getByRole('button', { name: 'Pause' }).click();
   expect(await names()).toEqual(before);
   await more.click();
-  await expect(page.getByRole('button', { name: 'Up to date' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
   expect(await names()).not.toEqual(before);
 });
 

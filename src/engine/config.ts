@@ -44,8 +44,11 @@ export const CONFIG = {
     { name: 'Top dealer', sold: 500_000, packs: 9, slots: 25 },
   ],
 
-  /** New listings by simulated sellers. */
+  /** New listings by simulated sellers come in one batch a day, at this hour, give or take a fifth. */
   arrivalsPerDay: 22,
+  arrivalHour: 9,
+  /** Nobody else buys a new listing for this many hours, so looking once a day misses nothing. */
+  firstLook: 24,
   listingLifeDays: [7, 21],
   /** A new game always opens with this many affordable bargains on the first page. */
   openingBargains: 3,

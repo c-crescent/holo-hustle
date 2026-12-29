@@ -134,7 +134,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   const live = new Set(g.listings), waiting = g.listings.filter(l => l.id >= upTo && matches(l)).length;
   const tile = (l: Listing) => (
     <Tile key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} product={l.product} gone={!live.has(l)}
-      badge={g.hour - l.listed < 12 ? 'New' : undefined} onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
+      badge={g.hour - l.listed < 24 ? 'New' : undefined} onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
       price={money(l.cents)} note={<Guide g={g} product={l.product} />} compare={<Compare g={g} product={l.product} cents={l.cents} />} />
   );
 
@@ -148,7 +148,8 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
     <div class="scroll">
     {!words && !rarity && <PackStore g={g} set={set} onOpen={onOpen} />}
     <Heading title={words ? `Results for “${search.trim()}”` : rarity ? `${RARITY[rarity as Rarity]} cards` : 'Online listings'}>
-      <button class="fresh" disabled={!waiting} onClick={() => setLoads(n => n + 1)}>{waiting ? `Show ${waiting} new` : 'Up to date'}</button>
+      <button class="fresh" data-lit={waiting ? '' : undefined} aria-label={waiting ? `Refresh, ${waiting} new` : 'Refresh'} title={waiting ? `${waiting} new listings` : 'New listings come in every morning'}
+        onClick={() => setLoads(n => n + 1)}><Icon name="refresh" />Refresh</button>
     </Heading>
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
       : <p class="empty">{min > max ? 'The lowest price is above the highest.' : 'Nothing matches right now.'} New listings appear all day. {!plain && <button class="link"
@@ -170,7 +171,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
   const sets = SETS.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
-    <Heading title="Local game shop"><span class="muted">Next delivery in {inDays(168 - (g.hour % 168))}</span></Heading>
+    <Heading title="Local game shop"><span class="muted">Next restock in {inDays(168 - (g.hour % 168))}</span></Heading>
     <ul class="store">{sets.map(s => {
       const product = `${s.id}-pack`, each = guidePrice(g, product), left = g.store[s.id] ?? 0, can = Math.min(left, Math.floor(g.cash / each));
       const buy = (n: number) => act(buyPacks(g, s.id, n), n > 1 ? `Bought ${n} packs.` : 'Bought 1 pack.');
@@ -181,7 +182,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Deliveries grow with your reputation.</span>
+    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Restocks grow with your reputation.</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }
