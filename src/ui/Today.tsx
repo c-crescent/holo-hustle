@@ -1,6 +1,6 @@
 import { useReducer, useRef } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
-import { level, myListings, packsPerWeek, slots, week, type Game } from '../engine/game';
+import { level, myListings, rank, slots, week, type Game } from '../engine/game';
 import { ago, inDays, money } from './format';
 import { isPack } from './Tile';
 
@@ -31,7 +31,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: 'offers' | 'se
         <li><span>{packs.length ? `${packs.length} ${packs.length === 1 ? 'pack' : 'packs'} to open` : 'No packs to open'}</span>
           {packs.length > 0 && <button class="chip" onClick={() => onOpen(packs.map(x => x.id))}>Open</button>}</li>
         <li><span>{myListings(g).length} of {slots(g)} selling places used</span><button class="chip" onClick={() => onGo('selling')}>See</button></li>
-        <li><span>{packsPerWeek(level(g))} new packs in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
+        <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
     <section><h3>Latest sales</h3>
@@ -49,7 +49,7 @@ const HINTS: Hint[] = [
   { id: 'open', when: g => g.packsOpened === 0 && ready(g).length > 0, title: 'Your first pack is ready',
     text: 'It holds 11 cards. The last one is the rare, and about 1 in 3 is a holo.', go: ['Go to your inventory', 'cards'] },
   { id: 'level', when: g => level(g) > 0, title: 'Your reputation went up',
-    text: 'Everything you sell counts. Each level brings more packs a week and more selling places. Your level is next to the clock.' },
+    text: 'Everything you sell counts. Each level brings more packs of every set and more selling places. Your level is next to the clock.' },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',
     text: 'Offers have no fee. Accept, decline or ask for more, but people lose patience if you push too far.', go: ['See offers', 'offers'] },
   { id: 'sell', when: g => g.sold === 0 && !myListings(g).length && g.items.some(x => x.arrives <= g.hour && !isPack(x.product)), title: 'Make your first sale',

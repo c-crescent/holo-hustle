@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
-import { buyPacks, guidePrice, isMine, level, myListings, openPack, packsPerWeek, rank, type Game, type Item, type Listing } from '../engine/game';
+import { buyPacks, guidePrice, isMine, myListings, openPack, rank, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
 import { Backup } from './Backup';
 import { Cards, OpenPacks, Selling } from './Inventory';
@@ -162,7 +162,7 @@ function Reputation({ g }: { g: Game }) {
   const { lv, now, next } = rank(g);
   return <section class="rep" aria-label="Reputation">
     <p><b>{now.name}</b><span>Level {lv + 1}</span></p>
-    <small>{next ? `Sell ${money(next.sold - g.sold)} more for ${packsPerWeek(lv + 1)} packs a week and ${next.slots} selling places.` : `${packsPerWeek(lv)} packs a week and ${now.slots} selling places. This is the top level for now.`}</small>
+    <small>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.packs} packs of each set a week and ${next.slots} selling places.` : `${now.packs} packs of each set a week and ${now.slots} selling places. This is the top level for now.`}</small>
   </section>;
 }
 
@@ -181,7 +181,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{packsPerWeek(level(g))} packs a week. Take them home right away. Deliveries grow with your reputation.</span>
+    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Deliveries grow with your reputation.</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }
