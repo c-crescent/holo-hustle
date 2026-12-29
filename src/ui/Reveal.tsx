@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
-import { guidePrice, type Game, type Item } from '../engine/game';
+import { bulkPrice, guidePrice, sellBulk, spares, type Game, type Item } from '../engine/game';
 import { Art } from './Art';
 import { money, RARITY } from './format';
+import { act } from './store';
 
 /** Shows the cards from a pack one at a time, then all of them together. */
 export function Reveal({ g, cards, paid, onOpen, onClose }:
@@ -10,6 +11,7 @@ export function Reveal({ g, cards, paid, onOpen, onClose }:
   const [at, setAt] = useState(0);
   const products = cards.map(c => BY_ID.get(c.product)!), done = at >= cards.length;
   const worth = cards.reduce((sum, c) => sum + guidePrice(g, c.product), 0);
+  const extra = spares(g).filter(x => cards.some(c => c.id === x.id));
   const waiting = g.items.filter(x => BY_ID.get(x.product)!.rarity === 'pack' && x.arrives <= g.hour);
 
   // Fetch the pictures ahead of time, so each card is there when it turns over.
@@ -27,6 +29,9 @@ export function Reveal({ g, cards, paid, onOpen, onClose }:
       <ul class="pulls">{products.map(p => (
         <li key={p.id}><div class={`frame ${p.rarity}`}><Art p={p} /></div>{money(guidePrice(g, p.id))}</li>
       ))}</ul>
+      {extra.length > 0 ? <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
+        Sell the {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>
+        : <p>Commons and uncommons sold. Your {products[products.length - 1].name} is in your binder.</p>}
       <div class="reveal-buttons">
         {waiting.length > 0 && <button class="secondary" onClick={() => onOpen(waiting[0].id)}>Open another ({waiting.length} left)</button>}
         <button class="primary" ref={focus} onClick={onClose}>Done</button>

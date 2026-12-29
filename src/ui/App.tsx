@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import { guidePrice, isMine, myListings, openPack, type Game, type Item, type Listing } from '../engine/game';
+import { bulkPrice, guidePrice, isMine, myListings, openPack, sellBulk, spares, type Game, type Item, type Listing } from '../engine/game';
 import { Art } from './Art';
 import { Backup } from './Backup';
 import { Detail, type Selection } from './Detail';
@@ -145,7 +145,7 @@ function Market({ g, sel, onPick, search, clear }:
     {!g.log.some(e => e.kind === 'sold') && g.hour < 24 * 60 && <div class="tip">
       <h2>Turn $100 into $1,000</h2>
       <p>Find something priced below its guide price, buy it, wait for it to arrive, then sell it for more. Every sale costs you a 10% fee.
-        You can also buy sealed packs and open them. The clock starts when you press play.</p>
+        You can also open sealed packs, which pays off on average. The clock starts when you press play.</p>
     </div>}
     {packs.length > 0 && <>
       <Heading title="Sealed packs"><button class="more" onClick={() => setRarity('pack')}>Show all</button></Heading>
@@ -175,8 +175,12 @@ function Tile({ product, on, gone, badge, price, note, sub, onClick }:
 
 function Cards({ g, sel, onPick }: { g: Game; sel: Selection | null; onPick: Pick }) {
   const total = g.items.reduce((sum, it) => sum + guidePrice(g, it.product), 0);
+  const extra = spares(g);
   return <>
     <Heading title="My cards">{g.items.length > 0 && <span class="muted">Worth {money(total)}</span>}</Heading>
+    {extra.length > 1 && <p class="bulk"><button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
+      Sell all {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>
+      <span class="muted">Sells at once for 75% of the guide price, with no fee.</span></p>}
     {g.items.length ? <ul class="tiles">{binder(g).map(it => (
       <Tile key={it.id} product={it.product} on={sel?.kind === 'item' && sel.id === it.id} sub={where(g, it)}
         onClick={() => onPick({ kind: 'item', id: it.id, product: it.product })}

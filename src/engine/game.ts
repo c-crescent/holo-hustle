@@ -52,6 +52,8 @@ export interface Game extends HasRng {
   wonAt: number | null;
   packsOpened: number;
   holosPulled: number;
+  /** Which version of the starting prices this game uses. See restore. */
+  prices: 2;
 }
 
 const PLAYER = 'You';
@@ -88,9 +90,13 @@ export const newMarket = (cents: number): Market =>
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
-    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0,
+    log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2,
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
+  for (const p of byRarity.pack) {
+    const m = g.markets[p.id];
+    m.base = m.guide = packPrice(g, p.set);
+  }
   // Give every product a past, so charts and the listings page are full from the first minute.
   for (let day = 1; day <= WARMUP_WEEKS * 7; day++) movePrices(g, day % 7 === 0);
   for (let h = -14 * 24; h < 0; h++) { g.hour = h; trade(g); }
@@ -122,11 +128,24 @@ export function step(g: Game): void {
   }
 }
 
+const inSet = Object.groupBy(PRODUCTS, p => `${p.set} ${p.rarity}`);
+
+/** What a pack should cost, given what its cards sell for after fees. See packPriceShare. */
+export function packPrice(g: Game, set: string): number {
+  const average = (r: Rarity) => {
+    const cards = inSet[`${set} ${r}`]!;
+    return cards.reduce((sum, c) => sum + g.markets[c.id].base, 0) / cards.length;
+  };
+  const bulk = C.bulkRate * (C.pack.common * average('common') + C.pack.uncommon * average('uncommon'));
+  const kept = 1 - C.feeRate, plain = bulk + kept * average('rare'), lucky = bulk + kept * average('holo');
+  return plain + C.packPriceShare * C.pack.holoChance * (lucky - plain);
+}
+
 function movePrices(g: Game, weekEnds: boolean): void {
   for (const p of PRODUCTS) {
     const m = g.markets[p.id];
-    const growth = Math.log(1 + (p.rarity === 'pack' ? C.packGrowthPerYear : C.cardGrowthPerYear));
-    m.base *= Math.exp(growth / 365 + (C.growthSpread / Math.sqrt(365)) * normal(g));
+    m.base *= Math.exp(Math.log(1 + C.growthPerYear[p.rarity]) / 365 + (C.growthSpread / Math.sqrt(365)) * normal(g));
+    if (p.rarity === 'pack') m.base += (packPrice(g, p.set) - m.base) * C.packPricePull;
     m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g);
     if (rand(g) < C.spikesPerDay)
       m.move += between(g, C.spikeSize[0], C.spikeSize[1]) * (rand(g) < C.spikeUpShare ? 1 : -1);
@@ -241,6 +260,23 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
     id: g.nextId++, product: item.product, condition: item.condition, cents, seller: PLAYER,
     listed: g.hour, ends: Infinity, item,
   });
+  return null;
+}
+
+/** Commons and uncommons on hand, which can be sold in one go. */
+export const spares = (g: Game, from = g.items) => from.filter(x =>
+  x.arrives <= g.hour && ['common', 'uncommon'].includes(BY_ID.get(x.product)!.rarity));
+export const bulkPrice = (g: Game, items: Item[]) =>
+  items.reduce((sum, x) => sum + Math.max(1, Math.round(guidePrice(g, x.product) * C.bulkRate)), 0);
+
+/** Sells commons and uncommons at once, with no listing and no fee. */
+export function sellBulk(g: Game, itemIds: number[]): Refusal {
+  const ids = new Set(itemIds), sold = spares(g).filter(x => ids.has(x.id));
+  if (!sold.length) return 'You don’t have those any more.';
+  const earned = bulkPrice(g, sold), gone = new Set(sold);
+  g.cash += earned;
+  g.items = g.items.filter(x => !gone.has(x));
+  note(g, 'sold', sold.length === 1 ? `Sold ${BY_ID.get(sold[0].product)!.name}` : `Sold ${sold.length} commons and uncommons`, earned);
   return null;
 }
 

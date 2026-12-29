@@ -18,6 +18,19 @@ export const CONFIG = {
   pack: { common: 7, uncommon: 3, holoChance: 1 / 3 },
   /** A soft start: if none of the first packs held a holo, the last of them always does. */
   protectedPacks: 3,
+  /** Added to the data's starting price, so an ordinary pack is still worth about what it cost. */
+  priceBoost: { common: 10, uncommon: 25, rare: 70, holo: 40, pack: 0 } as Record<Rarity, number>,
+  /** No card of a rarity starts below this, which keeps unlucky packs from being worthless. */
+  priceFloor: { common: 20, uncommon: 35, rare: 145, holo: 260, pack: 0 } as Record<Rarity, number>,
+  /**
+   * What sealed packs cost, set by what their contents sell for after fees. At 0 a pack costs what
+   * one without a holo brings in. At 1 it costs the average of all packs, so opening earns nothing.
+   */
+  packPriceShare: 0.15,
+  /** Share of the gap to that price that closes each day. */
+  packPricePull: 0.03,
+  /** Commons and uncommons can be sold at once, without a listing, for this share of the guide price. */
+  bulkRate: 0.75,
 
   /** New listings by simulated sellers. */
   arrivalsPerDay: 22,
@@ -42,9 +55,8 @@ export const CONFIG = {
   demand: { common: 0.7, uncommon: 0.8, rare: 1, holo: 1.25, pack: 1.4 } as Record<Rarity, number>,
   supply: { common: 0.12, uncommon: 0.15, rare: 0.27, holo: 0.29, pack: 0.17 } as Record<Rarity, number>,
 
-  /** Prices. Growth takes today's values over the 27 years since 1999. */
-  cardGrowthPerYear: 0.105,
-  packGrowthPerYear: 0.2,
+  /** Prices. Holos grow fastest, so lucky packs pay more as time passes. Packs follow their contents. */
+  growthPerYear: { common: 0.105, uncommon: 0.105, rare: 0.105, holo: 0.25, pack: 0 } as Record<Rarity, number>,
   growthSpread: 0.25,
   /** Share of a short-term price move that is still there a day later. */
   moveMemory: 0.97,

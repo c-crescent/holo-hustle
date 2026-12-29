@@ -116,10 +116,13 @@ test('open two packs, one card at a time and then all at once', async ({ page })
   }
   await expect(page.getByRole('heading', { name: /^Your pack is worth/ })).toBeVisible();
   await expect(page.locator('.pulls li')).toHaveCount(11);
+  await page.getByRole('button', { name: /^Sell the 10 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Open another (1 left)' }).click();
   await page.getByRole('button', { name: 'Skip to the end' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(tab(page, 'My cards 22')).toBeVisible();
+  await expect(tab(page, 'My cards 12')).toBeVisible();
+  await page.getByRole('button', { name: /^Sell all 10 commons and uncommons for/ }).click();
+  await expect(tab(page, 'My cards 2')).toBeVisible();
   await expect(page.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true');
 });
 

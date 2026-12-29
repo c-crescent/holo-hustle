@@ -22,6 +22,7 @@ npm install
 npm run dev       # play while you edit
 npm test          # check the rules
 npm run balance   # let automated players show how hard the game is
+npm run packs     # show what opening packs earns
 npm run build     # make dist/index.html, one file that runs anywhere
 npm run test:browser  # play the built game in Chromium (first: npx playwright install chromium)
 ```

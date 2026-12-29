@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
 import {
-  buy, expectedDays, fee, guidePrice, isMine, reprice, sell, takeDown, type Game, type Item, type Listing,
+  bulkPrice, buy, expectedDays, fee, guidePrice, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
 import { Art, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
@@ -102,6 +102,10 @@ function Sell({ g, item, onSelect, onOpen }:
       onSelect({ kind: 'listing', id: l.id, product: l.product });
     }
   }} />;
+  if (spares(g, [item]).length) return <>
+    {form}
+    <button class="secondary" onClick={() => act(sellBulk(g, [item.id]), 'Sold.')}>Sell right now for {money(bulkPrice(g, [item]))}</button>
+  </>;
   if (BY_ID.get(item.product)!.rarity !== 'pack') return form;
   return <>
     <div class="action">

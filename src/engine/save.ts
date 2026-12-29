@@ -24,10 +24,16 @@ export function restore(text: string): Game | null {
   const g: Game = {
     version: 1, rng: s.rng as number, hour: s.hour as number, cash: s.cash as number, nextId: s.nextId as number,
     wonAt: isNumber(s.wonAt) ? s.wonAt : null,
-    packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), markets: {}, listings: [], items: [],
+    packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), prices: 2, markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string') : [],
   };
   for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
+
+  // Games from before the kinder packs keep their price moves, on top of the new starting prices.
+  if (s.prices !== 2) for (const p of PRODUCTS) if (s.markets[p.id] !== undefined) {
+    const m = g.markets[p.id], factor = p.cents / p.dataCents;
+    m.base *= factor; m.guide *= factor; m.history = m.history.map(c => Math.round(c * factor));
+  }
 
   const readItem = (x: unknown): Item | null => {
     if (!isObject(x) || !isNumber(x.id) || typeof x.product !== 'string' || !isNumber(x.cost)) return null;
