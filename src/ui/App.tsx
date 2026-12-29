@@ -74,12 +74,12 @@ export function App() {
       </div>
 
       <main>
-        <div class="top">
+        {tab !== 'shop' && <div class="top">
           <label class="search"><Icon name="search" />
             <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : tab === 'auctions' ? 'Search the auctions' : 'Search for a card'} aria-label={`Search ${where}`} value={search}
               onInput={e => find(e.currentTarget.value)} />
           </label>
-        </div>
+        </div>}
         <div class="page list" key={tab}>
           <Hints g={g} speed={speed} tab={tab} onGo={setTab} />
           {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => searchMarket('')} onOpen={open} />}

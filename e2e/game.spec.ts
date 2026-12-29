@@ -575,7 +575,7 @@ test('nothing in the shop moves while the clock runs', async ({ page }) => {
   await page.getByRole('button', { name: /^Sign the lease for/ }).click();
   await page.getByRole('button', { name: 'Order a box of Jungle' }).click();
   await page.getByRole('button', { name: 'Shelves', exact: true }).click();
-  const where = () => page.evaluate(() => ['.floor', '.parts', '.racks li:last-child select'].map(s => { const b = document.querySelector(s)!.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
+  const where = () => page.evaluate(() => ['.floor', '.notice', '.parts', '.racks li:last-child select'].map(s => { const b = document.querySelector(s)!.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
   const before = await where();
   await page.getByRole('button', { name: '8×' }).click();
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(500); expect(await where()).toEqual(before); }
@@ -592,6 +592,29 @@ test('a shop with unpaid rent stays closed until it is paid', async ({ page }) =
   await expect(page.getByText('Closed until the rent is paid')).toBeVisible();
   await page.getByRole('button', { name: 'Pay $20.00' }).click();
   await expect(page.getByText('Closed until the rent is paid')).toHaveCount(0);
+});
+
+test('the shop says what needs doing and explains the week', async ({ page }) => {
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  await expect(page.getByText(/^Shelf 1 is empty/)).toBeVisible();
+  await page.locator('.notice').getByRole('button', { name: /^Order 1 for/ }).click();
+  await expect(page.getByText(/^Shelf 2 is empty/)).toBeVisible();
+  await page.getByRole('button', { name: /^Order everything left for/ }).click();
+  await expect(page.getByText('Nothing needs your attention.')).toBeVisible();
+  await page.getByRole('button', { name: /^Shelf 2, Jungle packs/ }).click();
+  await expect(page.locator('.racks li[data-on]')).toContainText('Jungle packs');
+  await page.getByLabel('Price every shelf').selectOption('110');
+  await expect(page.getByLabel('Price on shelf 3')).toHaveValue('110');
+  const save = JSON.parse(await stored(page));
+  save.shop.days = Array.from({ length: 9 }, () => ({ visitors: 10, buyers: 3, dear: 7, empty: 0, sales: 3000, costs: 270, goods: 2000, rent: 0, by: { 'base1 pack': { sold: 6, dear: 7 } } }));
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: 'Results', exact: true }).click();
+  await expect(page.getByRole('row', { name: /^Profit/ })).toContainText('$51.10');
+  await expect(page.getByText('49 of 70 people found it too expensive.')).toBeVisible();
+  await expect(page.locator('.bars li')).toHaveCount(9);
 });
 
 test('haggle over a box, then give up the shop', async ({ page }) => {
