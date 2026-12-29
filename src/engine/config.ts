@@ -151,6 +151,24 @@ export const CONFIG = {
     askFrom: 0.75, mostAsks: 3,
   },
 
+  /** Single cards in the player's shop. */
+  singles: {
+    places: 24, mostPlaces: 60, growBy: 12, growCost: 5_000,
+    /** Cards worth less than this don't go into the case, and ones that cost more are haggled over. */
+    least: 100, big: 2_000,
+    /** Price rules by what a card is worth, with the percentage of the guide each starts at. */
+    bands: [{ below: 200, percent: 120 }, { below: 500, percent: 115 }, { below: 2_000, percent: 110 }, { below: Infinity, percent: 110 }],
+    /** How sales in the case compare with a listing online: how often, and how much more people pay. */
+    saleRate: 1.1, pays: 1.1,
+    /** People who bring one card, by rarity. From `talk` up, they come to the counter. */
+    sellersPerDay: 1.8, brings: { common: 0.1, uncommon: 0.2, rare: 0.45, holo: 0.25 } as Partial<Record<Rarity, number>>, talk: 500,
+    /** The least people take for a cheap card, against the guide: the average and how much it differs. */
+    floor: [0.6, 0.1] as [number, number],
+    collectionsPerDay: 0.12, mostSellers: 4,
+    /** Cards in a collection: the smallest, then the largest by reputation level. `guess` is what an owner thinks an unseen card is worth. */
+    collection: { sizes: [20, 40, 50, 60, 120], shown: 5, guess: 70 },
+  },
+
   /** Loans, in cents. Limits are by reputation level. */
   loans: {
     limits: [0, 0, 0, 40_000, 100_000], smallest: 5_000, weeks: 8,

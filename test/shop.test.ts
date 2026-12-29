@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/engine/config';
-import { netWorth, newGame, step, type Game } from '../src/engine/game';
+import { guidePrice, netWorth, newGame, step, type Game } from '../src/engine/game';
 import { payOverdue } from '../src/engine/bank';
+import { acceptSeller, casePrice, counterSeller, fillCase, fitsCase, putInCase, takeFromCase } from '../src/engine/singles';
 import { restore, serialize } from '../src/engine/save';
 import {
   acceptAsk, addShelf, counterAsk, endLease, guideFor, isOpen, lastDays, needs, order, orderAll, profit, total, PER_BOX, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, shopWorth, signLease, takeBox, wholesale,
@@ -217,4 +218,62 @@ it('points out what needs attention', () => {
   expect(kinds()).toEqual(['rent']);
   g.shop!.owes = 100;
   expect(kinds()).toEqual(['owed']);
+});
+
+describe('single cards', () => {
+  const give = (g: Game, product: string, n = 1) => { for (let i = 0; i < n; i++) g.items.push({ id: g.nextId++, product, condition: 0.7, cost: 100, arrives: g.hour }); };
+  const dear = 'base1-4', cheap = 'base1-58';
+
+  it('go into the case by value, and come back out', () => {
+    const g = rich(), before = netWorth(g);
+    give(g, dear); give(g, cheap); give(g, 'base1-pack');
+    const worthThen = netWorth(g);
+    expect(worthThen).toBeGreaterThan(before);
+    expect(fillCase(g)).toBeNull();
+    expect(g.shop!.counter.cards.map(x => x.product)).toEqual([dear]);
+    expect(netWorth(g)).toBe(worthThen);
+    expect(casePrice(g, { product: dear })).toBe(Math.round(guidePrice(g, dear) * 1.1));
+    expect(takeFromCase(g, g.shop!.counter.cards[0].id)).toBeNull();
+    expect(g.items).toHaveLength(3);
+    g.shop!.counter.places = 0;
+    expect(putInCase(g, [g.items[0].id])).not.toBeNull();
+  });
+  it('keep the last copy at home when the player wants one of each', () => {
+    const g = rich();
+    give(g, dear, 3);
+    g.keepOne = true;
+    expect(fitsCase(g)).toHaveLength(2);
+  });
+  it('sell from the case, with a talk about the expensive ones', () => {
+    const g = rich(), c = g.shop!.counter;
+    give(g, dear); give(g, 'base1-10', 10);
+    fillCase(g);
+    c.prices = c.prices.map(() => 80);
+    run(g, 24 * 40);
+    expect(c.cards.filter(x => x.product !== dear).length).toBeLessThan(5);
+    expect(g.log.some(e => e.kind === 'case')).toBe(true);
+    expect(c.cards.some(x => x.product === dear)).toBe(true);
+    const item = c.cards.find(x => x.product === dear)!, cash = g.cash;
+    g.shop!.asks = [{ id: 9_000, from: 'a', set: 'base1', item: item.id, cash: 5_000, limit: 5_500, patience: 3, said: '', ends: g.hour + 9 }];
+    expect(counterAsk(g, 9_000, 5_400).done).toBe(true);
+    expect([g.cash, c.cards.includes(item), g.shop!.asks.length]).toEqual([cash + 5_400, false, 0]);
+  });
+  it('are bought by the rule, and only when there is one', () => {
+    const bought = (buys: number) => { const g = rich(); g.shop!.counter.buys = buys; run(g, 24 * 60); return g.log.filter(e => e.text.endsWith('at the counter')).length; };
+    expect(bought(0)).toBe(0);
+    expect(bought(75)).toBeGreaterThan(bought(50));
+  });
+  it('come in collections, with only the first few in sight', () => {
+    const g = rich();
+    let x;
+    for (let h = 0; h < 24 * 90 && !x; h++) { step(g); x = g.shop!.counter.sellers.find(o => o.cards.length > 1); }
+    expect(x!.shown).toBeLessThan(x!.cards.length);
+    const cash = g.cash = 100_000, had = g.items.length, n = x!.cards.length;
+    expect(counterSeller(g, x!.id, 1).done).toBe(false);
+    expect(counterSeller(g, x!.id, x!.cash).done).toBe(true);
+    expect(g.items).toHaveLength(had + n);
+    expect(g.cash).toBeLessThan(cash);
+    expect(acceptSeller(g, x!.id)).not.toBeNull();
+    expect(restore(serialize(g))).toEqual(g);
+  });
 });

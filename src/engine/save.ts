@@ -104,7 +104,7 @@ export function restore(text: string): Game | null {
   if (isNumber(s.bankruptAt)) g.bankruptAt = s.bankruptAt;
   if (isObject(s.goals)) for (const { id } of GOALS) if (isNumber(s.goals[id])) g.goals[id] = s.goals[id] as number;
   if (isObject(s.best) && BY_ID.has(s.best.product as string) && positive(s.best.cents)) g.best = { product: s.best.product as string, cents: s.best.cents };
-  const ids = [...(shop ? [...shop.asks, ...shop.visits] : []), ...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
+  const ids = [...(shop ? [...shop.asks, ...shop.visits, ...shop.counter.cards, ...shop.counter.sellers] : []), ...g.offers, ...g.auctions, ...g.auctions.flatMap(a => a.item ?? []), ...g.items, ...g.listings, ...g.listings.flatMap(l => l.item ?? [])].map(x => x.id);
   g.nextId = ids.reduce((max, id) => Math.max(max, id + 1), g.nextId);
   if (!Array.isArray(s.auctions)) openAuctions(g);   // saves from before there were auctions
   return g;

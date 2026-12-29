@@ -10,23 +10,25 @@ import type { Auction } from '../engine/auctions';
 import { worth, type Priced } from '../engine/grading';
 import { offerItem } from '../engine/offers';
 import { Bid, HowToSell, MyAuction } from './Auctions';
+import { InCase, ToCase } from './Case';
 import { Inspect } from './Inspect';
 import { Deal, Haggle } from './Offers';
 import { act, say, setSpeed, store } from './store';
 import { Compare } from './Tile';
 
 /** What the side panel shows: a listing, an auction, or something you own. */
-export type Selection = { kind: 'listing' | 'item' | 'auction'; id: number; product: string };
+export type Selection = { kind: 'listing' | 'item' | 'auction' | 'case'; id: number; product: string };
 
 export function Detail({ g, sel, onSelect, onOpen }:
   { g: Game; sel: Selection; onSelect: (s: Selection | null) => void; onOpen: (itemId: number) => void }) {
   const p = BY_ID.get(sel.product)!, m = g.markets[sel.product];
   const listing = sel.kind === 'listing' ? g.listings.find(l => l.id === sel.id) : undefined;
   const item = sel.kind === 'item' ? g.items.find(i => i.id === sel.id) : undefined;
+  const shown = sel.kind === 'case' ? g.shop?.counter.cards.find(i => i.id === sel.id) : undefined;
   // An auction leaves the list when it ends. Hold on to it, so the panel can still say how it went.
   const kept = useRef<Auction | undefined>(undefined);
   if (sel.kind === 'auction') kept.current = g.auctions.find(a => a.id === sel.id) ?? kept.current;
-  const auction = kept.current, it = listing ?? item ?? auction, x = { product: p.id, ...(it?.grade && { grade: it.grade }) };
+  const auction = kept.current, it = listing ?? item ?? shown ?? auction, x = { product: p.id, ...(it?.grade && { grade: it.grade }) };
   const offers = item || (listing && isMine(listing)) ? g.offers.filter(o => offerItem(g, o)?.product === p.id) : [];
   const copies = item ? g.items.filter(o => o.product === p.id).length : 0;
   const others = g.listings.filter(l => l.product === p.id && !isMine(l) && l.id !== sel.id).sort((a, b) => a.cents - b.cents);
@@ -47,10 +49,11 @@ export function Detail({ g, sel, onSelect, onOpen }:
       {listing && isMine(listing) ? <Mine g={g} l={listing} onSelect={onSelect} />
         : listing ? <Buy g={g} l={listing} onSelect={onSelect} />
         : auction ? (auction.item ? <MyAuction g={g} a={auction} onSelect={onSelect} /> : <Bid key={auction.id} g={g} a={auction} />)
+        : shown ? <InCase g={g} item={shown} onSelect={onSelect} />
         : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
-        : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : sel.kind === 'auction' ? 'This auction has ended.' : 'You no longer have this.'}</p>}
+        : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : sel.kind === 'auction' ? 'This auction has ended.' : sel.kind === 'case' ? 'It isn’t in the case any more.' : 'You no longer have this.'}</p>}
 
-      {it && !item?.grading && <Inspect g={g} x={it} photos={listing ? !isMine(listing) : auction ? !auction.item : item!.arrives > g.hour}
+      {it && !item?.grading && <Inspect g={g} x={it} photos={listing ? !isMine(listing) : auction ? !auction.item : !!item && item.arrives > g.hour}
         item={item && item.arrives <= g.hour ? item : undefined} />}
 
       <Chart g={g} product={p.id} />
@@ -133,9 +136,10 @@ function Sell({ g, item, onSelect, onOpen }:
   }} /></HowToSell>;
   if (spares(g, [item]).length) return <>
     {form}
+    <ToCase g={g} item={item} onSelect={onSelect} />
     <button class="secondary" onClick={() => act(sellBulk(g, [item.id]), 'Sold.')}>Sell right now for {money(bulkPrice(g, [item]))}</button>
   </>;
-  if (BY_ID.get(item.product)!.rarity !== 'pack') return form;
+  if (BY_ID.get(item.product)!.rarity !== 'pack') return <>{form}<ToCase g={g} item={item} onSelect={onSelect} /></>;
   return <>
     <div class="action">
       <button class="primary" onClick={() => onOpen(item.id)}>Open this pack</button>
