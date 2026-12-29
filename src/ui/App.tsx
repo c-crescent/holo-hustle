@@ -1,14 +1,15 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { myBids } from '../engine/auctions';
-import { BY_ID, SETS, type Rarity } from '../engine/catalog';
+import { BY_ID, nextSet, out, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
 import { owned } from '../engine/goals';
 import { worth } from '../engine/grading';
-import { Art } from './Art';
+import { Art, Mark } from './Art';
 import { Auctions } from './Auctions';
 import { Backup } from './Backup';
-import { Bankrupt, Fortune } from './Bank';
+import { Bankrupt, Fortune, ThrownOut } from './Bank';
+import { isOver } from '../engine/copies';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
 import { day, fullDay, inDays, money, parseMoney, RARITY } from './format';
@@ -19,6 +20,7 @@ import { Progress } from './Progress';
 import { Player } from './Player';
 import { Reveal } from './Reveal';
 import { Shop } from './Shop';
+import { setSound, soundOn } from './sound';
 import { act, playHere, restart, setSpeed, store, useStore } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today } from './Today';
@@ -49,6 +51,7 @@ export function App() {
     setPulled({ packs, paid, speed: pulled?.speed ?? speed });
     setSpeed(0); setSel(null); setTab('cards');
   };
+  const anew = () => { restart(); resetHints(); setSel(null); resetView(); setTab('market'); setSeenWin(false); setSeenFortune(false); setSeenBroke(undefined); };
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
@@ -92,7 +95,7 @@ export function App() {
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
-          {tab === 'shop' && <Shop g={g} speed={speed} sel={sel} onPick={setSel} />}
+          {tab === 'shop' && <Shop g={g} speed={speed} sel={sel} onPick={setSel} onFind={name => { searchMarket(name); setTab('market'); }} />}
           {tab === 'progress' && <Progress g={g} onFind={name => { searchMarket(name); setTab('market'); }} onSettings={shop ? () => setTab('settings') : undefined} />}
           {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); setSeenFortune(won); setSeenBroke(store.game.bankruptAt); }} />}
         </div>
@@ -113,7 +116,8 @@ export function App() {
     </div></div>}
     {!elsewhere && !pulled && g.goals.fortune !== undefined && !seenFortune && seenWin && <Fortune g={g} onClose={() => setSeenFortune(true)} />}
     {!elsewhere && !pulled && g.bankruptAt !== undefined && g.bankruptAt !== seenBroke && <Bankrupt g={g} onClose={() => setSeenBroke(g.bankruptAt)}
-      onNew={() => { restart(); resetHints(); setSel(null); resetView(); setTab('market'); setSeenWin(false); setSeenFortune(false); setSeenBroke(undefined); }} />}
+      onNew={anew} />}
+    {!elsewhere && isOver(g) && <ThrownOut g={g} onNew={anew} />}
     {!elsewhere && !pulled && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
       <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. {g.shop ? 'Your shop is only getting started.' : canLease(g) ? 'You’re well known enough to rent your own shop now.' : `Next, a shop of your own. You can rent one as a ${CONFIG.reputation[CONFIG.shop.level].name}.`}</p>
@@ -180,7 +184,8 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
 }
 
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
-  const sets = SETS.filter(s => !set || s.id === set);
+  const soon = nextSet(g), leaves = out(g).stocked.length >= CONFIG.stockedSets && out(g).stocked[0];
+  const sets = out(g).stocked.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
     <Heading title="Local game shop"><span class="muted">Next restock in {inDays(168 - (g.hour % 168))}</span></Heading>
@@ -194,13 +199,13 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Restocks grow with your reputation.</span>
+    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {soon.name} comes out in {inDays(soon.from - g.hour)}{leaves && `, and ${leaves.name} leaves the shop then`}.</>}</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }
 
 function Settings({ onReset }: { onReset: (won: boolean) => void }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(false), [sound, setHeard] = useState(soundOn());
   return <div class="scroll"><div class="settings">
     <Heading title="Settings" />
     <section><Backup onRestored={() => onReset(true)} /></section>
@@ -212,8 +217,16 @@ function Settings({ onReset }: { onReset: (won: boolean) => void }) {
         : <p class="buttons"><button class="secondary" onClick={() => setAsking(true)}>Start a new game</button></p>}
     </section>
     <section>
+      <h3>Sound</h3>
+      <p class="buttons"><button class="chip" aria-pressed={sound} onClick={() => { setSound(!sound); setHeard(!sound); }}>{sound ? 'Sound is on' : 'Sound is off'}</button></p>
+    </section>
+    <section>
+      <h3>Rarity signs</h3>
+      <ul class="signs">{RARITIES.map(r => <li key={r}><Mark r={r} /> {RARITY[r]}</li>)}</ul>
+    </section>
+    <section>
       <h3>Keyboard shortcuts</h3>
-      <p>Space plays or pauses the clock. 1, 2 and 3 set the speed to 1×, 3× and 8×.</p>
+      <p>Space plays or pauses the clock. 1, 2 and 3 set the speed to 1×, 3× and 8×. / goes to the search box. The arrow keys move between cards, Enter opens one and Escape closes it.</p>
     </section>
     <section>
       <h3>About</h3>

@@ -1,5 +1,5 @@
 // Milestones and set completion.
-import { PRODUCTS, SETS } from './catalog';
+import { out, PRODUCTS, SETS } from './catalog';
 import { CONFIG as C } from './config';
 import { guidePrice, netWorth, note, type Game } from './game';
 import { lastDays, profit, total } from './shop';
@@ -8,7 +8,7 @@ const inSet = Object.fromEntries(SETS.map(s => [s.id, PRODUCTS.filter(p => p.set
 export const cardsIn = (set: string) => inSet[set];
 
 /** Every card the player has at home right now. */
-export const owned = (g: Game) => new Set(g.items.filter(x => x.arrives <= g.hour || x.grading).map(x => x.product));
+export const owned = (g: Game) => new Set(g.items.filter(x => !x.exposed && x.copy === undefined && (x.arrives <= g.hour || x.grading)).map(x => x.product));
 export function setProgress(g: Game, set: string, have = owned(g)) {
   const missing = inSet[set].filter(p => !have.has(p.id));
   return { all: inSet[set].length, have: inSet[set].length - missing.length, missing, cost: missing.reduce((sum, p) => sum + guidePrice(g, p.id), 0) };
@@ -36,7 +36,7 @@ export const GOALS: Goal[] = [
   { id: 'packs', title: 'Open 200 packs', packs: 3, at: g => [g.packsOpened, 200] },
   { id: 'set', title: 'Complete a set', packs: 10, at: g => [Math.min(1, complete(g)), 1] },
   { id: 'dealer', title: 'Become a Top dealer', packs: 5, at: g => [Math.min(g.sold, C.reputation[4].sold), C.reputation[4].sold], money: true },
-  { id: 'sets', title: 'Complete every set at once', packs: 15, at: g => [complete(g), SETS.length] },
+  { id: 'sets', title: 'Complete three sets at once', packs: 15, at: g => [Math.min(3, complete(g)), 3] },
   { id: 'fortune', title: `Reach ${`$${(C.fortune / 100).toLocaleString('en-US')}`} in all`, packs: 0, at: g => [Math.max(0, netWorth(g)), C.fortune], money: true },
 ];
 
@@ -48,7 +48,7 @@ export function checkGoals(g: Game): void {
     if (now < target) continue;
     g.goals[goal.id] = g.hour;
     // They go in front, because the screen looks for something just bought at the end.
-    for (let i = 0; i < goal.packs; i++) g.items.unshift({ id: g.nextId++, product: `${SETS[i % SETS.length].id}-pack`, condition: 1, cost: 0, arrives: g.hour });
+    for (let i = 0; i < goal.packs; i++) g.items.unshift({ id: g.nextId++, product: `${out(g).stocked[i % out(g).stocked.length].id}-pack`, condition: 1, cost: 0, arrives: g.hour });
     note(g, 'milestone', `Milestone: ${goal.title}${goal.packs ? `. You get ${goal.packs === 1 ? 'a booster pack' : `${goal.packs} booster packs`}` : ''}`, 0);
   }
 }

@@ -1,9 +1,11 @@
 import { useReducer, useRef } from 'preact/hooks';
 import { leading, myBids } from '../engine/auctions';
 import { graceLeft, overdue } from '../engine/bank';
-import { BY_ID } from '../engine/catalog';
+import { canCopy } from '../engine/copies';
+import { BY_ID, out } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
+import { Coming } from './Events';
 import { ago, inDays, money } from './format';
 import { GoalRow, nextGoals } from './Progress';
 import { isPack } from './Tile';
@@ -40,6 +42,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
         <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
     {nextGoals(g, 2).length > 0 && <section><h3>Next milestones</h3><ul class="goals">{nextGoals(g, 2).map(goal => <GoalRow key={goal.id} g={g} goal={goal} />)}</ul></section>}
+    <section><h3>Coming up</h3><Coming g={g} /></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
     <section><h3>Latest sales</h3>
       {sales.length ? <ul class="sales">{sales.map((e, i) => <li key={i}><span>{e.text.replace('Sold ', '')}<small>{ago(g.hour - e.hour)}</small></span><b class="up">+{money(e.cents)}</b></li>)}</ul>
@@ -60,9 +63,21 @@ const HINTS: Hint[] = [
   { id: 'auction', when: g => level(g) >= CONFIG.auctions.level, title: 'You can sell by auction now',
     text: 'Pick a card and choose Auction instead of a fixed price. Bidders decide what it goes for. You can bid on other people’s auctions too.', go: ['See the auctions', 'auctions'] },
   { id: 'grade', when: g => level(g) >= CONFIG.grading.level, title: 'You can get cards graded now',
-    text: 'Open a card to see its condition and what each grade would make it worth. A top grade can triple the price of a holo. A low one isn’t worth the fee.', go: ['Go to your inventory', 'cards'] },
+    text: 'Open a card to see its condition, pick a company, and compare what each grade would make it worth. A top grade can triple the price of a holo. A low one isn’t worth the fee.', go: ['Go to your inventory', 'cards'] },
+  { id: 'fakes', when: g => g.log.some(e => e.kind === 'fake') || g.auctions.some(a => a.fake !== undefined), title: 'Watch out for fakes',
+    text: 'Some strangers pass on fakes in auctions and trades. Look at the condition of a card before you pay, and be careful when the price is too good. Packs and ordinary listings are always real.', go: ['See the auctions', 'auctions'] },
+  { id: 'newset', when: g => out(g).sets.length > 3 && !out(g).retired.length, title: 'A new set is out',
+    text: 'New cards start expensive and settle within a few weeks, so pull them early and sell them early. Shops only stock the four newest sets.', go: ['See the shop', 'market'] },
+  { id: 'retired', when: g => out(g).retired.length > 0, title: 'A set is out of print',
+    text: 'Shops no longer have packs of the oldest set. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
+  { id: 'copies', when: g => canCopy(g), title: 'Someone offers you copies',
+    text: 'A stranger can make copies of valuable cards, to pass off as real. You never need them to do well, and getting caught can cost you everything. They’re under Offers if you’re curious.' },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',
     text: 'Customers buy sealed packs from your shelves while you carry on trading. It has a weekly rent, so keep it stocked.', go: ['See the shop to rent', 'shop'] },
+  { id: 'events', when: g => !!g.shop && g.shop.days.length >= 7, title: 'Plan something in your shop',
+    text: 'A trade night brings in cards, buyers and people who become regulars. Plan it for a weekend, a few days ahead. You’ll find the calendar under Events.', go: ['Go to your shop', 'shop'] },
+  { id: 'cup', when: g => !!g.cup, title: 'A big tournament is coming',
+    text: 'Everyone wants cards of one type before it. Their prices climb for about two weeks, then come down again. Your day and your progress show what’s coming up.' },
   { id: 'stock', when: g => !!g.shop && !g.shop.orders.length && !g.shop.shelves.some(x => x.left) && !Object.values(g.shop.back).some(Boolean), title: 'Your shelves are empty',
     text: 'Order a box of each set under Stock, and choose a weekly order so the shop keeps going by itself.', go: ['Go to your shop', 'shop'] },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',

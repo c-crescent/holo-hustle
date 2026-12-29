@@ -1,16 +1,16 @@
 // Timed auctions. Every bidder gives the site a highest bid, and the site bids for them, only as much
 // as it takes. So the winner pays a little more than the second-highest bidder was willing to.
-import { BY_ID, PRODUCTS, type Rarity } from './catalog';
+import { BY_ID, out, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
+import { banned, BANNED } from './copies';
+import { doubt, FAKE, sentBack, traits, type Traits } from './fakes';
 import { credit, delivery, fee, level, note, recordSale, slots, slotsUsed, stranger, truePrice, type Game, type Item, type Refusal } from './game';
 import { factor, gradeOf, worth, type Priced } from './grading';
 import { between, pick, rand } from './rng';
 
-export interface Auction {
+export interface Auction extends Traits {
   id: number;
   product: string;
-  condition: number;
-  grade?: number;
   seller: string;
   listed: number;
   ends: number;
@@ -54,7 +54,7 @@ function place(a: Auction, who: string, limit: number): void {
 }
 
 /** Everyone who will turn up. More people notice a longer auction, and one with a low starting price. */
-function rivals(g: Game, x: Priced, start: number, ends: number, draw = 1): Auction['rivals'] {
+function rivals(g: Game, x: Priced & { fake?: boolean }, start: number, ends: number, draw = 1): Auction['rivals'] {
   const value = truePrice(g.markets[x.product]) * factor(x), days = (ends - g.hour) / 24, A = C.auctions;
   const crowd = (A.crowd[0] + A.crowd[1] * Math.sqrt(days)) * between(g, 0.6, 1.4) * draw * (1 - A.scare * Math.min(1, start / value));
   return Array.from({ length: Math.round(crowd) }, () => {
@@ -62,7 +62,7 @@ function rivals(g: Game, x: Priced, start: number, ends: number, draw = 1): Auct
     return {
       // Many wait for the last hours.
       at: rand(g) < A.late ? ends - Math.floor(between(g, 0, 6)) : Math.ceil(between(g, g.hour, ends)),
-      name: stranger(g), limit: Math.round(value * between(g, ...(fan ? A.fanPays : A.pays))),
+      name: stranger(g), limit: Math.round(value * (x.fake && !x.grade ? C.fakes.bids : 1) * between(g, ...(fan ? A.fanPays : A.pays))),
     };
   }).sort((a, b) => a.at - b.at);
 }
@@ -76,8 +76,9 @@ function evening(g: Game, days: number): number {
 function theirs(g: Game, days: number): Auction {
   let r = rand(g);
   const rarity = (Object.keys(C.auctions.supply) as Rarity[]).find(k => (r -= C.auctions.supply[k]) < 0) ?? 'holo';
-  const product = pick(g, PRODUCTS.filter(p => p.rarity === rarity)).id, condition = rand(g);
-  const x: Priced = rand(g) < C.auctions.graded ? { product, grade: gradeOf(condition) } : { product };
+  const product = pick(g, out(g).byRarity[rarity]).id, condition = rand(g);
+  const by = C.grading.companies[Math.max(0, Math.floor(between(g, -2, C.grading.companies.length)))];
+  const x: Priced & { fake?: boolean } = rand(g) < C.auctions.graded ? { product, grade: gradeOf(condition, by), ...(by !== C.grading.companies[0] && { by: by.id }) } : { product, ...doubt(g, product) };
   const start = Math.max(5, Math.round(worth(g, x) * between(g, ...C.auctions.startAt))), ends = evening(g, days);
   return {
     id: g.nextId++, ...x, condition, seller: stranger(g), listed: g.hour, ends,
@@ -102,7 +103,8 @@ export function auctions(g: Game): void {
         note(g, 'outbid', `${a.leader} outbid you on ${BY_ID.get(a.product)!.name}`, 0);
       }
     }
-    if (g.hour >= a.ends) close(g, a);
+    if (a.item && a.ends < 0) continue;   // a ban took it down a moment ago
+    if (g.hour >= a.ends) { close(g, a); a.ends = -1; }
   }
   g.auctions = g.auctions.filter(a => g.hour < a.ends);
   if (g.hour % 24 === C.arrivalHour)
@@ -111,6 +113,7 @@ export function auctions(g: Game): void {
 
 function close(g: Game, a: Auction): void {
   const name = BY_ID.get(a.product)!.name;
+  if (a.item && a.leader !== null && sentBack(g, a.item)) return;
   if (a.leader !== null) recordSale(g, { ...a, cents: a.price });
   if (a.item) {
     if (a.leader === null) {
@@ -124,7 +127,7 @@ function close(g: Game, a: Auction): void {
     credit(g, a.price);
   } else if (leading(a)) {
     g.cash += a.mine! - a.price;
-    g.items.push({ id: g.nextId++, product: a.product, condition: a.condition, cost: a.price, arrives: delivery(g), ...(a.grade && { grade: a.grade }) });
+    g.items.push({ id: g.nextId++, product: a.product, ...traits(a), cost: a.price, arrives: delivery(g) });
     note(g, 'won', `Won ${name} at auction`, -a.price);
   }
 }
@@ -156,15 +159,17 @@ export function startAuction(g: Game, itemId: number, start: number, days: numbe
   if (!canAuction(g)) return `Selling by auction opens at reputation level ${C.auctions.level + 1}.`;
   if (!item) return 'You don’t have that any more.';
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
+  if (item.exposed) return FAKE;
+  if (banned(g)) return BANNED;
   if (!Number.isInteger(start) || start < 5) return 'The lowest starting price is $0.05.';
   if (!C.auctions.lengths.includes(days)) return 'Choose how long it should run.';
   if (slotsUsed(g) >= slots(g)) return `You can sell ${slots(g)} things at a time.`;
   g.items = g.items.filter(x => x !== item);
   g.offers = g.offers.filter(o => o.item !== item.id);
-  const x: Priced = item.grade ? { product: item.product, grade: item.grade } : { product: item.product }, ends = evening(g, days);
+  const x = { product: item.product, ...traits(item) }, ends = evening(g, days);
   g.auctions.push({
-    id: g.nextId++, ...x, condition: item.condition, seller: YOU, listed: g.hour, ends, start,
-    price: 0, bids: 0, leader: null, top: 0, rivals: rivals(g, x, start, ends), item,
+    id: g.nextId++, ...x, seller: YOU, listed: g.hour, ends, start,
+    price: 0, bids: 0, leader: null, top: 0, rivals: rivals(g, { ...x, fake: false }, start, ends), item,
   });
   return null;
 }

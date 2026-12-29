@@ -36,7 +36,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
     <footer class="player">
       <div class="purse">
         <span>Cash + inventory{held(g) > 0 && <i> and bids</i>}{debt(g) > 0 && <i> − debt</i>}{goal && <small> / goal</small>}</span>
-        <p><b>{money(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {target >= 1_000_000 ? `$${target / 100_000}k` : dollars(target)}</small>}</p>
+        <p><b>{g.cash < 100_000 ? money(g.cash) : dollars(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {target >= 1_000_000 ? `$${target / 100_000}k` : dollars(target)}</small>}</p>
       </div>
       <div class="speeds" role="group" aria-label="Game clock">
         <span class="date">{fullDay(g.hour)} <b>{clock(g.hour)}</b></span>

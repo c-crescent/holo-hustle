@@ -1,7 +1,8 @@
 // Single cards in the player's shop: a display case with price rules, and people who bring cards to sell.
-import { BY_ID, PRODUCTS, type Rarity } from './catalog';
+import { BY_ID, out, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
 import { credit, guidePrice, level, note, saleRate, stranger, truePrice, type Game, type Item, type Refusal } from './game';
+import { doubt, FAKE, receive, sentBack, traits, type Traits } from './fakes';
 import { factor, worth, type Priced } from './grading';
 import { between, happens, normal, pick, rand } from './rng';
 import { CASE, crowd, isOpen, seen, type Ask } from './shop';
@@ -9,7 +10,7 @@ import { CASE, crowd, isOpen, seen, type Ask } from './shop';
 /** Someone at the counter with a card or a whole collection to sell. */
 export interface Seller {
   id: number; from: string;
-  cards: { product: string; condition: number }[];
+  cards: ({ product: string } & Traits)[];
   /** How many of the cards the player can see before buying. The rest are a surprise. */
   shown: number;
   /** What they ask, and hidden: the least they take. */
@@ -37,8 +38,8 @@ export const casePrice = (g: Game, x: Priced) => { const guide = worth(g, x); re
 /** What could go into the case, the most valuable first. */
 export function fitsCase(g: Game): Item[] {
   const copies = new Map<string, number>();
-  for (const x of g.items) copies.set(x.product, (copies.get(x.product) ?? 0) + 1);
-  return g.items.filter(x => x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack' && worth(g, x) >= S.least).sort((a, b) => worth(g, b) - worth(g, a)).filter(x => {
+  for (const x of g.items) if (!x.exposed && x.copy === undefined) copies.set(x.product, (copies.get(x.product) ?? 0) + 1);
+  return g.items.filter(x => x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack' && !x.exposed && x.copy === undefined && worth(g, x) >= S.least).sort((a, b) => worth(g, b) - worth(g, a)).filter(x => {
     if (!g.keepOne) return true;
     const left = copies.get(x.product)! - 1;
     if (left > 0) copies.set(x.product, left);
@@ -50,6 +51,7 @@ export function putInCase(g: Game, ids: number[]): Refusal {
   if (!g.shop) return 'You don’t have a shop.';
   const items = g.items.filter(x => ids.includes(x.id) && x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack');
   if (!items.length) return 'You don’t have those any more.';
+  if (items.some(x => x.exposed)) return FAKE;
   if (items.length > caseRoom(g)) return `The case has room for ${caseRoom(g)} more.`;
   g.items = g.items.filter(x => !items.includes(x));
   g.offers = g.offers.filter(o => !items.some(x => x.id === o.item));
@@ -90,10 +92,11 @@ export function growCase(g: Game): Refusal {
 }
 
 /** A card leaves the case for cash. No fee, and it counts for reputation. */
-export function sellSingle(g: Game, item: Item, cents: number, to?: string): void {
+export function sellSingle(g: Game, item: Item, cents: number, to?: string, /** They looked already. */ checked = false): void {
   const s = g.shop!;
   s.counter.cards = s.counter.cards.filter(x => x !== item);
   s.asks = s.asks.filter(a => a.item !== item.id);
+  if (!checked && sentBack(g, item)) return;
   g.cash += cents;
   s.today.sales += cents; s.today.goods += item.cost;
   (s.today.by.single ??= { sold: 0, dear: 0 }).sold++;
@@ -124,21 +127,21 @@ export function runCounter(g: Game): void {
   if (c.sellers.length < S.mostSellers && happens(g, busy * S.collectionsPerDay)) c.sellers.push(collection(g));
 }
 
-const byRarity = Object.groupBy(PRODUCTS, p => p.rarity) as Record<Rarity, typeof PRODUCTS>;
 /** Used cards come in every condition, though rarely perfect. */
 const worn = (g: Game) => Math.min(1, Math.max(0, 0.55 + 0.22 * normal(g)));
-function draw(g: Game, mix: Partial<Record<Rarity, number>>): { product: string; condition: number } {
+function draw(g: Game, mix: Partial<Record<Rarity, number>>): { product: string } & Traits {
   let r = rand(g);
   const rarity = (Object.keys(mix) as Rarity[]).find(k => (r -= mix[k]!) < 0) ?? 'common';
-  return { product: pick(g, byRarity[rarity]).id, condition: worn(g) };
+  const product = pick(g, out(g).byRarity[rarity]).id;
+  return { product, condition: worn(g), ...doubt(g, product) };
 }
 
 /** Someone brings one card. Cheap ones follow the player's rule. Good ones are worth a talk. */
-function oneCard(g: Game, c: Counter): void {
+export function oneCard(g: Game, c: Counter, most = S.mostSellers): void {
   const card = draw(g, S.brings), guide = guidePrice(g, card.product), p = BY_ID.get(card.product)!;
   if (guide >= S.talk) {
-    if (c.sellers.length >= S.mostSellers) return;
-    const cash = Math.round(guide * between(g, 0.7, 0.95));
+    if (c.sellers.length >= most) return;
+    const cash = Math.round(guide * between(g, ...(card.fake ? C.fakes.sale : [0.7, 0.95] as [number, number])));
     c.sellers.push({ id: g.nextId++, from: stranger(g), cards: [card], shown: 1, cash, limit: Math.round(cash * between(g, 0.78, 0.92)), patience: 3, said: `Would you buy my ${p.name}?`, ends: g.hour + 48 });
     return;
   }
@@ -168,8 +171,12 @@ function buyFrom(g: Game, x: Seller): Refusal {
   c.sellers = c.sellers.filter(o => o !== x);
   g.cash -= x.cash;
   // What was paid is shared out by value, so the profit on every card stays honest.
-  for (const o of x.cards) g.items.push({ id: g.nextId++, ...o, cost: Math.round((x.cash * guidePrice(g, o.product)) / total), arrives: g.hour });
   note(g, 'bought', x.cards.length === 1 ? `Bought ${BY_ID.get(x.cards[0].product)!.name} from ${x.from}` : `Bought ${x.cards.length} cards from ${x.from}`, -x.cash);
+  for (const o of x.cards) {
+    const item: Item = { id: g.nextId++, product: o.product, ...traits(o), cost: Math.round((x.cash * guidePrice(g, o.product)) / total), arrives: g.hour };
+    g.items.push(item);
+    receive(g, item);
+  }
   return null;
 }
 const find = (g: Game, id: number) => g.shop?.counter.sellers.find(x => x.id === id);

@@ -46,6 +46,13 @@ export const CONFIG = {
     { name: 'Top dealer', sold: 500_000, packs: 9, slots: 25 },
   ],
 
+  /** Shops only stock this many of the newest sets. */
+  stockedSets: 4,
+  /** How far above its usual level a new set starts, as a log ratio, for its cards and for its packs. It fades within weeks. */
+  launch: { card: 0.2, pack: 0.12 },
+  /** What sealed packs of a set gain each year once shops no longer have it, and how often somebody lists one, per day and set. */
+  retiredPerYear: 0.4, retiredListings: 0.6,
+
   /** New listings by simulated sellers come in one batch a day, at this hour, give or take a fifth. */
   arrivalsPerDay: 22,
   arrivalHour: 9,
@@ -112,9 +119,18 @@ export const CONFIG = {
     steps: [[100, 5], [500, 25], [2500, 50], [10_000, 100], [Infinity, 250]] as [number, number][],
   },
 
-  /** Grading, with one company at one speed. `level` is the reputation level that opens it. */
+  /** Grading. `level` is the reputation level that opens it, and `fastLevel` the one that opens faster service. */
   grading: {
-    level: 2, company: 'Lanternfish Grading', fee: 300, days: 10,
+    level: 2, fastLevel: 3,
+    /**
+     * `shift` moves the condition they see, so less is stricter. `trust` is how much of a good grade's extra value
+     * buyers believe, `catches` the share of fakes they notice, and `fast` the fee and days of the faster service.
+     */
+    companies: [
+      { id: 'lantern', name: 'Lanternfish Grading', fee: 300, days: 10, fast: { fee: 900, days: 3 }, shift: 0, trust: 1, catches: 0.95, says: 'Fair, and most buyers trust it.' },
+      { id: 'pocket', name: 'Pocket Slabs', fee: 120, days: 7, fast: { fee: 350, days: 2 }, shift: 0.03, trust: 0.5, catches: 0.7, says: 'Cheap and generous. Buyers know that, so its grades add less.' },
+      { id: 'north', name: 'Northlight Authentic', fee: 800, days: 20, fast: { fee: 2_000, days: 7 }, shift: -0.015, trust: 1.35, catches: 1, says: 'Strict and slow. Its grades add the most.' },
+    ],
     /** The lowest condition for each grade from 2 to 10. Cards fresh from a pack are at 0.6 or better. */
     steps: [0.05, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.82, 0.95],
     /** What grades 1 to 10 are worth against an ungraded copy. */
@@ -123,6 +139,34 @@ export const CONFIG = {
     premium: { common: 0.7, uncommon: 0.7, rare: 0.9, holo: 1, pack: 0 } as Record<Rarity, number>,
     /** How far off the player's own look can be, with the card in hand and from photos. */
     handError: 0.05, photoError: 0.15,
+  },
+
+  /** Counterfeits among strangers' cards, from a reputation level and a guide price up. */
+  fakes: {
+    level: 1, from: 500, chance: 0.06,
+    /** Their prices are often too good: what strangers ask for them, and what bidders pay compared with a real one. */
+    sale: [0.5, 0.8] as [number, number], bids: 0.85,
+    /** For each of four checks, the chance that a fake looks clearly wrong and that it looks at least odd. */
+    hand: [0.35, 0.7] as [number, number], photo: [0.2, 0.5] as [number, number],
+    /** The chance for each check that a real card looks odd. */
+    odd: 0.12,
+  },
+
+  /** Copies the player can order and pass off as real, from this reputation level on. */
+  copies: {
+    level: 2, aWeek: 3, from: 500, condition: 0.9,
+    /** What each quality costs, as a base and a share of the guide price, how long it takes, and how often people notice. */
+    qualities: [
+      { name: 'Rough', base: 200, share: 0.1, days: 4, noticed: 0.5 },
+      { name: 'Good', base: 400, share: 0.3, days: 7, noticed: 0.25 },
+      { name: 'Fine', base: 800, share: 0.52, days: 12, noticed: 0.12 },
+    ],
+    /** What being caught adds to suspicion, plus more for every $10 the card is worth, and what fades each day. */
+    suspicion: [14, 1.5] as [number, number], fades: 0.7,
+    /** Share of the reputation lost each time, on top of the value of the card. */
+    reputation: 0.04,
+    /** Suspicion that leads to a ban, what it is afterwards, and how many days each ban takes. One more ends the game. */
+    banAt: 50, afterBan: 30, bans: [14, 30],
   },
 
   /** The player's own shop. `level` is the reputation level that opens it, counted from 0. */
@@ -167,6 +211,40 @@ export const CONFIG = {
     collectionsPerDay: 0.12, mostSellers: 4,
     /** Cards in a collection: the smallest, then the largest by reputation level. `guess` is what an owner thinks an unseen card is worth. */
     collection: { sizes: [20, 40, 50, 60, 120], shown: 5, guess: 70 },
+  },
+
+  /** Evenings in the player's shop, regulars, and big tournaments elsewhere. */
+  events: {
+    /**
+     * What each costs, how many people come on a good day, how many more walk in that day, the chance for each person
+     * to become a regular, and how many cards in the case people look at, for each of them.
+     */
+    kinds: {
+      trade: { name: 'Trade night', level: 3, cost: 1_000, people: 12, crowd: 1.25, meets: 0.1, browse: 0.35 },
+      party: { name: 'Release party', level: 3, cost: 2_000, people: 18, crowd: 1.8, meets: 0.06, browse: 0.2 },
+      cup: { name: 'Tournament', level: 4, cost: 1_500, people: 14, crowd: 1.35, meets: 0.06, browse: 0.2 },
+    },
+    /** The hour they start, how many days ahead they can be planned, and how long a new set is worth a party. */
+    hour: 16, ahead: 14, partyDays: 10,
+    /** Share of people who come without notice, and what each day of notice adds. */
+    notice: [0.5, 0.1] as [number, number],
+    /** The same event within this many days draws fewer people, by this factor. */
+    rest: 7, tired: 0.55,
+    byDay: [0.8, 0.8, 0.85, 0.9, 1.1, 1.3, 1.1],
+    /** What players can be asked to pay for a tournament, and how that changes how many come. */
+    fees: [300, 500, 800], feeTurnout: [1.15, 1, 0.65], playersPerPrize: 2,
+    /** How much more people at an event pay for packs, on top of what customers usually do. */
+    keen: 0.15,
+    /** Cards people bring to a trade night, for each of them, and the most who wait at the counter then. */
+    bring: 1, tradeSellers: 6,
+    /** Regulars: how many there can be by level, how fast the player meets them, and how often each comes by. */
+    mostRegulars: [0, 0, 0, 5, 8], meetADay: 0.07, visitsAWeek: 2, regularsCome: 0.4,
+    /** What they pay against the guide without a heart, and what each heart adds. */
+    pays: [1.2, 0.05] as [number, number], buys: 0.6,
+    /** The chance they ask for a card when nothing in the case suits them, and what such cards are worth, by level. */
+    asks: 0.5, mostWishes: 3, wishDays: 14, wishes: [[0, 0], [0, 0], [0, 0], [200, 2_000], [300, 6_000]] as [number, number][],
+    /** Days between big tournaments on average, how early people hear, and the last days in which prices climb each day. */
+    cupEvery: 30, cupNotice: 14, cupBuild: 12, cupPull: 0.022,
   },
 
   /** Loans, in cents. Limits are by reputation level. */

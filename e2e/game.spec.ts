@@ -537,6 +537,155 @@ test('inspect a card, get it graded, and see the grade', async ({ page }) => {
   await expect(page.locator('.detail')).toContainText('Graded by Lanternfish Grading');
 });
 
+test('see the signs of a fake, and throw one away', async ({ page }) => {
+  await dealer(page);
+  const save = JSON.parse(await stored(page)), [real] = save.items;
+  // In this condition a fake shows it in photos too.
+  const fake = { condition: 0.051, fake: true };
+  save.items = [{ ...real, id: real.id + 1, ...fake, exposed: true, cost: 700 }];
+  save.offers = [{ id: real.id + 2, from: 'mall_kid7', cards: ['base1-4'], looks: [fake], cash: -600, limit: 100, patience: 3, said: 'Wants to sell this.', ends: save.hour + 60 }];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Offers/).click();
+  await expect(page.locator('.deal')).toContainText('It’s almost certainly a fake.');
+  await tab(page, /^Inventory/).click();
+  await expect(rows(page).first()).toContainText('A fake');
+  await expect(page.getByRole('button', { name: 'List several' })).toBeDisabled();
+  await rows(page).first().click();
+  await expect(page.getByLabel('Your price')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Throw it away' }).click();
+  await expect(rows(page)).toHaveCount(0);
+});
+
+test('choose between grading companies, and remember the choice', async ({ page }) => {
+  await dealer(page);
+  await tab(page, /^Inventory/).click();
+  await rows(page).first().click();
+  const panel = page.locator('.detail');
+  await expect(panel.getByRole('button', { name: '3 days' })).toBeDisabled();
+  const ten = panel.locator('.grades li').first(), before = await ten.textContent();
+  await page.getByLabel('Grading company').selectOption('Pocket Slabs');
+  await expect(ten).not.toHaveText(before!);
+  await page.reload();
+  await tab(page, /^Inventory/).click();
+  await rows(page).first().click();
+  await page.getByRole('button', { name: 'Get it graded for $1.20' }).click();
+  await expect(panel).toContainText('Being graded. 7 days left');
+});
+
+test('a new set comes out, and the shop says which one leaves next', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  // The morning before Base Set 2, with nothing else going on.
+  const save = JSON.parse(await stored(page)), day = 86_400_000, hour = (Date.UTC(2000, 1, 24) - Date.UTC(1999, 10, 1)) / day * 24 - 1;
+  await openWith(page, JSON.stringify({ ...save, hour, listings: [], items: [], auctions: [], offers: [] }));
+  await expect(page.locator('.store li')).toHaveCount(3);
+  await expect(page.locator('.store-foot')).toContainText('Base Set 2 comes out in');
+  await page.getByRole('button', { name: '1×' }).click();
+  await expect(page.getByRole('button', { name: 'Buy 1 Base Set 2 pack' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.store li')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByLabel('Set', { exact: true }).locator('optgroup')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('order a copy, see it arrive, and read how close trouble is', async ({ page }) => {
+  await dealer(page);
+  await tab(page, /^Offers/).click();
+  await page.getByRole('button', { name: 'Copies' }).click();
+  await expect(page.locator('.copies')).toContainText('Nobody suspects you.');
+  await page.getByLabel('Card').selectOption('base1-4');
+  const order = page.getByRole('button', { name: /^Order it for/ }), good = await order.textContent();
+  await page.getByRole('button', { name: 'Rough' }).click();
+  await expect(order).not.toHaveText(good!);
+  await order.click();
+  await expect(page.locator('.copies')).toContainText('2 of 3 left this week');
+  const save = JSON.parse(await stored(page));
+  save.items.find((x: any) => x.copy === 0).arrives = save.hour;
+  save.shady = { ...save.shady, suspicion: 30, until: save.hour + 100, bans: 1 };
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Inventory/).click();
+  await rows(page).filter({ hasText: 'A copy' }).click();
+  await expect(page.locator('.detail')).toContainText('This is a copy you ordered.');
+  await page.getByRole('button', { name: 'Put up for sale' }).click();
+  await expect(page.getByRole('status')).toContainText('stopped you from selling');
+  await page.getByRole('button', { name: 'Throw it away' }).click();
+  await expect(rows(page).filter({ hasText: 'A copy' })).toHaveCount(0);
+});
+
+test('being thrown out ends the game, and a new one can start', async ({ page }) => {
+  await dealer(page);
+  const save = JSON.parse(await stored(page));
+  save.shady = { suspicion: 60, bans: 3, until: 0, week: 0, made: 0, over: save.hour };
+  await openWith(page, JSON.stringify(save));
+  await expect(page.getByRole('dialog', { name: 'Game over' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Start a new game' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.player .purse b').first()).toHaveText('$100.00');
+});
+
+test('move between cards with the arrow keys', async ({ page }) => {
+  await dealer(page);
+  await rows(page).first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  const below = await page.evaluate(() => [...document.querySelectorAll('.list .row')].indexOf(document.activeElement!));
+  expect(below).toBeGreaterThan(1);
+  await page.keyboard.press('ArrowUp');
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Close details' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Close details' })).toHaveCount(0);
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press('/');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+});
+
+test('sound can be turned off and stays off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = AudioContext.prototype.createOscillator;
+    (window as any).notes = 0;
+    AudioContext.prototype.createOscillator = function () { (window as any).notes++; return real.call(this); };
+  });
+  await dealer(page);
+  const notes = () => page.evaluate(() => (window as any).notes);
+  await tab(page, 'Settings').click();
+  await page.getByRole('button', { name: 'Sound is on' }).click();
+  await page.getByRole('button', { name: 'Sound is off' }).click();
+  expect(await notes()).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Sound is on' }).click();
+  await page.reload();
+  await tab(page, 'Settings').click();
+  await expect(page.getByRole('button', { name: 'Sound is off' })).toBeVisible();
+  await tab(page, 'Market').click();
+  await rows(page).first().click();
+  await page.locator('.detail').getByRole('button', { name: /^Buy/ }).first().click();
+  expect(await notes()).toBe(0);
+});
+
+test('everything can be reached on a phone turned on its side', async ({ page }) => {
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await openRich(page);
+    const player = (await page.locator('.player').boundingBox())!;
+    for (const b of await page.getByRole('navigation').getByRole('button').all()) {
+      const box = (await b.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(player.y + 1);
+    }
+    await tab(page, 'Settings').click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  }
+});
+
+test('says so when the browser can’t save', async ({ page }) => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 1' }).first().click();
+  await expect(page.getByRole('status')).toContainText('can’t save your game');
+});
+
 test('auctions and grading say when they open for a new player', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
@@ -694,6 +843,37 @@ test('the bottom bar keeps its height when the next goal is $10,000', async ({ p
   const before = (await page.locator('.player').boundingBox())!.height;
   await openRich(page);
   expect((await page.locator('.player').boundingBox())!.height).toBe(before);
+});
+
+test('plan a trade night, hold it, and sell a regular the card they want', async ({ page }) => {
+  await openRich(page, save => { save.hour = 24 * 3 + 9; save.listings = []; save.auctions = []; save.offers = []; });
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease/ }).click();
+  await page.locator('.parts').getByRole('button', { name: 'Events' }).click();
+  await expect(page.locator('.events')).toContainText('Nobody yet.');
+  const tomorrow = page.locator('.month button').first();
+  await tomorrow.click();
+  await page.locator('.ads li', { hasText: 'Trade night' }).getByRole('button', { name: 'Plan it' }).click();
+  await expect(tomorrow).toContainText('Yours');
+  await expect(page.locator('.events .coming')).toContainText('Trade night');
+  await page.getByRole('button', { name: '1×' }).click();
+  await expect(page.locator('.events .coming li', { hasText: 'Trade night' })).toHaveCount(0, { timeout: 25_000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await tab(page, 'Progress').click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.locator('.log').getByText(/^Trade night: \d+ people came$/)).toBeVisible();
+
+  const save = JSON.parse(await stored(page)), id = save.nextId + 50;
+  save.shop.club.regulars = [{ id, name: 'mall_kid7', taste: { holo: true }, visits: 3, hearts: 2, wish: { product: 'base1-4', cents: 6000, ends: save.hour + 200 } }];
+  save.items = [{ id: id + 1, product: 'base1-4', condition: 0.8, cost: 100, arrives: 0 }]; save.shop.asks = []; save.shop.counter.sellers = [];
+  await openWith(page, JSON.stringify(save));
+  await tab(page, /^Shop/).click();
+  await page.locator('.parts').getByRole('button', { name: 'Events' }).click();
+  await expect(page.locator('.regulars')).toContainText('Looking for Charizard');
+  await page.getByRole('button', { name: 'Sell yours' }).click();
+  await expect(page.locator('.wish')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Sold to mall_kid7 for $60.00');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test('sell single cards from the case, and buy a collection', async ({ page }) => {

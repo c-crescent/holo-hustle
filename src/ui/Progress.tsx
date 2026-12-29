@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
-import { SETS } from '../engine/catalog';
+import { out, SETS } from '../engine/catalog';
 import { guidePrice, type Game } from '../engine/game';
 import { cardsIn, GOALS, owned, setProgress, type Goal } from '../engine/goals';
 import { Art } from './Art';
 import { day, money } from './format';
 import { act } from './store';
 import { Heading } from './Tile';
+import { Coming } from './Events';
 import { Weeks } from './Today';
 import { useKept } from './view';
 
@@ -19,7 +20,7 @@ export function Progress({ g, onFind, onSettings }: { g: Game; /** Looks for a c
     <div class="seg three" role="group" aria-label="Parts of this page">{(Object.keys(PARTS) as Part[]).map(id => <button key={id} aria-pressed={part === id} onClick={() => setPart(id)}>{PARTS[id]}</button>)}</div>
     {part === 'goals' && <div class="scroll"><Goals g={g} /></div>}
     {part === 'sets' && <Sets g={g} onFind={onFind} />}
-    {part === 'history' && <><Weeks g={g} /><div class="scroll">{g.log.length ? <ul class="log">{g.log.map((e, i) => (
+    {part === 'history' && <><div class="small-only" style={{ placeContent: 'stretch' }}><Coming g={g} /></div><Weeks g={g} /><div class="scroll">{g.log.length ? <ul class="log">{g.log.map((e, i) => (
       <li key={g.log.length - i}><span>{day(e.hour)}</span><span>{e.text}</span><b class={e.cents > 0 ? 'up' : ''}>{e.cents ? (e.cents > 0 ? '+' : '') + money(e.cents) : ''}</b></li>
     ))}</ul> : <p class="empty">Your purchases, deliveries and sales will be listed here.</p>}</div></>}
   </>;
@@ -52,7 +53,7 @@ function Sets({ g, onFind }: { g: Game; onFind: (name: string) => void }) {
   const shown = all ? cardsIn(set) : p.missing;
   return <>
     <div class="filters">
-      <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>{SETS.map(s => { const x = setProgress(g, s.id, have); return <option key={s.id} value={s.id}>{s.name}, {x.have} of {x.all}</option>; })}</select>
+      <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>{out(g).sets.map(s => { const x = setProgress(g, s.id, have); return <option key={s.id} value={s.id}>{s.name}, {x.have} of {x.all}</option>; })}</select>
       <button class="chip" aria-pressed={!all} onClick={() => setAll(!all)}>Only missing</button>
       <button class="chip" aria-pressed={g.keepOne} title="Commons and uncommons sold together leave one of each" onClick={() => { g.keepOne = !g.keepOne; act(null, g.keepOne ? 'Selling commons and uncommons together now keeps one of each.' : 'Selling commons and uncommons together now sells every copy.'); }}>Keep one of each</button>
     </div>

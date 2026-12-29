@@ -34,14 +34,14 @@ it('always shows a range that holds the real grade, and shows more in hand than 
 it('takes the fee, keeps the card away, and returns it with a grade that changes its value', () => {
   const g = fresh(), id = own(g), before = netWorth(g);
   expect(sendToGrade(g, id)).toBeNull();
-  expect(netWorth(g)).toBe(before - CONFIG.grading.fee);
+  expect(netWorth(g)).toBe(before - CONFIG.grading.companies[0].fee);
   expect(sell(g, id, 100)).not.toBeNull();
   expect(sendToGrade(g, id)).not.toBeNull();
   const away = restore(serialize(g))!;
   expect(away).toEqual(g);
-  for (let h = 0; h < CONFIG.grading.days * 24; h++) step(g);
+  for (let h = 0; h < CONFIG.grading.companies[0].days * 24; h++) step(g);
   const item = g.items.find(x => x.id === id)!;
-  expect(item).toMatchObject({ grade: 10, cost: 500 + CONFIG.grading.fee });
+  expect(item).toMatchObject({ grade: 10, cost: 500 + CONFIG.grading.companies[0].fee });
   expect(item.grading).toBeUndefined();
   expect(worth(g, item)).toBe(Math.round(guidePrice(g, 'base1-4') * CONFIG.grading.value[9]));
   expect(sendToGrade(g, id)).not.toBeNull();
@@ -74,7 +74,7 @@ it('rewards picking what to grade, and neither ruins nor rewards grading everyth
   // Average result of grading a fresh $12 holo without looking, against its price and the fee.
   let blind = 0, picked = 0, tries = 0, n = 0;
   for (let c = 0.6; c < 1; c += 0.0005) {
-    const gain = 1200 * (factor({ product: 'base1-4', grade: gradeOf(c) }) - 1) - CONFIG.grading.fee;
+    const gain = 1200 * (factor({ product: 'base1-4', grade: gradeOf(c) }) - 1) - CONFIG.grading.companies[0].fee;
     blind += gain; n++;
     if (look(c, false).from >= 9) { picked += gain; tries++; }
   }

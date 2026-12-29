@@ -8,6 +8,7 @@ export const day = (hour: number) =>
   date(hour).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
 export const fullDay = (hour: number) =>
   date(hour).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+export const weekday = (hour: number) => date(hour).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short' });
 export const clock = (hour: number) => date(hour).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric' });
 
 export function inDays(hours: number): string {

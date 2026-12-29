@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
+import { isOver } from '../engine/copies';
 import { checkGoals } from '../engine/goals';
-import { level, newGame, rank, slots, step, unlocks, week, type Game, type Refusal } from '../engine/game';
+import { level, newGame, rank, slots, step, unlocks, week, type Entry, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
 import { money } from './format';
+import { play, type Sound } from './sound';
 
 const KEY = 'holo-hustle:save', DAMAGED = 'holo-hustle:damaged-save';
 const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -11,7 +13,7 @@ const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
 /** Browser storage can be missing or full. The game still works, it just can't save. */
 const storage = {
   read(key: string) { try { return localStorage.getItem(key); } catch { return null; } },
-  write(key: string, text: string) { try { localStorage.setItem(key, text); } catch { /* see above */ } },
+  write(key: string, text: string) { try { localStorage.setItem(key, text); return true; } catch { return false; } },
 };
 
 function load(): { game: Game; message: string } {
@@ -24,11 +26,13 @@ function load(): { game: Game; message: string } {
 
 export const store = { ...load(), speed: 0, elsewhere: false };
 
-let lastSave = 0;
+let lastSave = 0, warned = false;
 function save() {
   if (store.elsewhere) return;
   lastSave = performance.now();
-  storage.write(KEY, serialize(store.game));
+  if (storage.write(KEY, serialize(store.game)) || warned) return;
+  warned = true;
+  say('This browser can’t save your game. Download a backup in Settings before you close it.');
 }
 
 // Another tab saved, so that one is in charge now. This tab stops until the player picks it.
@@ -76,11 +80,24 @@ export function say(message: string) {
 
 if (store.message) say(store.message);   // starts the timer for a message from loading
 
+/** What each kind of news sounds like. */
+const HEARD: Partial<Record<Entry['kind'], Sound>> = {
+  bought: 'turn', sold: 'sold', won: 'sold', regular: 'sold', traded: 'sold', arrived: 'arrived', delivered: 'arrived', graded: 'arrived', set: 'arrived', event: 'arrived', cup: 'arrived',
+  outbid: 'bad', returned: 'bad', shady: 'bad', fake: 'bad', late: 'bad', bankrupt: 'bad', milestone: 'level', goal: 'level',
+};
+let heard = store.game.log[0];
+/** Plays the newest entry in the history, once. */
+function hear(wait: boolean) {
+  const top = store.game.log[0], sound = top && top !== heard && HEARD[top.kind];
+  heard = top;
+  if (sound) play(sound, wait && sound !== 'level');
+}
+
 let levelSeen = level(store.game);
 /** Celebrates a new reputation level, whichever way it was earned. */
 function announce() {
   const now = level(store.game);
-  if (now > levelSeen) say(`Reputation level ${now + 1}! ${rank(store.game).now.packs} packs of each set a week and ${slots(store.game)} selling places.${unlocks(now).length ? ` New: ${unlocks(now).join(' and ')}.` : ''}`);
+  if (now > levelSeen) { play('level'); say(`Reputation level ${now + 1}! ${rank(store.game).now.packs} packs of each set a week and ${slots(store.game)} selling places.${unlocks(now).length ? ` New: ${unlocks(now).join(' and ')}.` : ''}`); }
   levelSeen = now;
 }
 
@@ -92,6 +109,7 @@ export function act(result: Refusal, done?: string): boolean {
   const top = store.game.log[0];
   if (top?.kind === 'milestone' && top !== milestone) say(top.text);
   milestone = top;
+  hear(false);
   announce();
   save(); changed();
   return result === null;
@@ -101,7 +119,14 @@ export function setSpeed(speed: number) { store.speed = speed; changed(); }
 export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
 
 /** Things that happen by themselves and are worth a message. */
-const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'graded', 'delivered', 'late', 'milestone'];
+const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'shady', 'event', 'regular', 'cup', 'set', 'fake', 'graded', 'delivered', 'late', 'milestone'];
+let drawn = 0, drawing = 0;
+/** Updates the screen and measures how long that takes. */
+function draw() {
+  const from = performance.now();
+  changed();
+  setTimeout(() => { drawn = performance.now(); drawing = drawn - from; });
+}
 let last = performance.now(), owed = 0;
 setInterval(() => {
   const now = performance.now();
@@ -115,14 +140,17 @@ setInterval(() => {
   const top = store.game.log[0];
   if (top !== before && NEWS.includes(top.kind)) say(top.text);
   const offer = store.game.offers.at(-1);
+  if (offer && offer.id > newest) play('ask', true);
   if (offer && offer.id > newest) say(offer.item === undefined ? 'Someone has something to sell you.' : 'You have a new offer.');
   if (Math.floor(store.game.hour / 168) > weeks) {
     const last = week(store.game, 1);
     say(`New packs are in. Last week: ${money(last.in)} in, ${money(last.out)} out.`);
   }
+  hear(true);
   announce();
-  if ((won === null && store.game.wonAt !== null) || store.game.goals.fortune !== fortune || store.game.bankruptAt !== broke) store.speed = 0;
+  if ((won === null && store.game.wonAt !== null) || store.game.goals.fortune !== fortune || store.game.bankruptAt !== broke || isOver(store.game)) store.speed = 0;
   if (now - lastSave > 1000) save();
-  changed();
+  // A long list on a slow phone redraws less often, so taps still get through.
+  if (!store.speed || now - drawn >= drawing * 3) draw();
 }, 50);
 addEventListener('pagehide', save);

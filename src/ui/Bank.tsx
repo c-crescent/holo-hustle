@@ -4,6 +4,7 @@ import { BY_ID } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import type { Game } from '../engine/game';
 import { GOALS } from '../engine/goals';
+import { Backup } from './Backup';
 import { day, fullDay, inDays, money, parseMoney } from './format';
 import { act } from './store';
 
@@ -44,6 +45,13 @@ export function Fortune({ g, onClose }: { g: Game; onClose: () => void }) {
     <h2>You made a fortune</h2><p>{money(CONFIG.fortune)} in all, on {fullDay(g.hour)}. This was the last big milestone, and the game goes on for as long as you like.</p>
     <Summary g={g} /><button class="primary" autofocus onClick={onClose}>Keep playing</button></div></div>;
 }
+/** The end of the crooked way. Nothing goes on after this. */
+export function ThrownOut({ g, onNew }: { g: Game; onNew: () => void }) {
+  return <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Game over">
+    <h2>You were thrown out</h2><p>Too many buyers caught you selling fakes. The marketplace doesn’t want you back, and nobody trades with you any more. This is where the game ends.</p>
+    <Summary g={g} /><p class="buttons"><button class="primary" autofocus onClick={onNew}>Start a new game</button></p><Backup onRestored={() => {}} /></div></div>;
+}
+
 export function Bankrupt({ g, onClose, onNew }: { g: Game; onClose: () => void; onNew: () => void }) {
   return <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Bankrupt">
     <h2>You went bankrupt</h2><p>Your bills went unpaid for {L.graceDays} days, so the bank took the shop and what it needed to cover them. {debt(g) ? '' : 'You owe nothing now.'} You keep your reputation and the cards that are left.</p>

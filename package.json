@@ -1,6 +1,6 @@
 {
   "name": "holo-hustle",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,7 @@
     "balance": "vite-node tools/balance.ts",
     "packs": "vite-node tools/packs.ts",
     "shop": "vite-node tools/shop.ts",
+    "fuzz": "vite-node tools/fuzz.ts",
     "test:browser": "playwright test --trace off"
   },
   "dependencies": {

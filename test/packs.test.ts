@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BY_ID, PRODUCTS, SETS, type Rarity } from '../src/engine/catalog';
+import { out, BY_ID, SETS, type Rarity } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import { bulkPrice, buyPacks, fee, guidePrice, level, newGame, openPack, sell, sellBulk, slots, spares, step, type Game, type Item, weekly } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
@@ -74,10 +74,11 @@ function profit(g: Game, set: string): number {
 }
 
 it('pays off to open packs from every set, now and after two years', () => {
-  const games = [11, 12, 13, 14].map(newGame), packs = 400;
+  // Many games with a few packs each, so that one unlucky market doesn't decide the result.
+  const games = Array.from({ length: 16 }, (_, i) => newGame(11 + i)), packs = 100;
   for (const years of [0, 2]) {
     for (const g of games) for (let h = 0; h < years * 8760; h++) step(g);
-    for (const { id } of SETS) {
+    for (const { id } of out(games[0]).stocked) {
       const all = games.flatMap(g => Array.from({ length: packs }, () => profit(g, id)));
       const days = Array.from({ length: all.length / 5 }, (_, i) => all.slice(i * 5, i * 5 + 5).reduce((a, b) => a + b) / 5).sort((a, b) => a - b);
       expect(all.reduce((a, b) => a + b) / all.length).toBeGreaterThan(0.1);
@@ -99,9 +100,9 @@ it('sells commons and uncommons in one go, and nothing else', () => {
 it('moves older saves to the new prices once', () => {
   const old = JSON.parse(serialize(fresh()));
   delete old.prices;
-  for (const p of PRODUCTS) for (const k of ['base', 'guide']) old.markets[p.id][k] = p.dataCents;
+  for (const p of out({ hour: 0 }).products) for (const k of ['base', 'guide']) old.markets[p.id][k] = p.dataCents;
   const g = restore(JSON.stringify(old))!;
-  for (const p of PRODUCTS) expect(g.markets[p.id].guide).toBeCloseTo(p.cents, 6);
+  for (const p of out({ hour: 0 }).products) expect(g.markets[p.id].guide).toBeCloseTo(p.cents, 6);
   expect(restore(serialize(g))).toEqual(g);
 });
 
@@ -135,7 +136,7 @@ it('earns reputation by the value of what is sold, which unlocks more', () => {
   expect(slots(g)).toBe(second.slots);
   expect(g.store).toEqual({ base1: second.packs - 2, base2: second.packs, base3: second.packs });
   for (let h = 0; h < 168; h++) step(g);
-  expect(g.store).toEqual(weekly(1));
+  expect(g.store).toEqual(weekly(g));
   expect(restore(serialize(g))).toEqual(g);
 });
 
@@ -143,7 +144,7 @@ it('gives older saves the reputation their history shows', () => {
   const g = fresh();
   sellBulk(g, open(g).map(c => c.id));
   const { store, sold, ...old } = JSON.parse(serialize(g));
-  expect(restore(JSON.stringify(old))).toMatchObject({ sold: g.sold, store: weekly(0) });
+  expect(restore(JSON.stringify(old))).toMatchObject({ sold: g.sold, store: weekly(g) });
 });
 
 it('stocks a set that came out after the save', () => {

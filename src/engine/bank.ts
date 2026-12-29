@@ -93,7 +93,7 @@ function bankrupt(g: Game): void {
   if (owed < 0) { g.cash -= owed; owed = 0; }
   const cash = Math.min(g.cash, owed);
   g.cash -= cash; owed -= cash;
-  for (const x of [...g.items].sort((a, b) => worth(g, b) - worth(g, a))) {
+  for (const x of g.items.filter(o => o.copy === undefined).sort((a, b) => worth(g, b) - worth(g, a))) {
     if (owed <= 0) break;
     owed -= Math.round(worth(g, x) * L.seizedAt);
     g.items = g.items.filter(o => o !== x);

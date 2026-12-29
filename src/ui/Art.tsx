@@ -1,18 +1,18 @@
 import { useId, useState } from 'preact/hooks';
-import type { Product } from '../engine/catalog';
+import { BY_ID, SETS, TYPES, type Product, type Rarity } from '../engine/catalog';
+import { RARITY } from './format';
 
-export const TYPE: Record<string, string> = {
-  Grass: '#4c8c3f', Fire: '#d4502a', Water: '#2f79b5', Lightning: '#d9a514', Psychic: '#8a4f9e',
-  Fighting: '#a0603a', Colorless: '#8b8579', Trainer: '#55657a', Energy: '#3f4552',
-};
-export const PACK: Record<string, string> = { base1: '#c9442f', base2: '#3b7d46', base3: '#3a6f94' };
+export const TYPE = Object.fromEntries(TYPES.map(t => [t.name, t.color])), PACK = Object.fromEntries(SETS.map(s => [s.id, s.color]));
 
 // Images that failed once this session, so lists don't keep retrying them.
 const failed = new Set<string>();
 
+/** Where a card’s picture is. TCGdex links come in two sizes, other links are used as they are. */
+export const picture = (p: Product | undefined, big: boolean) => !p?.art ? null : /\.(webp|png|jpe?g|svg)$/i.test(p.art) ? p.art : `${p.art}/${big ? 'high' : 'low'}.webp`;
+
 /** The card's picture, loaded by link. Falls back to a plain drawn card when there is none. */
 export function Art({ p, big = false }: { p: Product; big?: boolean }) {
-  const url = p.art && `${p.art}/${big ? 'high' : 'low'}.webp`;
+  const url = picture(p, big);
   const [, retry] = useState(0);
   if (p.rarity === 'pack') return <Pack p={p} />;
   if (url && !failed.has(url))
@@ -31,18 +31,19 @@ export function Art({ p, big = false }: { p: Product; big?: boolean }) {
   );
 }
 
-// Each wrapper shows a Pokémon that was on that set's real boosters, cut from its card, under the set's logo.
-const DEX = 'https://assets.tcgdex.net/en/base';
-const WRAP: Record<string, { art: string; logo: string; y: number; h: number }> = {
-  base1: { art: `${DEX}/base1/4/high.webp`, logo: `${DEX}/base1/logo.png`, y: 50, h: 88 },
-  base2: { art: `${DEX}/base2/10/high.webp`, logo: `${DEX}/base2/logo.png`, y: 44, h: 98 },
-  base3: { art: `${DEX}/base3/1/high.webp`, logo: `${DEX}/base3/logo.png`, y: 42, h: 104 },
-};
+/** The small sign for how rare a card is. The shapes differ, so nobody has to tell colours apart. */
+export function Mark({ r, alone = false }: { r: Rarity; /** There is no word next to it. */ alone?: boolean }) {
+  if (r === 'pack') return null;
+  const star = 'M6 .8l1.6 3.4 3.7.5-2.7 2.6.7 3.7L6 9.2 2.7 11l.7-3.7L.7 4.7l3.7-.5z';
+  return <svg class="mark" viewBox="0 0 12 12" width="12" height="12" role="img" aria-label={RARITY[r]} aria-hidden={!alone} fill={r === 'rare' ? 'none' : 'currentColor'} stroke="currentColor" stroke-width={r === 'rare' ? 1.3 : 0} stroke-linejoin="round">
+    <title>{RARITY[r]}</title>{r === 'common' ? <circle cx="6" cy="6" r="3.6" /> : <path d={r === 'uncommon' ? 'M6 .8L11.2 6 6 11.2.8 6z' : star} />}</svg>;
+}
 
+/** Each wrapper shows a card from the set, cut to its picture, under the set’s logo. */
 function Pack({ p }: { p: Product }) {
   const [, retry] = useState(0), id = useId();
-  const c = PACK[p.set], w = WRAP[p.set], teeth = Array.from({ length: 13 }, (_, i) => i * 19);
-  const drawn = !w || failed.has(w.art), named = !w || failed.has(w.logo);
+  const { color: c, logo, cover } = SETS.find(s => s.id === p.set)!, art = picture(BY_ID.get(cover), true), teeth = Array.from({ length: 13 }, (_, i) => i * 19);
+  const drawn = !art || failed.has(art), named = !logo || failed.has(logo);
   const fail = (url: string) => () => { failed.add(url); retry(n => n + 1); };
   return (
     <svg class="art" viewBox="0 0 245 337" role="img" aria-label={p.name}>
@@ -59,11 +60,11 @@ function Pack({ p }: { p: Product }) {
         <rect width="247" height="337" fill={c} />
         {drawn ? <path d="M122 142l17 43 46 3-35 29 12 45-40-25-40 25 12-45-35-29 46-3z" fill="#fff" />
           : <g clip-path={`url(#${id}a)`}>
-            <image href={w.art} x="-41" y="74" width="327" height="450" onError={fail(w.art)} />
+            <image href={art} x="-41" y="74" width="327" height="450" onError={fail(art)} />
             <rect y="129" width="245" height="44" fill={`url(#${id}f)`} />
           </g>}
         {named ? <text x="122" y="104" text-anchor="middle" font-size="36" font-weight="700" fill="#fff">{p.setName}</text>
-          : <image href={w.logo} x="20" y={w.y} width="205" height={w.h} onError={fail(w.logo)} />}
+          : <image href={logo} x="20" y="45" width="205" height="98" onError={fail(logo)} />}
         <path d="M0 0H247V38H0ZM0 299H247V337H0Z" fill="#fff" opacity=".28" />
         <path d="M0 38H247M0 299H247" stroke="#000" opacity=".25" />
         <rect width="247" height="337" fill={`url(#${id}s)`} />

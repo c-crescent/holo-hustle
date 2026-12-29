@@ -4,9 +4,14 @@ import { type Game, type Listing } from '../engine/game';
 import {
   acceptOffer, counterOffer, declineOffer, describe, makeOffer, offerItem, offerValue, patienceLeft, sellerTaste, type Offer,
 } from '../engine/offers';
+import { signs, type Traits } from '../engine/fakes';
 import { worth, type Priced } from '../engine/grading';
 import { Art } from './Art';
 import { inDays, money, parseMoney } from './format';
+import { canCopy } from '../engine/copies';
+import { Copies } from './Copies';
+import { Signs } from './Inspect';
+import { useKept } from './view';
 import { act, say } from './store';
 
 const MOOD = ['Done haggling', 'Losing patience', 'Thinking it over', 'Friendly'];
@@ -15,6 +20,9 @@ const Mood = ({ left }: { left: number }) => (
 );
 
 export function Offers({ g }: { g: Game }) {
+  const [part, setPart] = useKept<string>('offers.part', 'deals', ['deals', 'copies']), open = canCopy(g) || !!g.shady, copies = open && part === 'copies';
+  const parts = open && <div class="seg two" role="group" aria-label="Kinds of deals"><button aria-pressed={!copies} onClick={() => setPart('deals')}>Offers</button><button aria-pressed={copies} onClick={() => setPart('copies')}>Copies</button></div>;
+  if (copies) return <><div class="heading"><h2>Copies</h2></div>{parts}<Copies g={g} /></>;
   return <>
     <div class="heading"><h2>Offers</h2>
       <label class="auto">Accept small offers for me
@@ -23,6 +31,7 @@ export function Offers({ g }: { g: Game }) {
           <option value="100">At guide or more</option><option value="110">At 110% of guide or more</option>
         </select></label>
     </div>
+    {parts}
     <p class="muted">Deals here have no fee. Small means worth less than $5.</p>
     <div class="scroll">{g.offers.length ? <ul class="deals">{[...g.offers].reverse().map(o => <Deal key={o.id} g={g} o={o} />)}</ul>
       : <p class="empty">No offers right now. People get in touch about cards worth $1 or more, whether they’re in your inventory or up for sale.</p>}</div>
@@ -37,6 +46,12 @@ const Side = ({ g, title, cards, cash }: { g: Game; title: string; cards: Priced
       {cash > 0 && <b class="cash">{money(cash)}</b>}</div>
   </div>
 );
+
+/** Which of a stranger's cards look wrong in the photos they sent, if any do. */
+export function Doubts({ cards }: { cards: ({ product: string } & Partial<Traits>)[] }) {
+  const odd = cards.filter((x): x is { product: string } & Traits => x.condition !== undefined && signs(x as Traits, true).length > 0);
+  return <>{odd.map((x, i) => <div key={i} class="doubt"><b>{BY_ID.get(x.product)!.name}</b><Signs x={x} photos /></div>)}</>;
+}
 
 export function Deal({ g, o }: { g: Game; o: Offer }) {
   const [text, setText] = useState<string | null>(null), id = useId();
@@ -58,6 +73,7 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
       <Side g={g} title="You give" cards={item ? [item] : []} cash={Math.max(0, -o.cash)} />
       <Side g={g} title="You get" cards={o.cards.map(product => ({ product }))} cash={Math.max(0, o.cash)} />
     </div>
+    <Doubts cards={o.cards.map((product, i) => ({ product, ...o.looks?.[i] }))} />
     {text === null ? <p class={`gain ${gain >= 0 ? 'up' : 'muted'}`}>{gain === 0 ? 'Even at guide prices' : `${money(Math.abs(gain))} ${gain > 0 ? 'better' : 'worse'} than guide prices`}</p>
       : <label class="gain" for={id}><b>{selling ? 'Cash you’d pay' : o.cards.length ? 'Cash you want on top' : 'Cash you want'}</b></label>}
     {text === null ? <p class="buttons">
@@ -78,7 +94,7 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
   const [picked, setPicked] = useState<number[]>([]);
   const [reply, setReply] = useState<{ said: string; more?: number } | null>(null);
   const taste = sellerTaste(g, l), left = patienceLeft(g, l), cents = text.trim() ? parseMoney(text) : 0;
-  const mine = g.items.filter(x => x.arrives <= g.hour).sort((a, b) => worth(g, b) - worth(g, a)).slice(0, 40);
+  const mine = g.items.filter(x => x.arrives <= g.hour && !x.exposed).sort((a, b) => worth(g, b) - worth(g, a)).slice(0, 40);
   const cards = mine.filter(x => picked.includes(x.id)), total = (cents ?? 0) + cards.reduce((sum, x) => sum + worth(g, x), 0);
   const send = (cash: number) => {
     const r = makeOffer(g, l.id, cash, cards.map(x => x.id));
