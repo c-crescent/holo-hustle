@@ -1,7 +1,7 @@
 import { useReducer, useRef } from 'preact/hooks';
 import { leading, myBids } from '../engine/auctions';
 import { graceLeft, overdue } from '../engine/bank';
-import { BY_ID } from '../engine/catalog';
+import { BY_ID, out } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
 import { ago, inDays, money } from './format';
@@ -63,6 +63,10 @@ const HINTS: Hint[] = [
     text: 'Open a card to see its condition, pick a company, and compare what each grade would make it worth. A top grade can triple the price of a holo. A low one isn’t worth the fee.', go: ['Go to your inventory', 'cards'] },
   { id: 'fakes', when: g => g.log.some(e => e.kind === 'fake') || g.auctions.some(a => a.fake !== undefined), title: 'Watch out for fakes',
     text: 'Some strangers pass on fakes in auctions and trades. Look at the condition of a card before you pay, and be careful when the price is too good. Packs and ordinary listings are always real.', go: ['See the auctions', 'auctions'] },
+  { id: 'newset', when: g => out(g).sets.length > 3 && !out(g).retired.length, title: 'A new set is out',
+    text: 'New cards start expensive and settle within a few weeks, so pull them early and sell them early. Shops only stock the four newest sets.', go: ['See the shop', 'market'] },
+  { id: 'retired', when: g => out(g).retired.length > 0, title: 'A set is out of print',
+    text: 'Shops no longer have packs of the oldest set. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',
     text: 'Customers buy sealed packs from your shelves while you carry on trading. It has a weekly rent, so keep it stocked.', go: ['See the shop to rent', 'shop'] },
   { id: 'stock', when: g => !!g.shop && !g.shop.orders.length && !g.shop.shelves.some(x => x.left) && !Object.values(g.shop.back).some(Boolean), title: 'Your shelves are empty',

@@ -1,7 +1,7 @@
 import { openAuctions, YOU, type Auction } from './auctions';
-import { BY_ID, PRODUCTS } from './catalog';
+import { BY_ID, out } from './catalog';
 import { companyOf } from './grading';
-import { level, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
+import { launch, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import { GOALS } from './goals';
 import type { Offer } from './offers';
 import { readShop } from './shop';
@@ -42,19 +42,23 @@ export function restore(text: string): Game | null {
     store: {}, sold: 0, markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string' && (e.product === undefined || BY_ID.has(e.product as string))) : [],
   };
-  for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
+  const now = out(g), markets = s.markets;
+  for (const p of now.products) g.markets[p.id] = readMarket(markets[p.id]) ?? newMarket(p.cents);
+  // A set that came out between the save and this version starts fresh, as it does during a game.
+  for (const { id } of now.sets) if (markets[`${id}-pack`] === undefined) launch(g, id);
 
   // Games from before the kinder packs keep their price moves, on top of the new starting prices.
-  if (s.prices !== 2) for (const p of PRODUCTS) if (s.markets[p.id] !== undefined) {
+  if (s.prices !== 2) for (const p of now.products) if (markets[p.id] !== undefined) {
     const m = g.markets[p.id], factor = p.cents / p.dataCents;
     m.base *= factor; m.guide *= factor; m.history = m.history.map(c => Math.round(c * factor));
   }
 
+  const old = (product: string) => now.retired.some(o => o.id === BY_ID.get(product)!.set);
   const readItem = (x: unknown): Item | null => {
     if (!isObject(x) || !isNumber(x.id) || typeof x.product !== 'string' || !isNumber(x.cost)) return null;
     if (!BY_ID.has(x.product)) { g.cash += Math.max(0, Math.round(x.cost)); return null; }
-    // Packs come from the store at once now, so any still in the post have arrived.
-    const arrives = isNumber(x.arrives) ? (isPack(x.product) ? Math.min(x.arrives, g.hour) : x.arrives) : g.hour;
+    // Packs come from the store at once now, so any still in the post have arrived, unless they are only sold online.
+    const arrives = isNumber(x.arrives) ? (isPack(x.product) && !old(x.product) ? Math.min(x.arrives, g.hour) : x.arrives) : g.hour;
     return {
       id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives,
       ...graded(x.grade), ...origin(x), ...(x.grading === true && arrives > g.hour && { grading: true as const }),
@@ -68,7 +72,7 @@ export function restore(text: string): Game | null {
       if (item) g.items.push(item);
       continue;
     }
-    if (!item && isPack(x.product as string)) continue;   // strangers no longer sell packs
+    if (!item && isPack(x.product as string) && !old(x.product as string)) continue;   // strangers no longer sell packs
     const l: Listing = {
       id: x.id, product: x.product as string, cents: Math.round(x.cents), condition: isNumber(x.condition) ? x.condition : 0.5,
       seller: String(x.seller), listed: x.listed, ...graded(x.grade), ...origin(x), ends: item ? Infinity : isNumber(x.ends) ? x.ends : g.hour,
@@ -94,7 +98,7 @@ export function restore(text: string): Game | null {
   // Games from before reputation start with what their history shows as sold.
   g.sold = s.sold === undefined ? g.log.reduce((sum, e) => sum + (e.kind === 'sold' ? Math.max(0, Math.round(e.cents)) : 0), 0) : count(s.sold);
   // A set that came out after the save starts with a full delivery.
-  const full = weekly(level(g)), left = isObject(s.store) ? s.store : {};
+  const full = weekly(g), left = isObject(s.store) ? s.store : {};
   g.store = Object.fromEntries(Object.keys(full).map(set => [set, set in left ? count(left[set]) : full[set]]));
   if (Array.isArray(s.offers)) g.offers = s.offers.filter((o): o is Offer => isObject(o)
     && [o.id, o.cash, o.limit, o.patience, o.ends].every(isNumber) && (o.item === undefined || isNumber(o.item))

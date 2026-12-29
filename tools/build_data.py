@@ -14,10 +14,15 @@ SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented)
     ("base1", 604, "Base Set", 499),
     ("base2", 635, "Jungle", 349),
     ("base3", 630, "Fossil", 349),
+    ("base4", 605, "Base Set 2", 399),
+    ("base5", 1373, "Team Rocket", 349),
+    ("gym1", 1441, "Gym Heroes", 349),
+    ("gym2", 1440, "Gym Challenge", 349),
+    ("neo1", 1396, "Neo Genesis", 399),
 ]
 RARITY = {"Holo Rare": "holo", "Rare": "rare", "Uncommon": "uncommon", "Common": "common"}
 VARIANTS = ("Unlimited Holofoil", "Unlimited", "Holofoil", "Normal")  # never first edition
-UA = {"User-Agent": "HoloHustle/0.1 (open-source hobby game)"}
+UA = {"User-Agent": "HoloHustle/0.2 (open-source hobby game)"}
 OUT = pathlib.Path(__file__).parent.parent / "src" / "data" / "cards.json"
 
 def get(url):
@@ -55,7 +60,7 @@ for set_id, group, set_name, pack in SETS:
     mean = lambda r: statistics.mean(c["cents"] for c in cards if c["set"] == set_id and c["rarity"] == r)
     value = 7 * mean("common") + 3 * mean("uncommon") + mean("rare") * 2 / 3 + mean("holo") / 3
     print(f"{set_name}: pack {pack} cents, average contents {value:.0f} cents")
-    sets.append({"id": set_id, "name": set_name, "year": int(info["releaseDate"][:4]), "packCents": pack})
+    sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "packCents": pack})
 
 OUT.write_text('{"sets":' + json.dumps(sets) + ',\n"cards":[\n' +
                ",\n".join(json.dumps(c, ensure_ascii=False) for c in cards) + "\n]}\n")

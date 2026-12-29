@@ -32,4 +32,18 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
-export const SETS = data.sets.map(s => ({ id: s.id, name: s.name, year: s.year }));
+/** Every set in the order it came out. `from` is the hour that happens, long ago for the ones the game starts with. */
+export const SETS = data.sets.map(s => {
+  const from = Math.round((Date.parse(s.released) - CONFIG.startDate) / 3_600_000);
+  return { id: s.id, name: s.name, year: Number(s.released.slice(0, 4)), from: from > 0 ? from : -Infinity };
+});
+export type CardSet = (typeof SETS)[number];
+
+const views = SETS.map((_, i) => {
+  const sets = SETS.slice(0, i + 1), products = PRODUCTS.filter(p => sets.some(s => s.id === p.set));
+  return { sets, products, byRarity: Object.groupBy(products, p => p.rarity) as Record<Rarity, Product[]>, stocked: sets.slice(-CONFIG.stockedSets), retired: sets.slice(0, -CONFIG.stockedSets) };
+});
+/** What is out at this point of the game. Shops stock the newest sets, and older ones are out of print. */
+export const out = (g: { hour: number }) => views[SETS.findLastIndex(s => s.from <= g.hour)];
+/** The next set to come out, if there is one. */
+export const nextSet = (g: { hour: number }) => SETS.find(s => s.from > g.hour);

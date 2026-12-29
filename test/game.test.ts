@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRODUCTS } from '../src/engine/catalog';
+import { out, PRODUCTS } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import {
   buy, fee, guidePrice, myListings, netWorth, newGame, reprice, saleRate, sell, step, takeDown, type Game,
@@ -22,7 +22,7 @@ describe('a new game', () => {
     expect(g.items).toEqual([]);
     expect(g.log).toEqual([]);
     expect(g.listings.length).toBeGreaterThan(30);
-    expect(Object.keys(g.markets)).toHaveLength(PRODUCTS.length);
+    expect(Object.keys(g.markets)).toHaveLength(out(g).products.length);
   });
   it('plays out the same way from the same seed, and differently from another', () => {
     const [a, b, c] = [newGame(5), newGame(5), newGame(6)];

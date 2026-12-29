@@ -1,5 +1,5 @@
 // The player's own shop: a lease, boxes from a distributor, shelves with a price rule, and customers who walk in.
-import { BY_ID, SETS } from './catalog';
+import { BY_ID, out, SETS, type CardSet } from './catalog';
 import { nextPayment, overdue } from './bank';
 import { CONFIG as C } from './config';
 import { caught } from './fakes';
@@ -63,6 +63,29 @@ const product = (t: Tally, key: string) => t.by[key] ??= { sold: 0, dear: 0 };
 /** The last full days, newest last. `skip` leaves out the newest ones. */
 export const lastDays = (s: Shop, count: number, skip = 0) => s.days.slice(Math.max(0, s.days.length - skip - count), Math.max(0, s.days.length - skip));
 const perSet = (n: number) => Object.fromEntries(SETS.map(s => [s.id, n]));
+/** The week's boxes from the distributor, which only has the newest sets. */
+const boxes = (g: Game) => ({ ...perSet(0), ...Object.fromEntries(out(g).stocked.map(s => [s.id, boxesAWeek(g)])) });
+/** Sets that can still be on a shelf: the ones in print, and any that are left. */
+export const setsFor = (g: Game, s: Shop): CardSet[] => out(g).sets.filter(o => out(g).stocked.includes(o) || inHand(s, o.id) || s.shelves.some(x => x.set === o.id && x.left));
+const inHand = (s: Shop, set: string) => s.back[set] > 0 || s.loose[set] > 0 || s.orders.some(o => o.set === set);
+/** A new set takes over the weekly order of the one it replaces. */
+export function newInShop(g: Game, now: CardSet, gone?: CardSet): void {
+  const s = g.shop;
+  if (!s) return;
+  s.supply[now.id] = boxesAWeek(g);
+  if (gone) { s.repeat[now.id] = s.repeat[gone.id]; s.repeat[gone.id] = s.supply[gone.id] = 0; }
+}
+/** Once a set that is out of print has sold out, its shelf goes to the newest set that isn't on show. */
+function replace(g: Game, s: Shop): void {
+  const { retired, stocked } = out(g);
+  for (const [i, x] of s.shelves.entries()) {
+    const old = retired.find(o => o.id === x.set);
+    if (!old || x.left || inHand(s, old.id)) continue;
+    const next = stocked.findLast(o => !s.shelves.some(y => y.set === o.id && y.kind === x.kind)) ?? stocked.at(-1)!;
+    x.set = next.id;
+    note(g, 'shop', `Shelf ${i + 1} now holds ${next.name}, since ${old.name} is out of print`, 0);
+  }
+}
 export const canLease = (g: Game) => level(g) >= S.level;
 export const boxesAWeek = (g: Game) => S.boxes[level(g)];
 /** What one pack or box is worth by the guide. A box costs less than its packs one by one. */
@@ -108,8 +131,8 @@ export function signLease(g: Game): Refusal {
   if (g.cash < S.deposit + S.rent) return 'You don’t have enough cash.';
   g.cash -= S.deposit + S.rent;
   g.shop = {
-    rentDue: g.hour + 168, owes: 0, opens: 10, closes: 19, back: perSet(0), loose: perSet(0), taken: 0, orders: [], supply: perSet(boxesAWeek(g)), repeat: perSet(0),
-    shelves: SETS.slice(-S.shelves).map(s => ({ set: s.id, kind: 'pack', left: 0, percent: S.percent })),
+    rentDue: g.hour + 168, owes: 0, opens: 10, closes: 19, back: perSet(0), loose: perSet(0), taken: 0, orders: [], supply: boxes(g), repeat: perSet(0),
+    shelves: out(g).stocked.slice(-S.shelves).map(s => ({ set: s.id, kind: 'pack', left: 0, percent: S.percent })),
     asks: [], counter: newCounter(), visits: [], today: emptyTally(), days: [],
   };
   note(g, 'shop', 'Signed the lease on your shop', -(S.deposit + S.rent));
@@ -165,7 +188,7 @@ export function takeBox(g: Game, set: string): Refusal {
 export function setShelf(g: Game, at: number, set: string, kind: Kind): Refusal {
   const s = g.shop, x = s?.shelves[at];
   if (!s || !x) return 'You don’t have that shelf.';
-  if (!SETS.some(o => o.id === set)) return 'There’s no such set.';
+  if (!setsFor(g, s).some(o => o.id === set)) return 'You can’t get that set.';
   if (x.set === set && x.kind === kind) return null;
   if (x.kind === 'box') s.back[x.set] += x.left;
   else s.loose[x.set] += x.left;
@@ -186,8 +209,8 @@ export function addShelf(g: Game): Refusal {
   if (g.cash < S.shelfCost) return 'You don’t have enough cash.';
   g.cash -= S.shelfCost;
   // A new shelf starts with whatever isn't on show yet.
-  const free = (['pack', 'box'] as Kind[]).flatMap(kind => SETS.map(o => ({ set: o.id, kind }))).find(o => !s.shelves.some(x => x.set === o.set && x.kind === o.kind));
-  s.shelves.push({ ...(free ?? { set: SETS[0].id, kind: 'pack' }), left: 0, percent: S.percent });
+  const free = (['pack', 'box'] as Kind[]).flatMap(kind => out(g).stocked.map(o => ({ set: o.id, kind }))).find(o => !s.shelves.some(x => x.set === o.set && x.kind === o.kind));
+  s.shelves.push({ ...(free ?? { set: out(g).stocked[0].id, kind: 'pack' }), left: 0, percent: S.percent });
   fill(s);
   note(g, 'shop', 'Bought a shelf', -S.shelfCost);
   return null;
@@ -240,7 +263,7 @@ export function seen(g: Game, shelf: number, outcome: Outcome, cents = 0): void 
 
 function customer(g: Game, s: Shop): void {
   s.today.visitors++;
-  const kind: Kind = rand(g) < S.boxBuyers * (ad(g)?.boxes ?? 1) ? 'box' : 'pack', wish = pick(g, SETS).id;
+  const kind: Kind = rand(g) < S.boxBuyers * (ad(g)?.boxes ?? 1) ? 'box' : 'pack', wish = pick(g, setsFor(g, s)).id;
   const stocked = (x: Shelf) => x.kind === kind && x.left > 0;
   // They look for their favourite set first. Half of them settle for another.
   let at = s.shelves.findIndex(x => stocked(x) && x.set === wish);
@@ -299,7 +322,7 @@ export function runShop(g: Game): void {
     note(g, s.owes ? 'late' : 'shop', s.owes ? 'You couldn’t pay the rent, so your shop is closed' : 'Paid the rent', -paid);
   }
   if (g.hour % 168 === 0) {
-    s.supply = perSet(boxesAWeek(g));
+    s.supply = boxes(g);
     s.taken = 0;
     for (const { id } of SETS) {
       const afford = Math.floor(Math.max(0, g.cash - S.rent) / wholesale(g, id)), space = S.mostStored - s.back[id] - s.orders.filter(o => o.set === id).length;
@@ -307,7 +330,7 @@ export function runShop(g: Game): void {
       if (count > 0) order(g, id, count);
     }
   }
-  if (hourOf(g.hour) === s.opens) fill(s);
+  if (hourOf(g.hour) === s.opens) { replace(g, s); fill(s); }
   if (isOpen(g)) {
     s.today.costs += S.hourCost;
     const n = traffic(g, s);
@@ -329,7 +352,7 @@ export function needs(g: Game): Need[] {
   if (!s) return [];
   const all: Need[] = [], week = total(lastDays(s, 7)), days = Math.max(1, Math.min(7, s.days.length));
   if (overdue(g)) all.push({ kind: 'owed' });
-  const coming = (set: string) => s.back[set] > 0 || s.loose[set] > 0 || s.orders.some(o => o.set === set);
+  const coming = (set: string) => inHand(s, set);
   const thin = s.shelves.map((x, shelf) => ({ x, shelf })).filter(({ x }) => !coming(x.set));
   for (const { x, shelf } of thin) if (!x.left) all.push({ kind: 'empty', shelf, set: x.set });
   if (!s.owes && g.cash < bills(g, 72)) all.push({ kind: 'rent' });

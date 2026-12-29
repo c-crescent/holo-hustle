@@ -5,7 +5,7 @@ export const TYPE: Record<string, string> = {
   Grass: '#4c8c3f', Fire: '#d4502a', Water: '#2f79b5', Lightning: '#d9a514', Psychic: '#8a4f9e',
   Fighting: '#a0603a', Colorless: '#8b8579', Trainer: '#55657a', Energy: '#3f4552',
 };
-export const PACK: Record<string, string> = { base1: '#c9442f', base2: '#3b7d46', base3: '#3a6f94' };
+export const PACK: Record<string, string> = { base1: '#c9442f', base2: '#3b7d46', base3: '#3a6f94', base4: '#2f7f8c', base5: '#4a3a52', gym1: '#b9822b', gym2: '#93304a', neo1: '#5a6fb8' };
 
 // Images that failed once this session, so lists don't keep retrying them.
 const failed = new Set<string>();
@@ -31,12 +31,17 @@ export function Art({ p, big = false }: { p: Product; big?: boolean }) {
   );
 }
 
-// Each wrapper shows a Pokémon that was on that set's real boosters, cut from its card, under the set's logo.
-const DEX = 'https://assets.tcgdex.net/en/base';
+// Each wrapper shows a Pokémon from the set, cut from its card, under the set's logo.
+const TCGDEX = 'https://assets.tcgdex.net/en', DEX = `${TCGDEX}/base`;
 const WRAP: Record<string, { art: string; logo: string; y: number; h: number }> = {
   base1: { art: `${DEX}/base1/4/high.webp`, logo: `${DEX}/base1/logo.png`, y: 50, h: 88 },
   base2: { art: `${DEX}/base2/10/high.webp`, logo: `${DEX}/base2/logo.png`, y: 44, h: 98 },
   base3: { art: `${DEX}/base3/1/high.webp`, logo: `${DEX}/base3/logo.png`, y: 42, h: 104 },
+  base4: { art: `${DEX}/base4/4/high.webp`, logo: `${DEX}/base4/logo.png`, y: 46, h: 96 },
+  base5: { art: `${DEX}/base5/4/high.webp`, logo: `${DEX}/base5/logo.png`, y: 46, h: 96 },
+  gym1: { art: `${TCGDEX}/gym/gym1/9/high.webp`, logo: `${TCGDEX}/gym/gym1/logo.png`, y: 46, h: 96 },
+  gym2: { art: `${TCGDEX}/gym/gym2/2/high.webp`, logo: `${TCGDEX}/gym/gym2/logo.png`, y: 46, h: 96 },
+  neo1: { art: `${TCGDEX}/neo/neo1/9/high.webp`, logo: `${TCGDEX}/neo/neo1/logo.png`, y: 46, h: 96 },
 };
 
 function Pack({ p }: { p: Product }) {

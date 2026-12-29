@@ -1,6 +1,6 @@
 // Deals made person to person: your offers on listings, and strangers' offers to you.
 // They carry no fee, and cards can change hands instead of cash.
-import { BY_ID, PRODUCTS, SETS, type Product } from './catalog';
+import { BY_ID, out, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import {
   credit, delivery, guidePrice, isMine, myListings, note, recordSale, stranger, type Game, type Item, type Listing, type Refusal,
@@ -34,14 +34,14 @@ const likes = (t: Taste, p: Product) => 'set' in t ? p.set === t.set : 'type' in
 export const describe = (t: Taste) =>
   'set' in t ? `Collects ${SETS.find(s => s.id === t.set)!.name}` : 'type' in t ? `Loves ${t.type} cards` : 'Hunts for holos';
 
-function randomTaste(s: HasRng): Taste {
+function randomTaste(s: HasRng, g: Game): Taste {
   const r = rand(s);
-  return r < 0.45 ? { set: pick(s, SETS).id } : r < 0.8 ? { type: pick(s, TYPES) } : { holo: true };
+  return r < 0.45 ? { set: pick(s, out(g).sets).id } : r < 0.8 ? { type: pick(s, TYPES) } : { holo: true };
 }
 
 /** A seller's taste and lowest price. They follow from the listing, so they never need saving. */
 function seller(g: Game, l: Listing): { taste: Taste; lowest: number } {
-  const s = { rng: Math.imul(l.id, 7919) ^ Math.imul(l.cents, 31) ^ l.listed }, taste = randomTaste(s);
+  const s = { rng: Math.imul(l.id, 7919) ^ Math.imul(l.cents, 31) ^ l.listed }, taste = randomTaste(s, g);
   const cheap = l.cents < worth(g, l) * 0.9;
   return { taste, lowest: Math.round(l.cents * (1 - between(s, ...(cheap ? C.offers.giveCheap : C.offers.give)))) };
 }
@@ -134,13 +134,13 @@ function add(g: Game, o: Offer): void {
 const someone = (g: Game) => ({ id: g.nextId++, from: stranger(g), patience: C.offers.patience, ends: g.hour + 24 * C.offers.days });
 
 function wantsYours(g: Game, item: Item): Offer {
-  const p = BY_ID.get(item.product)!, guide = worth(g, item), taste = randomTaste(g);
+  const p = BY_ID.get(item.product)!, guide = worth(g, item), taste = randomTaste(g, g);
   const limit = Math.round(guide * between(g, ...(likes(taste, p) ? C.offers.payLiked : C.offers.pay)));
   const opening = limit * between(g, ...C.offers.opening), style = rand(g), cards: string[] = [];
   if (style > 0.45) {
     // Swap for a card worth most of it, or two smaller ones, and make up the rest in cash.
     const count = style > 0.85 ? 2 : 1;
-    const fits = PRODUCTS.filter(x => x.rarity !== 'pack' && x.id !== p.id
+    const fits = out(g).products.filter(x => x.rarity !== 'pack' && x.id !== p.id
       && guidePrice(g, x.id) <= opening / count && guidePrice(g, x.id) >= (opening / count) * 0.55);
     if (fits.length) for (let i = 0; i < count; i++) cards.push(pick(g, fits).id);
   }
@@ -152,7 +152,7 @@ function wantsYours(g: Game, item: Item): Offer {
 }
 
 function sellsTheirs(g: Game): Offer {
-  const p = pick(g, PRODUCTS.filter(x => guidePrice(g, x.id) >= C.offers.smallest && guidePrice(g, x.id) <= Math.max(500, g.cash)));
+  const p = pick(g, out(g).products.filter(x => (x.rarity !== 'pack' || out(g).retired.some(s => s.id === x.set)) && guidePrice(g, x.id) >= C.offers.smallest && guidePrice(g, x.id) <= Math.max(500, g.cash)));
   const guide = guidePrice(g, p.id), look: Traits = { condition: rand(g), ...doubt(g, p.id) };
   const price = Math.round(guide * between(g, ...(look.fake ? C.fakes.sale : C.offers.sale)));
   return {

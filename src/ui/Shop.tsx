@@ -1,11 +1,11 @@
 import { useId, useLayoutEffect, useState } from 'preact/hooks';
 import { graceLeft, loanLimit, overdue, payOverdue } from '../engine/bank';
-import { BY_ID, SETS } from '../engine/catalog';
+import { BY_ID, out, SETS } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, type Game } from '../engine/game';
 import { worth } from '../engine/grading';
 import {
-  acceptAsk, addShelf, boxesAWeek, counterAsk, declineAsk, endLease, guideFor, isOpen, order, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, signLease, takeBox, wholesale,
+  acceptAsk, addShelf, boxesAWeek, counterAsk, declineAsk, endLease, guideFor, isOpen, order, room, setHours, setPercent, setRepeat, setShelf, shelfPrice, setsFor, signLease, takeBox, wholesale,
   AD_KINDS, advertise, bills, lastDays, needs, orderAll, profit, setAllPercents, total, type Ask, type Kind, type Need, type Tally, type Shop as TheShop,
 } from '../engine/shop';
 import { Art } from './Art';
@@ -51,7 +51,7 @@ export function Shop({ g, speed, sel, onPick }: { g: Game; speed: number; sel: S
 }
 
 function Pitch({ g, onSigned }: { g: Game; onSigned: () => void }) {
-  const cost = S.deposit + S.rent, short = cost - g.cash, first = SETS.reduce((sum, o) => sum + wholesale(g, o.id), 0), after = g.cash - cost - first - S.rent;
+  const cost = S.deposit + S.rent, short = cost - g.cash, first = out(g).stocked.reduce((sum, o) => sum + wholesale(g, o.id), 0), after = g.cash - cost - first - S.rent;
   return <>
     <Heading title="Open your own shop" />
     <div class="scroll"><div class="settings">
@@ -142,7 +142,7 @@ function Shelves({ g, s, chosen }: { g: Game; s: TheShop; chosen: number | null 
       <b class="no">{i + 1}</b>
       <select aria-label={`What shelf ${i + 1} holds`} value={`${x.set} ${x.kind}`} onChange={e => { const [set, kind] = e.currentTarget.value.split(' '); act(setShelf(g, i, set, kind as Kind)); }}>
         {(['pack', 'box'] as Kind[]).map(kind => <optgroup key={kind} label={kind === 'pack' ? 'Packs' : 'Boxes'}>
-          {SETS.map(o => <option key={o.id} value={`${o.id} ${kind}`}>{o.name} {both[kind]}</option>)}</optgroup>)}
+          {setsFor(g, s).map(o => <option key={o.id} value={`${o.id} ${kind}`}>{o.name} {both[kind]}</option>)}</optgroup>)}
       </select>
       <span class="fill"><i style={{ width: `${Math.min(100, (x.left / room(x.kind)) * 100)}%` }} /><span>{x.left} of {room(x.kind)}</span></span>
       <select aria-label={`Price on shelf ${i + 1}`} value={x.percent} onChange={e => act(setPercent(g, i, Number(e.currentTarget.value)))}>
@@ -158,13 +158,13 @@ function Shelves({ g, s, chosen }: { g: Game; s: TheShop; chosen: number | null 
 }
 
 function Stock({ g, s }: { g: Game; s: TheShop }) {
-  const rest = SETS.reduce((sum, o) => sum + s.supply[o.id] * wholesale(g, o.id), 0);
+  const rest = out(g).stocked.reduce((sum, o) => sum + s.supply[o.id] * wholesale(g, o.id), 0);
   return <>
-    <ul class="racks stock">{SETS.map(o => {
+    <ul class="racks stock">{setsFor(g, s).map(o => {
       const cost = wholesale(g, o.id), coming = s.orders.filter(x => x.set === o.id), next = coming.length ? Math.min(...coming.map(x => x.arrives)) - g.hour : 0;
       return <li key={o.id}>
         <div class="frame"><Art p={BY_ID.get(`${o.id}-pack`)!} /></div>
-        <p><b>{o.name} boxes</b><span class="muted">{money(cost)}, {s.supply[o.id]} left</span></p>
+        <p><b>{o.name} boxes</b><span class="muted">{out(g).stocked.includes(o) ? `${money(cost)}, ${s.supply[o.id]} left` : 'Out of print'}</span></p>
         <p><b>{s.back[o.id]} in the back{s.loose[o.id] > 0 && `, ${plural(s.loose[o.id], 'pack')}`}</b><span class="muted">{coming.length ? `${coming.length} more in ${timeLeft(next)}` : 'None on the way'}</span></p>
         <select aria-label={`Weekly order of ${o.name}`} value={Math.min(s.repeat[o.id], boxesAWeek(g))} onChange={e => act(setRepeat(g, o.id, Number(e.currentTarget.value)))}>
           {Array.from({ length: boxesAWeek(g) + 1 }, (_, n) => <option key={n} value={n}>{n ? `${n} every week` : 'No weekly order'}</option>)}</select>
@@ -172,7 +172,7 @@ function Stock({ g, s }: { g: Game; s: TheShop }) {
             <button class="chip" disabled={!s.back[o.id] || s.taken >= S.homeAWeek} title={s.taken >= S.homeAWeek ? 'You already took one home this week' : 'To open yourself'} aria-label={`Take a box of ${o.name} home`} onClick={() => act(takeBox(g, o.id), `${S.packsPerBox} packs are in your inventory.`)}>Take home</button>
       </li>;
     })}</ul>
-    {boxesAWeek(g) * SETS.length > 1 && <p class="store-foot"><button class="secondary" disabled={!rest} onClick={() => act(orderAll(g), 'Ordered. They come to the shop.')}>{rest ? `Order everything left for ${money(rest)}` : 'You ordered everything for this week'}</button></p>}
+    {boxesAWeek(g) * out(g).stocked.length > 1 && <p class="store-foot"><button class="secondary" disabled={!rest} onClick={() => act(orderAll(g), 'Ordered. They come to the shop.')}>{rest ? `Order everything left for ${money(rest)}` : 'You ordered everything for this week'}</button></p>}
     <p class="store-foot"><span class="muted">A box holds {S.packsPerBox} packs. The distributor gets new ones on Mondays, and weekly orders go out then, if you have the cash and can still pay the rent. You can take one box a week home to open.</span></p>
   </>;
 }

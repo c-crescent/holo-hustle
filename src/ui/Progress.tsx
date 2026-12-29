@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { SETS } from '../engine/catalog';
+import { out, SETS } from '../engine/catalog';
 import { guidePrice, type Game } from '../engine/game';
 import { cardsIn, GOALS, owned, setProgress, type Goal } from '../engine/goals';
 import { Art } from './Art';
@@ -52,7 +52,7 @@ function Sets({ g, onFind }: { g: Game; onFind: (name: string) => void }) {
   const shown = all ? cardsIn(set) : p.missing;
   return <>
     <div class="filters">
-      <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>{SETS.map(s => { const x = setProgress(g, s.id, have); return <option key={s.id} value={s.id}>{s.name}, {x.have} of {x.all}</option>; })}</select>
+      <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>{out(g).sets.map(s => { const x = setProgress(g, s.id, have); return <option key={s.id} value={s.id}>{s.name}, {x.have} of {x.all}</option>; })}</select>
       <button class="chip" aria-pressed={!all} onClick={() => setAll(!all)}>Only missing</button>
       <button class="chip" aria-pressed={g.keepOne} title="Commons and uncommons sold together leave one of each" onClick={() => { g.keepOne = !g.keepOne; act(null, g.keepOne ? 'Selling commons and uncommons together now keeps one of each.' : 'Selling commons and uncommons together now sells every copy.'); }}>Keep one of each</button>
     </div>

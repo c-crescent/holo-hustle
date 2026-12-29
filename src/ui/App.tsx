@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { myBids } from '../engine/auctions';
-import { BY_ID, SETS, type Rarity } from '../engine/catalog';
+import { BY_ID, nextSet, out, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
 import { owned } from '../engine/goals';
@@ -180,7 +180,8 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
 }
 
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
-  const sets = SETS.filter(s => !set || s.id === set);
+  const soon = nextSet(g), leaves = out(g).stocked.length >= CONFIG.stockedSets && out(g).stocked[0];
+  const sets = out(g).stocked.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
     <Heading title="Local game shop"><span class="muted">Next restock in {inDays(168 - (g.hour % 168))}</span></Heading>
@@ -194,7 +195,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Restocks grow with your reputation.</span>
+    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {soon.name} comes out in {inDays(soon.from - g.hour)}{leaves && `, and ${leaves.name} leaves the shop then`}.</>}</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }

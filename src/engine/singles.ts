@@ -1,5 +1,5 @@
 // Single cards in the player's shop: a display case with price rules, and people who bring cards to sell.
-import { BY_ID, PRODUCTS, type Rarity } from './catalog';
+import { BY_ID, out, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
 import { credit, guidePrice, level, note, saleRate, stranger, truePrice, type Game, type Item, type Refusal } from './game';
 import { doubt, FAKE, receive, sentBack, traits, type Traits } from './fakes';
@@ -127,13 +127,12 @@ export function runCounter(g: Game): void {
   if (c.sellers.length < S.mostSellers && happens(g, busy * S.collectionsPerDay)) c.sellers.push(collection(g));
 }
 
-const byRarity = Object.groupBy(PRODUCTS, p => p.rarity) as Record<Rarity, typeof PRODUCTS>;
 /** Used cards come in every condition, though rarely perfect. */
 const worn = (g: Game) => Math.min(1, Math.max(0, 0.55 + 0.22 * normal(g)));
 function draw(g: Game, mix: Partial<Record<Rarity, number>>): { product: string } & Traits {
   let r = rand(g);
   const rarity = (Object.keys(mix) as Rarity[]).find(k => (r -= mix[k]!) < 0) ?? 'common';
-  const product = pick(g, byRarity[rarity]).id;
+  const product = pick(g, out(g).byRarity[rarity]).id;
   return { product, condition: worn(g), ...doubt(g, product) };
 }
 

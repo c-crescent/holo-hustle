@@ -46,6 +46,13 @@ export const CONFIG = {
     { name: 'Top dealer', sold: 500_000, packs: 9, slots: 25 },
   ],
 
+  /** Shops only stock this many of the newest sets. */
+  stockedSets: 4,
+  /** How far above its usual level a new set starts, as a log ratio, for its cards and for its packs. It fades within weeks. */
+  launch: { card: 0.2, pack: 0.12 },
+  /** What sealed packs of a set gain each year once shops no longer have it, and how often somebody lists one, per day and set. */
+  retiredPerYear: 0.4, retiredListings: 0.6,
+
   /** New listings by simulated sellers come in one batch a day, at this hour, give or take a fifth. */
   arrivalsPerDay: 22,
   arrivalHour: 9,

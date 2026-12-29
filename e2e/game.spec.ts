@@ -572,6 +572,22 @@ test('choose between grading companies, and remember the choice', async ({ page 
   await expect(panel).toContainText('Being graded. 7 days left');
 });
 
+test('a new set comes out, and the shop says which one leaves next', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  // The morning before Base Set 2, with nothing else going on.
+  const save = JSON.parse(await stored(page)), day = 86_400_000, hour = (Date.UTC(2000, 1, 24) - Date.UTC(1999, 10, 1)) / day * 24 - 1;
+  await openWith(page, JSON.stringify({ ...save, hour, listings: [], items: [], auctions: [], offers: [] }));
+  await expect(page.locator('.store li')).toHaveCount(3);
+  await expect(page.locator('.store-foot')).toContainText('Base Set 2 comes out in');
+  await page.getByRole('button', { name: '1×' }).click();
+  await expect(page.getByRole('button', { name: 'Buy 1 Base Set 2 pack' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.store li')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByLabel('Set', { exact: true }).locator('optgroup')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('auctions and grading say when they open for a new player', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
