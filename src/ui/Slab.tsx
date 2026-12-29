@@ -27,11 +27,11 @@ const BADGES: Record<string, (grade: number, id: string) => ComponentChildren> =
     <text x="30" y={n > 9 ? 40 : 42} text-anchor="middle" font-size={n > 9 ? 29 : 35} font-family="Georgia,'Times New Roman',serif" font-weight="400" letter-spacing={n > 9 ? -2 : 0} fill="#123c46">{n}</text>
   </>,
 };
-/** The two lines on the label, its colours and the colour of its writing. */
-const LABELS: Record<string, { lines: [string, string]; from: string; to: string; ink: string }> = {
-  lantern: { lines: ['Lanternfish', 'Grading'], from: '#1a1846', to: '#322a78', ink: '#ffe08a' },
-  pocket: { lines: ['Pocket', 'Slabs'], from: '#ff8a3d', to: '#ffa94d', ink: '#4a1d06' },
-  north: { lines: ['Northlight', 'Authentic'], from: '#0d7a78', to: '#5b4aa8', ink: '#effcff' },
+/** The brand on the label, its colours and the colour of its writing. */
+const LABELS: Record<string, { name: string; from: string; to: string; ink: string }> = {
+  lantern: { name: 'Lanternfish', from: '#1a1846', to: '#322a78', ink: '#ffe08a' },
+  pocket: { name: 'Pocket', from: '#ff8a3d', to: '#ffa94d', ink: '#4a1d06' },
+  north: { name: 'Northlight', from: '#0d7a78', to: '#5b4aa8', ink: '#effcff' },
 };
 
 /** A grade the way its company writes it. */
@@ -44,15 +44,15 @@ export function Badge({ x }: { x: Graded }) {
 export function Card({ p, x, big = false, class: name = '', children }: { p: Product; x?: Graded; big?: boolean; class?: string; children?: ComponentChildren }) {
   const id = useId();
   if (!x?.grade) return <span class={`frame ${p.rarity} ${name}`}><Art p={p} big={big} />{children}</span>;
-  const by = companyOf(x), { lines, from, to, ink } = LABELS[by.id], fill = (end: string) => <linearGradient id={id + end} x2="1" y2=".4"><stop stop-color={from} /><stop offset="1" stop-color={to} /></linearGradient>;
+  const by = companyOf(x), { name: brand, from, to, ink } = LABELS[by.id], fill = (end: string) => <linearGradient id={id + end} x2="1" y2=".4"><stop stop-color={from} /><stop offset="1" stop-color={to} /></linearGradient>;
   return <span class={`frame slab ${name}`} data-by={by.id}>
     <span class="well"><span class={`shine ${p.rarity}`}><Art p={p} big={big} /></span></span>
-    <svg class="label" viewBox="0 0 225 66" aria-hidden="true">{fill('l')}
-      <rect width="225" height="66" rx="7" fill={`url(#${id}l)`} />
-      <text x="13" y="30" font-size="23" font-weight="800" letter-spacing="-.3" fill={ink}>{lines[0]}</text><text x="13" y="53" font-size="19" font-weight="500" fill={ink}>{lines[1]}</text>
-      <g transform="translate(160 3)">{BADGES[by.id](x.grade, `${id}a`)}</g></svg>
-    <svg class="label small" viewBox="0 0 225 140" aria-hidden="true">{fill('s')}
-      <rect width="225" height="140" rx="12" fill={`url(#${id}s)`} /><g transform="translate(45 3) scale(2.24)">{BADGES[by.id](x.grade, `${id}b`)}</g></svg>
+    <svg class="label" viewBox="0 0 225 44" aria-hidden="true">{fill('l')}
+      <rect width="225" height="44" rx="6" fill={`url(#${id}l)`} />
+      <text x="12" y="31" font-size="26" font-weight="800" letter-spacing="-.3" fill={ink}>{brand}</text>
+      <g transform="translate(176 1) scale(.7)">{BADGES[by.id](x.grade, `${id}a`)}</g></svg>
+    <svg class="label small" viewBox="0 0 225 120" aria-hidden="true">{fill('s')}
+      <rect width="225" height="120" rx="12" fill={`url(#${id}s)`} /><g transform="translate(55 2) scale(1.93)">{BADGES[by.id](x.grade, `${id}b`)}</g></svg>
     <span class="hide">Grade {x.grade}, {by.name}</span>{children}
   </span>;
 }

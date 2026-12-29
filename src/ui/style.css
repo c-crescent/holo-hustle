@@ -69,11 +69,10 @@ select{padding-right:10px}.filters [data-on]{box-shadow:inset 0 0 0 2px var(--ac
 .frame.holo::after,.shine.holo::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff70 45%,#b8f4ff55 50%,#ffd0f055 55%,transparent 65%);pointer-events:none}
 /* A graded card sits in a clear plastic case, under its company's label. Small ones show little more than the grade. */
 .slab{container-type:inline-size;aspect-ratio:245/337;border-radius:6%/4.4%;background:linear-gradient(135deg,#eaf4fb 0,#a9bac8 22%,#dbe7ef 48%,#93a5b4 78%,#cfdce6);box-shadow:inset 0 0 0 1px #ffffffb0}
-.slab::before{content:"";position:absolute;inset:1.4% 2%;border:1px solid #5f7385a0;border-radius:4.5%/3.2%}
 .slab::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,#ffffff5c 0 13%,transparent 13.4% 19%,#ffffff38 19.4% 23%,transparent 23.4% 70%,#ffffff24 70.4% 80%,transparent 80.4%);pointer-events:none}
-.label{position:absolute;top:3.4%;left:4.5%;width:91%;height:auto;filter:drop-shadow(0 1px 1px #0006)}.label.small{display:none}
-.well{position:absolute;right:14%;bottom:3%;left:14%;border-radius:4%/3%;overflow:hidden;box-shadow:0 0 0 2px #ffffff90,0 0 0 3px #4d6072a0,0 2px 6px 3px #0005}.shine{position:relative;display:block}
-@container(max-width:100px){.label:not(.small){display:none}.label.small{display:block}.well{top:48%;right:9%;left:9%}}
+.label{position:absolute;top:2%;left:3%;width:94%;height:auto;filter:drop-shadow(0 1px 1px #0006)}.label.small{display:none}
+.well{position:absolute;right:9.2%;bottom:1.8%;left:9.2%;border-radius:4%/3%;overflow:hidden;box-shadow:0 0 0 1px #4d6072a0,0 1px 4px #0006}.shine{position:relative;display:block}
+@container(max-width:100px){.label:not(.small){display:none}.label.small{display:block}.well{top:41%;right:7%;left:7%}}
 /* One row of a fixed height, so the list below never moves when a button comes or goes. */
 .bulk{display:flex;align-items:center;gap:10px;height:56px;margin:0 -4px 6px;padding:0 4px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.bulk>*,.bulk .buttons{flex:none;flex-wrap:nowrap}.bulk>.muted{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.bulk button{padding:0 18px}
 .secondary[aria-pressed=true]{background:var(--ink);color:var(--base)}.secondary:disabled{color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
