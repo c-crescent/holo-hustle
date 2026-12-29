@@ -47,7 +47,8 @@ export function checkGoals(g: Game): void {
     const [now, target] = goal.at(g);
     if (now < target) continue;
     g.goals[goal.id] = g.hour;
-    for (let i = 0; i < goal.packs; i++) g.items.push({ id: g.nextId++, product: `${SETS[i % SETS.length].id}-pack`, condition: 1, cost: 0, arrives: g.hour });
+    // They go in front, because the screen looks for something just bought at the end.
+    for (let i = 0; i < goal.packs; i++) g.items.unshift({ id: g.nextId++, product: `${SETS[i % SETS.length].id}-pack`, condition: 1, cost: 0, arrives: g.hour });
     note(g, 'milestone', `Milestone: ${goal.title}${goal.packs ? `. You get ${goal.packs === 1 ? 'a booster pack' : `${goal.packs} booster packs`}` : ''}`, 0);
   }
 }
