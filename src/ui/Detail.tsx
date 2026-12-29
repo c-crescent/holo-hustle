@@ -1,26 +1,34 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
 import {
-  bulkPrice, buy, expectedDays, fee, guidePrice, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
+  bulkPrice, buy, expectedDays, fee, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
 import { Art, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
 import { ago, day, inDays, money, parseMoney, RARITY } from './format';
+import type { Auction } from '../engine/auctions';
+import { worth, type Priced } from '../engine/grading';
 import { offerItem } from '../engine/offers';
+import { Bid, HowToSell, MyAuction } from './Auctions';
+import { Inspect } from './Inspect';
 import { Deal, Haggle } from './Offers';
 import { act, say, setSpeed, store } from './store';
 import { Compare } from './Tile';
 
-/** What the side panel shows: someone's listing, or something you own. */
-export type Selection = { kind: 'listing' | 'item'; id: number; product: string };
+/** What the side panel shows: a listing, an auction, or something you own. */
+export type Selection = { kind: 'listing' | 'item' | 'auction'; id: number; product: string };
 
 export function Detail({ g, sel, onSelect, onOpen }:
   { g: Game; sel: Selection; onSelect: (s: Selection | null) => void; onOpen: (itemId: number) => void }) {
   const p = BY_ID.get(sel.product)!, m = g.markets[sel.product];
   const listing = sel.kind === 'listing' ? g.listings.find(l => l.id === sel.id) : undefined;
   const item = sel.kind === 'item' ? g.items.find(i => i.id === sel.id) : undefined;
+  // An auction leaves the list when it ends. Hold on to it, so the panel can still say how it went.
+  const kept = useRef<Auction | undefined>(undefined);
+  if (sel.kind === 'auction') kept.current = g.auctions.find(a => a.id === sel.id) ?? kept.current;
+  const auction = kept.current, it = listing ?? item ?? auction, x = { product: p.id, ...(it?.grade && { grade: it.grade }) };
   const offers = item || (listing && isMine(listing)) ? g.offers.filter(o => offerItem(g, o)?.product === p.id) : [];
-  const copies = item ? g.items.filter(x => x.product === p.id).length : 0;
+  const copies = item ? g.items.filter(o => o.product === p.id).length : 0;
   const others = g.listings.filter(l => l.product === p.id && !isMine(l) && l.id !== sel.id).sort((a, b) => a.cents - b.cents);
 
   return (
@@ -31,28 +39,32 @@ export function Detail({ g, sel, onSelect, onOpen }:
         <div>
           <h2>{p.name}</h2>
           <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br />{RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
-          <p class="guide"><span>Guide price</span><b>{money(guidePrice(g, p.id))}</b></p>
+          <p class="guide"><span>Guide price{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
         </div>
       </div>
 
       {offers.length > 0 && <section aria-label="Offers for this"><ul class="deals">{offers.map(o => <Deal key={o.id} g={g} o={o} />)}</ul></section>}
       {listing && isMine(listing) ? <Mine g={g} l={listing} onSelect={onSelect} />
         : listing ? <Buy g={g} l={listing} onSelect={onSelect} />
+        : auction ? (auction.item ? <MyAuction g={g} a={auction} onSelect={onSelect} /> : <Bid key={auction.id} g={g} a={auction} />)
         : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
-        : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : 'You no longer have this.'}</p>}
+        : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : sel.kind === 'auction' ? 'This auction has ended.' : 'You no longer have this.'}</p>}
+
+      {it && !item?.grading && <Inspect g={g} x={it} photos={listing ? !isMine(listing) : auction ? !auction.item : item!.arrives > g.hour}
+        item={item && item.arrives <= g.hour ? item : undefined} />}
 
       <Chart g={g} product={p.id} />
 
       <div class="facts">
         <section>
           <h3>Recent sales</h3>
-          {m.sales.length ? <ul>{m.sales.slice(0, 5).map(([h, c], i) => <li key={i}><b>{money(c)}</b><span>{ago(g.hour - h)}</span></li>)}</ul>
+          {m.sales.length ? <ul>{m.sales.slice(0, 5).map(([h, c, grade], i) => <li key={i}><b>{money(c)}{grade && <small> grade {grade}</small>}</b><span>{ago(g.hour - h)}</span></li>)}</ul>
             : <p class="muted">None yet</p>}
         </section>
         <section>
           <h3>Also for sale</h3>
           {others.length ? <ul>{others.slice(0, 5).map(l => <li key={l.id}>
-            <button class="link" onClick={() => onSelect({ kind: 'listing', id: l.id, product: l.product })}>{money(l.cents)}</button><span>{l.seller}</span></li>)}</ul>
+            <button class="link" onClick={() => onSelect({ kind: 'listing', id: l.id, product: l.product })}>{money(l.cents)}</button><span>{l.grade ? `grade ${l.grade}, ` : ''}{l.seller}</span></li>)}</ul>
             : <p class="muted">No other copies</p>}
         </section>
       </div>
@@ -81,17 +93,17 @@ function Buy({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection 
     <div class="action">
       <button class="primary" disabled={short > 0} onClick={go}>Buy for {money(l.cents)}</button>
       <button class="secondary" onClick={() => { setPaused(store.speed); setSpeed(0); }}>Make an offer</button>
-      <p><Compare g={g} product={l.product} cents={l.cents} long /></p>
+      <p><Compare g={g} x={l} cents={l.cents} long /></p>
       <p class="muted">{short > 0 ? `You need ${money(short)} more.` : `Sold by ${l.seller}. Ends in ${inDays(l.ends - g.hour)}.`}</p>
     </div>
   );
 }
 
-function PriceForm({ g, product, start, label, cost, onSubmit }:
-  { g: Game; product: string; start: number; label: string; cost: number; onSubmit: (cents: number) => void }) {
+function PriceForm({ g, x, start, label, cost, onSubmit }:
+  { g: Game; x: Priced; start: number; label: string; cost: number; onSubmit: (cents: number) => void }) {
   const [text, setText] = useState((start / 100).toFixed(2));
   useEffect(() => setText((start / 100).toFixed(2)), [start]);
-  const cents = parseMoney(text), days = cents ? expectedDays(g, product, cents) : 0;
+  const cents = parseMoney(text), days = cents ? expectedDays(g, x, cents) : 0;
   return (
     <form class="action" onSubmit={e => { e.preventDefault(); if (cents !== null) onSubmit(cents); }}>
       <label for="price">Your price</label>
@@ -110,15 +122,15 @@ function PriceForm({ g, product, start, label, cost, onSubmit }:
 function Sell({ g, item, onSelect, onOpen }:
   { g: Game; item: Item; onSelect: (s: Selection | null) => void; onOpen: (itemId: number) => void }) {
   // The first suggestion stays put while the clock runs, so it never changes under the player's hands.
-  const [start] = useState(() => guidePrice(g, item.product));
+  const [start] = useState(() => worth(g, item));
   if (item.arrives > g.hour)
-    return <div class="action"><p><b>In the post.</b> {inDays(item.arrives - g.hour)} left, it arrives on {day(item.arrives)}. You paid {money(item.cost)}.</p></div>;
-  const form = <PriceForm key={item.id} g={g} product={item.product} start={start} cost={item.cost} label="Put up for sale" onSubmit={cents => {
+    return <div class="action"><p><b>{item.grading ? 'Being graded.' : 'In the post.'}</b> {inDays(item.arrives - g.hour)} left, it {item.grading ? 'comes back' : 'arrives'} on {day(item.arrives)}. {item.grading ? 'With the grading fee, you’ve' : 'You'} paid {money(item.cost)}.</p></div>;
+  const form = <HowToSell g={g} item={item} onSelect={onSelect}><PriceForm key={item.id} g={g} x={item} start={start} cost={item.cost} label="Put up for sale" onSubmit={cents => {
     if (act(sell(g, item.id, cents), 'It’s up for sale.')) {
       const l = g.listings[g.listings.length - 1];
       onSelect({ kind: 'listing', id: l.id, product: l.product });
     }
-  }} />;
+  }} /></HowToSell>;
   if (spares(g, [item]).length) return <>
     {form}
     <button class="secondary" onClick={() => act(sellBulk(g, [item.id]), 'Sold.')}>Sell right now for {money(bulkPrice(g, [item]))}</button>
@@ -136,7 +148,7 @@ function Sell({ g, item, onSelect, onOpen }:
 
 function Mine({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection | null) => void }) {
   return <>
-    <PriceForm key={l.id} g={g} product={l.product} start={l.cents} cost={l.item!.cost} label="Change price"
+    <PriceForm key={l.id} g={g} x={l} start={l.cents} cost={l.item!.cost} label="Change price"
       onSubmit={cents => act(reprice(g, l.id, cents), 'Price changed.')} />
     <button class="secondary" onClick={() => {
       if (act(takeDown(g, l.id), 'Back in your inventory.')) onSelect({ kind: 'item', id: l.item!.id, product: l.product });

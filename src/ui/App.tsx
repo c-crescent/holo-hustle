@@ -1,7 +1,10 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { myBids } from '../engine/auctions';
 import { BY_ID, SETS, type Rarity } from '../engine/catalog';
-import { buyPacks, guidePrice, isMine, myListings, openPack, rank, type Game, type Item, type Listing } from '../engine/game';
+import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
+import { worth } from '../engine/grading';
 import { Art } from './Art';
+import { Auctions } from './Auctions';
 import { Backup } from './Backup';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
@@ -11,11 +14,11 @@ import { Offers } from './Offers';
 import { Player } from './Player';
 import { Reveal } from './Reveal';
 import { act, playHere, restart, setSpeed, useStore } from './store';
-import { Compare, Filters, Guide, Heading, isPack, RARITIES, SET_IDS, Tile } from './Tile';
+import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today, Weeks } from './Today';
 import { resetView, useKept } from './view';
 
-type Tab = 'market' | 'offers' | 'cards' | 'selling' | 'history' | 'settings';
+type Tab = 'market' | 'auctions' | 'offers' | 'cards' | 'selling' | 'history' | 'settings';
 type Pick = (s: Selection | null) => void;
 type Open = (itemIds: number[]) => void;
 
@@ -23,8 +26,9 @@ export function App() {
   const { game: g, speed, message, elsewhere } = useStore();
   const [tab, setTab] = useState<Tab>('market');
   // Each list keeps its own search. On the other pages the box is empty, and typing in it searches the market.
-  const [marketSearch, searchMarket] = useKept<string>('market.search', ''), [cardSearch, searchCards] = useKept<string>('cards.search', '');
-  const search = tab === 'market' ? marketSearch : tab === 'cards' ? cardSearch : '';
+  const [marketSearch, searchMarket] = useKept<string>('market.search', ''), [cardSearch, searchCards] = useKept<string>('cards.search', ''), [auctionSearch, searchAuctions] = useKept<string>('auctions.search', '');
+  const [search, find, where] = tab === 'cards' ? [cardSearch, searchCards, 'your inventory'] as const : tab === 'auctions' ? [auctionSearch, searchAuctions, 'auctions'] as const
+    : [tab === 'market' ? marketSearch : '', (text: string) => { searchMarket(text); setTab('market'); }, 'the market'] as const;
   const [sel, setSel] = useState<Selection | null>(null);
   const [seenWin, setSeenWin] = useState(g.wonAt !== null);
   const [pulled, setPulled] = useState<{ packs: Item[][]; paid: number; speed: number } | null>(null);
@@ -41,8 +45,8 @@ export function App() {
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
   const tabs: [Tab, string, IconName, number?][] = [
-    ['market', 'Market', 'market'], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
-    ['selling', 'Selling', 'tag', myListings(g).length], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
+    ['market', 'Market', 'market'], ['auctions', 'Auctions', 'gavel', myBids(g).length], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
+    ['selling', 'Selling', 'tag', slotsUsed(g)], ['history', 'History', 'clock'], ['settings', 'Settings', 'gear'],
   ];
 
   return <>
@@ -59,7 +63,7 @@ export function App() {
           {posted.length ? <ul>{posted.map(it => <li key={it.id}>
             <button aria-pressed={sel?.kind === 'item' && sel.id === it.id} onClick={() => setSel({ kind: 'item', id: it.id, product: it.product })}>
               <span class="mini"><Art p={BY_ID.get(it.product)!} /></span>
-              <span><b>{BY_ID.get(it.product)!.name}</b><small>{inDays(it.arrives - g.hour)} left</small></span>
+              <span><b>{BY_ID.get(it.product)!.name}</b><small>{it.grading ? 'Being graded, ' : ''}{inDays(it.arrives - g.hour)} left</small></span>
             </button></li>)}</ul> : <p>Nothing on its way. What you buy online shows here until it arrives.</p>}
         </section>
         <p class="legal">Unofficial fan game. See Settings.</p>
@@ -68,18 +72,19 @@ export function App() {
       <main>
         <div class="top">
           <label class="search"><Icon name="search" />
-            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : 'Search for a card'} aria-label={tab === 'cards' ? 'Search your inventory' : 'Search the market'} value={search}
-              onInput={e => { if (tab === 'cards') searchCards(e.currentTarget.value); else { searchMarket(e.currentTarget.value); setTab('market'); } }} />
+            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : tab === 'auctions' ? 'Search the auctions' : 'Search for a card'} aria-label={`Search ${where}`} value={search}
+              onInput={e => find(e.currentTarget.value)} />
           </label>
         </div>
         <div class="page list" key={tab}>
           <Hints g={g} speed={speed} tab={tab} onGo={setTab} />
           {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => searchMarket('')} onOpen={open} />}
+          {tab === 'auctions' && <Auctions g={g} sel={sel} onPick={setSel} search={search} clear={() => searchAuctions('')} />}
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
           {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
           {tab === 'history' && <History g={g} />}
-          {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); resetView(); setTab('market'); setSeenWin(won); }} />}
+          {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); }} />}
         </div>
       </main>
 
@@ -104,7 +109,7 @@ export function App() {
   </>;
 }
 
-const share = (g: Game, l: Listing) => l.cents / guidePrice(g, l.product);
+const share = (g: Game, l: Listing) => l.cents / worth(g, l);
 const SORTS = {
   new: ['Newest first', () => (a: Listing, b: Listing) => b.listed - a.listed || b.id - a.id],
   deal: ['Best deal', (g: Game) => (a: Listing, b: Listing) => share(g, a) - share(g, b)],
@@ -134,9 +139,9 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
     [g, words, set, rarity, sort, min, max, loads]);
   const live = new Set(g.listings), waiting = g.listings.filter(l => l.id >= upTo && matches(l)).length;
   const tile = (l: Listing) => (
-    <Tile key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} product={l.product} gone={!live.has(l)}
+    <Tile key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} x={l} gone={!live.has(l)}
       badge={g.hour - l.listed < 24 ? 'New' : undefined} onClick={() => onPick({ kind: 'listing', id: l.id, product: l.product })}
-      price={money(l.cents)} note={<Guide g={g} product={l.product} />} compare={<Compare g={g} product={l.product} cents={l.cents} />} />
+      price={money(l.cents)} note={<Guide g={g} x={l} />} compare={<Compare g={g} x={l} cents={l.cents} />} />
   );
 
   return <>
@@ -149,8 +154,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
     <div class="scroll">
     {!words && !rarity && <PackStore g={g} set={set} onOpen={onOpen} />}
     <Heading title={words ? `Results for “${search.trim()}”` : rarity ? `${RARITY[rarity as Rarity]} cards` : 'Online listings'}>
-      <button class="fresh" data-lit={waiting ? '' : undefined} aria-label={waiting ? `Refresh, ${waiting} new` : 'Refresh'} title={waiting ? `${waiting} new listings` : 'New listings come in every morning'}
-        onClick={() => setLoads(n => n + 1)}><Icon name="refresh" />Refresh</button>
+      <Refresh waiting={waiting} what="listings" onClick={() => setLoads(n => n + 1)} />
     </Heading>
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
       : <p class="empty">{min > max ? 'The lowest price is above the highest.' : 'Nothing matches right now.'} New listings come in every morning. {!plain && <button class="link"

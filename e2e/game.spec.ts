@@ -466,3 +466,77 @@ test('each page keeps its own filters, through other pages and a reload', async 
   await page.getByRole('button', { name: 'Yes, start again' }).click();
   await expect(page.getByLabel('Set', { exact: true })).toHaveValue('');
 });
+
+/** Opens a game with a fresh Charizard and enough reputation for auctions and grading. */
+async function dealer(page: Page) {
+  await page.goto('/');
+  await buyFirst(page);
+  const save = JSON.parse(await stored(page)), id = save.nextId + 10;
+  save.sold = 90000; save.cash = 20000;
+  save.items = [{ id, product: 'base1-4', condition: 0.97, cost: 400, arrives: 0 }];
+  save.offers = [];
+  await openWith(page, JSON.stringify(save));
+}
+
+test('bid on an auction, and see it under My bids', async ({ page }) => {
+  await dealer(page);
+  await tab(page, 'Auctions').click();
+  await page.getByLabel('Sort by').selectOption('new');
+  await rows(page).first().click();
+  const panel = page.locator('.detail');
+  await expect(panel.getByLabel('Condition')).toBeVisible();
+  await page.getByLabel('Your highest bid').fill('0.01');
+  await expect(page.getByRole('button', { name: 'Place bid' })).toBeDisabled();
+  await page.getByLabel('Your highest bid').fill('190');
+  await page.getByRole('button', { name: 'Place bid' }).click();
+  await expect(panel).toContainText('You’re winning. Your highest bid is $190.00.');
+  await expect(page.getByRole('contentinfo')).toContainText('$10.00');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await expect(rows(page).first()).toContainText('Winning');
+  await page.getByRole('button', { name: 'My bids (1)' }).click();
+  await expect(rows(page)).toHaveCount(1);
+});
+
+test('sell a card by auction, then call it off', async ({ page }) => {
+  await dealer(page);
+  await tab(page, /^Inventory/).click();
+  await rows(page).first().click();
+  await page.getByRole('button', { name: 'Auction', exact: true }).click();
+  await page.getByLabel('Runs for').selectOption('7');
+  await page.getByLabel('Starting price').fill('30');
+  await page.getByRole('button', { name: 'Start auction' }).click();
+  await expect(page.locator('.detail')).toContainText('Nobody has bid yet. Ends in 7 days.');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await tab(page, 'Selling 1').click();
+  await expect(rows(page).first()).toContainText('Auction, ends in 7 days');
+  await rows(page).first().click();
+  await page.getByRole('button', { name: 'Cancel the auction' }).click();
+  await expect(tab(page, 'Inventory 1')).toBeVisible();
+});
+
+test('inspect a card, get it graded, and see the grade', async ({ page }) => {
+  await dealer(page);
+  await tab(page, /^Inventory/).click();
+  await rows(page).first().click();
+  await expect(page.locator('.detail')).toContainText(/Looks like a grade (9 or )?10/);
+  await page.getByRole('button', { name: 'Get it graded for $3.00' }).click();
+  await expect(page.locator('.detail')).toContainText('Being graded. 10 days left');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.getByRole('button', { name: '8×' }).click();
+  await expect(rows(page).first()).toContainText('10 grade', { timeout: 25_000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await rows(page).first().click();
+  await expect(page.locator('.detail')).toContainText('Graded by Lanternfish Grading');
+});
+
+test('auctions and grading say when they open for a new player', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
+  await page.getByRole('button', { name: 'Open a pack' }).click();
+  await page.getByRole('button', { name: 'Skip to the end' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await rows(page).first().click();
+  await expect(page.getByRole('button', { name: 'Auction', exact: true })).toBeDisabled();
+  await expect(page.locator('.detail')).toContainText('Selling by auction opens at the Regular level.');
+  await expect(page.locator('.detail')).toContainText('Getting cards graded opens at the Trusted seller level.');
+});

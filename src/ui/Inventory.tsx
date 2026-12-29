@@ -1,35 +1,38 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { myAuctions } from '../engine/auctions';
 import { BY_ID } from '../engine/catalog';
 import {
-  atShare, bulkPrice, fee, guidePrice, myListings, repriceMany, sellBulk, sellMany, slots, spares, type Game, type Item,
+  atShare, bulkPrice, fee, myListings, repriceMany, sellBulk, sellMany, slots, slotsUsed, spares, type Game, type Item,
 } from '../engine/game';
+import { worth, type Priced } from '../engine/grading';
+import { AuctionTile } from './Auctions';
 import type { Selection } from './Detail';
 import { ago, inDays, money } from './format';
 import { act } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, SET_IDS, Tile } from './Tile';
 import { useKept } from './view';
 
-export interface Stack { key: string; product: string; items: Item[]; waiting: boolean }
+export interface Stack extends Priced { key: string; items: Item[]; waiting: boolean }
 /** Everything owned, with copies of the same card together. Copies still in the post stay apart. */
 export function stacks(g: Game): Stack[] {
   const all = new Map<string, Stack>();
   for (const it of g.items) {
-    const waiting = it.arrives > g.hour, key = `${it.product}${waiting ? it.id : ''}`;
+    const waiting = it.arrives > g.hour, key = `${it.product} ${it.grade ?? ''} ${waiting ? it.id : ''}`;
     const s = all.get(key);
-    if (s) s.items.push(it); else all.set(key, { key, product: it.product, items: [it], waiting });
+    if (s) s.items.push(it); else all.set(key, { key, product: it.product, ...(it.grade && { grade: it.grade }), items: [it], waiting });
   }
   return [...all.values()].sort((a, b) => packsFirst(a, b) || byValue(g)(a, b));
 }
 const packsFirst = (a: Stack, b: Stack) => Number(isPack(b.product)) - Number(isPack(a.product));
-const byValue = (g: Game) => (a: Stack, b: Stack) => guidePrice(g, b.product) - guidePrice(g, a.product);
+const byValue = (g: Game) => (a: Stack, b: Stack) => worth(g, b) - worth(g, a);
 const newest = (s: Stack) => s.items[s.items.length - 1].id;
 const paid = (s: Stack) => Math.round(s.items.reduce((sum, x) => sum + x.cost, 0) / s.items.length);
 
 const SORTS = {
   value: ['Most valuable', byValue],
   new: ['Newest first', () => (a: Stack, b: Stack) => newest(b) - newest(a)],
-  gain: ['Biggest gain', (g: Game) => (a: Stack, b: Stack) => guidePrice(g, b.product) - paid(b) - guidePrice(g, a.product) + paid(a)],
+  gain: ['Biggest gain', (g: Game) => (a: Stack, b: Stack) => worth(g, b) - paid(b) - worth(g, a) + paid(a)],
   copies: ['Most copies', () => (a: Stack, b: Stack) => b.items.length - a.items.length],
   name: ['Name', () => (a: Stack, b: Stack) => BY_ID.get(a.product)!.name.localeCompare(BY_ID.get(b.product)!.name)],
 } as const;
@@ -48,7 +51,7 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
     return (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set) && (!rarity || p.rarity === rarity);
   }).sort((a, b) => packsFirst(a, b) || SORTS[sort][1](g)(a, b));
   const chosen = picked ? g.items.filter(x => picked.includes(x.id)) : [];
-  const total = g.items.reduce((sum, it) => sum + guidePrice(g, it.product), 0), extra = spares(g), free = slots(g) - myListings(g).length;
+  const total = g.items.reduce((sum, it) => sum + worth(g, it), 0), extra = spares(g), free = slots(g) - slotsUsed(g);
   // Each tap picks one more copy. After the last copy, the next tap clears them.
   const tap = (s: Stack) => {
     const ids = s.items.map(x => x.id), next = ids.find(id => !picked!.includes(id));
@@ -67,39 +70,39 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
       {extra.length > 1 && <span class="muted" title="Selling them together is instant, at 75% of the guide price and with no fee.">Instant, at 75% of guide with no fee.</span>}
     </p>}
     {picked && <Together label="List" n={chosen.length} hint={`Tap cards to pick. ${free} ${free === 1 ? 'place' : 'places'} free.`} blocked={chosen.length > free && `Only ${free} ${free === 1 ? 'place' : 'places'} free.`}
-      total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x.product, percent); return sum + c - fee(c); }, 0)}
+      total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x, percent); return sum + c - fee(c); }, 0)}
       onDone={() => setPicked(null)} onGo={percent => act(sellMany(g, chosen.map(x => x.id), percent), `${chosen.length === 1 ? '1 card is' : `${chosen.length} cards are`} up for sale.`)}>
       {best.length > 0 && <button class="secondary" onClick={() => setPicked(best)}>Pick the best {best.length}</button>}
     </Together>}</div>
     <div class="scroll">{shown.length ? <ul class="tiles">{shown.map(s => {
       const n = s.items.length, took = picked ? s.items.filter(x => picked.includes(x.id)).length : 0, it = s.items[0];
-      return <Tile key={s.key} product={s.product} off={!!picked && !can(s)} on={picked ? took > 0 : sel?.kind === 'item' && s.items.some(x => x.id === sel.id)}
+      return <Tile key={s.key} x={s} off={!!picked && !can(s)} on={picked ? took > 0 : sel?.kind === 'item' && s.items.some(x => x.id === sel.id)}
         badge={took ? (n > 1 ? `${took} of ${n} picked` : 'Picked') : n > 1 ? `${n} copies` : undefined}
-        sub={s.waiting ? `In the post, ${inDays(it.arrives - g.hour)} left` : isPack(s.product) ? 'Ready to open' : undefined}
+        sub={s.waiting ? `${it.grading ? 'Being graded' : 'In the post'}, ${inDays(it.arrives - g.hour)} left` : isPack(s.product) ? 'Ready to open' : undefined}
         onClick={() => picked ? tap(s) : onPick({ kind: 'item', id: it.id, product: s.product })}
-        price={money(guidePrice(g, s.product))} note={`Paid ${money(paid(s))}${n > 1 ? ' each' : ''}`} />;
+        price={money(worth(g, s))} note={`Paid ${money(paid(s))}${n > 1 ? ' each' : ''}`} />;
     })}</ul> : g.items.length ? <p class="empty">Nothing in your inventory matches. <button class="link" onClick={() => { clear(); setSet(''); setRarity(''); }}>Clear search and filters</button></p>
       : <p class="empty">You have nothing in your inventory. Buy something from the market and it lands here.</p>}</div>
   </>;
 }
 
 export function Selling({ g, sel, onPick }: Props) {
-  const mine = myListings(g), [picked, setPicked] = useState<number[] | null>(null);
+  const mine = myListings(g), auctions = myAuctions(g), [picked, setPicked] = useState<number[] | null>(null);
   const chosen = picked ? mine.filter(l => picked.includes(l.id)) : [];
   return <>
-    <Heading title="Selling"><span class="muted">{mine.length} of {slots(g)} places used</span></Heading>
-    <div class="tools">{mine.length > 0 && <p class="bulk"><button class="secondary" disabled={mine.length < 2} onClick={() => { onPick(null); setPicked([]); }}>Change several prices</button></p>}
+    <Heading title="Selling"><span class="muted">{slotsUsed(g)} of {slots(g)} places used</span></Heading>
+    <div class="tools">{mine.length + auctions.length > 0 && <p class="bulk"><button class="secondary" disabled={mine.length < 2} onClick={() => { onPick(null); setPicked([]); }}>Change several prices</button></p>}
     {picked && <Together label="Reprice" n={chosen.length} hint="Tap the ones to change."
-      total={percent => chosen.reduce((sum, l) => { const c = atShare(g, l.product, percent); return sum + c - fee(c); }, 0)}
+      total={percent => chosen.reduce((sum, l) => { const c = atShare(g, l, percent); return sum + c - fee(c); }, 0)}
       onDone={() => setPicked(null)} onGo={percent => act(repriceMany(g, chosen.map(l => l.id), percent), 'Prices changed.')}>
       {chosen.length < mine.length && <button class="secondary" onClick={() => setPicked(mine.map(l => l.id))}>Pick all {mine.length}</button>}
     </Together>}</div>
-    <div class="scroll">{mine.length ? <ul class="tiles">{mine.map(l => (
-      <Tile key={l.id} product={l.product} on={picked ? picked.includes(l.id) : sel?.kind === 'listing' && sel.id === l.id} sub={`Listed ${ago(g.hour - l.listed)}`}
+    <div class="scroll">{mine.length + auctions.length ? <ul class="tiles">{mine.map(l => (
+      <Tile key={l.id} x={l} on={picked ? picked.includes(l.id) : sel?.kind === 'listing' && sel.id === l.id} sub={`Listed ${ago(g.hour - l.listed)}`}
         badge={picked?.includes(l.id) ? 'Picked' : undefined}
         onClick={() => picked ? setPicked(picked.includes(l.id) ? picked.filter(id => id !== l.id) : [...picked, l.id]) : onPick({ kind: 'listing', id: l.id, product: l.product })}
-        price={money(l.cents)} note={<Guide g={g} product={l.product} />} compare={<Compare g={g} product={l.product} cents={l.cents} />} />
-    ))}</ul> : <p class="empty">You aren’t selling anything. Open your inventory, choose one and set a price.</p>}</div>
+        price={money(l.cents)} note={<Guide g={g} x={l} />} compare={<Compare g={g} x={l} cents={l.cents} />} />
+    ))}{auctions.map(a => <AuctionTile key={a.id} g={g} a={a} off={!!picked} on={sel?.kind === 'auction' && sel.id === a.id} onPick={onPick} />)}</ul> : <p class="empty">You aren’t selling anything. Open your inventory, choose one and set a price.</p>}</div>
   </>;
 }
 
