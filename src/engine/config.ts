@@ -32,6 +32,15 @@ export const CONFIG = {
   /** Commons and uncommons can be sold at once, without a listing, for this share of the guide price. */
   bulkRate: 0.75,
 
+  /**
+   * The pack store sells sealed packs at guide price and restocks once a week. Reaching the next
+   * level's worth in cash and cards makes every later delivery bigger.
+   */
+  store: {
+    delivery: { base1: 2, base2: 3, base3: 2 } as Record<string, number>,
+    levels: [{ worth: 0, times: 1 }, { worth: 30_000, times: 2 }, { worth: 60_000, times: 3 }],
+  },
+
   /** New listings by simulated sellers. */
   arrivalsPerDay: 22,
   listingLifeDays: [7, 21],
@@ -53,7 +62,7 @@ export const CONFIG = {
   /** Buyers mostly pick the cheapest copy on offer. */
   undercutPenalty: 0.35,
   demand: { common: 0.7, uncommon: 0.8, rare: 1, holo: 1.25, pack: 1.4 } as Record<Rarity, number>,
-  supply: { common: 0.12, uncommon: 0.15, rare: 0.27, holo: 0.29, pack: 0.17 } as Record<Rarity, number>,
+  supply: { common: 0.15, uncommon: 0.18, rare: 0.32, holo: 0.35, pack: 0 } as Record<Rarity, number>,
 
   /** Deals between you and a stranger, with no fee. Pairs are the lowest and highest share. */
   offers: {

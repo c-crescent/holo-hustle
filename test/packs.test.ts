@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BY_ID, PRODUCTS, SETS, type Rarity } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
-import { bulkPrice, fee, guidePrice, newGame, openPack, sell, sellBulk, spares, step, type Game, type Item } from '../src/engine/game';
+import { bulkPrice, buyPacks, fee, guidePrice, newGame, openPack, sell, sellBulk, spares, step, storeDelivery, type Game, type Item } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 
 const start = newGame(5);
@@ -103,4 +103,37 @@ it('moves older saves to the new prices once', () => {
   const g = restore(JSON.stringify(old))!;
   for (const p of PRODUCTS) expect(g.markets[p.id].guide).toBeCloseTo(p.cents, 6);
   expect(restore(serialize(g))).toEqual(g);
+});
+
+const total = (stock: Record<string, number>) => Object.values(stock).reduce((a, b) => a + b);
+
+it('sells packs from the store until they run out, and restocks every week', () => {
+  const g = fresh();
+  g.cash = 10_000;
+  const price = guidePrice(g, 'base2-pack');
+  expect(total(g.store.stock)).toBe(7);
+  expect(buyPacks(g, 'base2', 3)).toBeNull();
+  expect(g.cash).toBe(10_000 - 3 * price);
+  expect(g.items).toHaveLength(3);
+  expect(typeof openPack(g, g.items[0].id)).toBe('object');
+  for (const [set, n] of [['base2', 1], ['base1', 3], ['base1', 0], ['base1', -1], ['nope', 1]] as [string, number][])
+    expect(buyPacks(g, set, n)).not.toBeNull();
+  for (let h = 0; h < 168; h++) step(g);
+  expect(total(g.store.stock)).toBe(7);
+  g.cash = 1;
+  expect(buyPacks(g, 'base1', 1)).not.toBeNull();
+});
+
+it('gets bigger deliveries as the player grows, and keeps them', () => {
+  const g = fresh(), day = () => { for (let h = 0; h < 24; h++) step(g); };
+  buyPacks(g, 'base1', 2);
+  g.cash = CONFIG.store.levels[1].worth;
+  day();
+  expect(g.store).toEqual({ level: 1, stock: { base1: 2, base2: 6, base3: 4 } });
+  g.cash = 0; g.items = [];
+  for (let d = 0; d < 7; d++) day();
+  expect(g.store).toEqual({ level: 1, stock: storeDelivery(1) });
+  expect(restore(serialize(g))!.store).toEqual(g.store);
+  const { store, ...old } = JSON.parse(serialize(g));
+  expect(restore(JSON.stringify(old))!.store).toEqual({ level: 0, stock: storeDelivery(0) });
 });

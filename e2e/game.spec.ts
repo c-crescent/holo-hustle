@@ -143,9 +143,9 @@ test('listings stay put while the clock runs, until the player asks for new ones
 test('searching from any page shows matching listings', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'History').click();
-  await page.getByLabel('Search the market').fill('booster');
-  await expect(page.getByRole('heading', { name: 'Results for “booster”' })).toBeVisible();
-  for (const name of await page.locator('.list .name').allTextContents()) expect(name).toContain('booster');
+  await page.getByLabel('Search the market').fill('saur');
+  await expect(page.getByRole('heading', { name: 'Results for “saur”' })).toBeVisible();
+  for (const name of await page.locator('.list .name').allTextContents()) expect(name).toContain('saur');
 });
 
 test('haggle over a listing, and trade a card for it', async ({ page }) => {
@@ -192,4 +192,17 @@ test('answer offers from strangers', async ({ page }) => {
   await expect(deals.nth(0)).toContainText('I can go up to $6.00.');
   await deals.nth(0).getByRole('button', { name: 'Accept' }).click();
   await expect(page.getByText(/^No offers right now/)).toBeVisible();
+});
+
+test('buy packs from the store and open them all', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
+  await page.getByRole('button', { name: 'Buy 3 Jungle packs' }).click();
+  await expect(page.locator('.store li').nth(1)).toContainText('Sold out');
+  await page.getByRole('button', { name: 'Open all 4' }).click();
+  await expect(page.getByRole('heading', { name: /^Your 4 packs are worth/ })).toBeVisible();
+  await expect(page.locator('.pulls li')).toHaveCount(4);
+  await page.getByRole('button', { name: /^Sell the 40 commons and uncommons for/ }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(tab(page, 'My cards 4')).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import { BY_ID, PRODUCTS } from './catalog';
-import { newMarket, type Game, type Item, type Listing, type Market } from './game';
+import { CONFIG } from './config';
+import { newMarket, storeDelivery, type Game, type Item, type Listing, type Market } from './game';
 import type { Offer } from './offers';
 
 export const serialize = (g: Game): string => JSON.stringify(g);
@@ -26,7 +27,8 @@ export function restore(text: string): Game | null {
     version: 1, rng: s.rng as number, hour: s.hour as number, cash: s.cash as number, nextId: s.nextId as number,
     wonAt: isNumber(s.wonAt) ? s.wonAt : null,
     packsOpened: count(s.packsOpened), holosPulled: count(s.holosPulled), prices: 2,
-    offers: [], patience: {}, autoAccept: count(s.autoAccept), markets: {}, listings: [], items: [],
+    offers: [], patience: {}, autoAccept: count(s.autoAccept),
+    store: { level: 0, stock: storeDelivery(0) }, markets: {}, listings: [], items: [],
     log: Array.isArray(s.log) ? s.log.filter(e => isObject(e) && isNumber(e.hour) && isNumber(e.cents) && typeof e.text === 'string') : [],
   };
   for (const p of PRODUCTS) g.markets[p.id] = readMarket(s.markets[p.id]) ?? newMarket(p.cents);
@@ -56,6 +58,10 @@ export function restore(text: string): Game | null {
     };
     if (item) l.item = item;
     g.listings.push(l);
+  }
+  if (isObject(s.store) && isObject(s.store.stock)) {
+    const level = Math.min(count(s.store.level), CONFIG.store.levels.length - 1), stock = s.store.stock;
+    g.store = { level, stock: Object.fromEntries(Object.keys(storeDelivery(level)).map(set => [set, count(stock[set])])) };
   }
   if (Array.isArray(s.offers)) g.offers = s.offers.filter((o): o is Offer => isObject(o)
     && [o.id, o.cash, o.limit, o.patience, o.ends].every(isNumber) && (o.item === undefined || isNumber(o.item))

@@ -56,6 +56,8 @@ export interface Game extends HasRng {
   /** Which version of the starting prices this game uses. See restore. */
   prices: 2;
   offers: Offer[];
+  /** What the pack store has left this week, and the best delivery level reached so far. */
+  store: { level: number; stock: Record<string, number> };
   /** How much haggling each seller will still put up with, once you have made them an offer. */
   patience: Record<number, number>;
   /** Accept small offers worth at least this percentage of the guide price. 0 is never. */
@@ -93,10 +95,15 @@ export const expectedDays = (g: Game, product: string, cents: number) =>
 export const newMarket = (cents: number): Market =>
   ({ base: cents, move: 0, guide: cents, history: Array(WARMUP_WEEKS).fill(cents), sales: [] });
 
+/** What one weekly delivery to the pack store holds. */
+export const storeDelivery = (level: number): Record<string, number> =>
+  Object.fromEntries(Object.entries(C.store.delivery).map(([set, n]) => [set, n * C.store.levels[level].times]));
+
 export function newGame(seed: number): Game {
   const g: Game = {
     version: 1, rng: seed | 0, hour: 0, cash: C.startCash, markets: {}, listings: [], items: [],
     log: [], nextId: 1, wonAt: null, packsOpened: 0, holosPulled: 0, prices: 2, offers: [], patience: {}, autoAccept: 0,
+    store: { level: 0, stock: storeDelivery(0) },
   };
   for (const p of PRODUCTS) g.markets[p.id] = { ...newMarket(p.cents), history: [] };
   for (const p of byRarity.pack) {
@@ -127,6 +134,8 @@ export function step(g: Game): void {
   if (g.hour % 24 === 0) {
     const weekEnds = g.hour % 168 === 0;
     movePrices(g, weekEnds);
+    growStore(g);
+    if (weekEnds) g.store.stock = storeDelivery(g.store.level);
     if (weekEnds) { g.cash += C.pocketMoney; note(g, 'money', 'Pocket money', C.pocketMoney); }
   }
   if (g.wonAt === null && netWorth(g) >= C.goal) {
@@ -159,6 +168,16 @@ function movePrices(g: Game, weekEnds: boolean): void {
     m.guide += (truePrice(m) - m.guide) / C.guideLagDays;
     if (weekEnds) m.history.push(Math.round(m.guide));
   }
+}
+
+/** Moves the pack store up a level, and tops up its shelves right away. */
+function growStore(g: Game): void {
+  const next = C.store.levels[g.store.level + 1];
+  if (!next || netWorth(g) < next.worth) return;
+  const before = storeDelivery(g.store.level++), after = storeDelivery(g.store.level);
+  for (const set in after) g.store.stock[set] = (g.store.stock[set] ?? 0) + after[set] - before[set];
+  const packs = Object.values(after).reduce((a, b) => a + b);
+  note(g, 'goal', `The pack store now gets ${packs} packs a week`, 0);
 }
 
 /** One hour of buying and listing by simulated people. */
@@ -229,6 +248,19 @@ export function buy(g: Game, listingId: number): Refusal {
     arrives: delivery(g),
   });
   note(g, 'bought', `Bought ${BY_ID.get(l.product)!.name}`, -l.cents);
+  return null;
+}
+
+/** Buys sealed packs from the store. They are yours at once, ready to open. */
+export function buyPacks(g: Game, set: string, count: number): Refusal {
+  const product = `${set}-pack`, left = g.store.stock[set] ?? 0;
+  if (!Number.isInteger(count) || count < 1 || count > left) return 'The store has sold out of those until the next delivery.';
+  const each = guidePrice(g, product);
+  if (each * count > g.cash) return 'You don’t have enough cash.';
+  g.cash -= each * count;
+  g.store.stock[set] = left - count;
+  for (let i = 0; i < count; i++) g.items.push({ id: g.nextId++, product, condition: 1, cost: each, arrives: g.hour });
+  note(g, 'bought', `Bought ${count > 1 ? `${count} ${BY_ID.get(product)!.name}s` : BY_ID.get(product)!.name}`, -each * count);
   return null;
 }
 
