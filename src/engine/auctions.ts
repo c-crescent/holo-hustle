@@ -4,7 +4,7 @@ import { BY_ID, pool, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
 import { banned, BANNED } from './copies';
 import { doubt, FAKE, sentBack, traits, type Traits } from './fakes';
-import { credit, delivery, fee, level, note, recordSale, slots, slotsUsed, stranger, truePrice, type Game, type Item, type Refusal } from './game';
+import { credit, delivery, fee, level, note, recordSale, slots, slotsUsed, stranger, truePrice, type Game, type Item, type Refusal, KEPT } from './game';
 import { factor, gradeOf, worth, type Priced } from './grading';
 import { between, pick, rand } from './rng';
 
@@ -160,6 +160,7 @@ export function startAuction(g: Game, itemId: number, start: number, days: numbe
   if (!item) return 'You don’t have that any more.';
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
   if (item.exposed) return FAKE;
+  if (item.keep) return KEPT;
   if (banned(g)) return BANNED;
   if (!Number.isInteger(start) || start < 5) return 'The lowest starting price is $0.05.';
   if (!C.auctions.lengths.includes(days)) return 'Choose how long it should run.';

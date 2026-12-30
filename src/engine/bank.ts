@@ -86,14 +86,14 @@ export function runBank(g: Game): void {
   }
 }
 
-/** The shop goes first, then cash, then cards from the most valuable down, until everything is paid. The rest stays. */
+/** The shop goes first, then cash, then cards from the most valuable down, with the collection last, until everything is paid. The rest stays. */
 function bankrupt(g: Game): void {
   let owed = debt(g) - Math.round(shopWorth(g) * L.seizedAt);
   delete g.shop; delete g.loan; delete g.lateSince;
   if (owed < 0) { g.cash -= owed; owed = 0; }
   const cash = Math.min(g.cash, owed);
   g.cash -= cash; owed -= cash;
-  for (const x of g.items.filter(o => o.copy === undefined).sort((a, b) => worth(g, b) - worth(g, a))) {
+  for (const x of g.items.filter(o => o.copy === undefined).sort((a, b) => Number(!!a.keep) - Number(!!b.keep) || worth(g, b) - worth(g, a))) {
     if (owed <= 0) break;
     owed -= Math.round(worth(g, x) * L.seizedAt);
     g.items = g.items.filter(o => o !== x);

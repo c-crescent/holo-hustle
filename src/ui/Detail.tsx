@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
 import {
-  bulkPrice, buy, expectedDays, fee, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
+  bulkPrice, buy, collect, expectedDays, fee, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
 import { Mark, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
@@ -16,7 +16,7 @@ import { InCase, ToCase } from './Case';
 import { Copy, Fake, Inspect } from './Inspect';
 import { Deal, Haggle } from './Offers';
 import { Card } from './Slab';
-import { act, say, setSpeed, store } from './store';
+import { act, COLLECTED, say, setSpeed, store } from './store';
 import { Compare } from './Tile';
 
 /** What the side panel shows: a listing, an auction, or something you own. */
@@ -53,11 +53,14 @@ export function Detail({ g, sel, onSelect, onOpen }:
         : listing ? <Buy g={g} l={listing} onSelect={onSelect} />
         : auction ? (auction.item ? <MyAuction g={g} a={auction} onSelect={onSelect} /> : <Bid key={auction.id} g={g} a={auction} />)
         : shown ? <InCase g={g} item={shown} onSelect={onSelect} />
+        : item?.keep && item.arrives <= g.hour ? <Kept g={g} item={item} />
         : item?.exposed ? <Fake g={g} item={item} onGone={() => onSelect(null)} />
         : item ? <Sell g={g} item={item} onSelect={onSelect} onOpen={onOpen} />
         : <p class="gone">{sel.kind === 'listing' ? 'This one is gone. It sold or the listing ended.' : sel.kind === 'auction' ? 'This auction has ended.' : sel.kind === 'case' ? 'It isn’t in the case any more.' : 'You no longer have this.'}</p>}
 
-      {item?.copy !== undefined && !item.exposed && item.arrives <= g.hour && <Copy g={g} item={item} onGone={() => onSelect(null)} />}
+      {item?.copy !== undefined && !item.exposed && !item.keep && item.arrives <= g.hour && <Copy g={g} item={item} onGone={() => onSelect(null)} />}
+      {item && !(item.keep && item.arrives <= g.hour) && p.rarity !== 'pack' && <button class="secondary" onClick={() => { const says = item.keep ? 'It’s out of your collection.' : COLLECTED; act(collect(g, [item.id], !item.keep), says); }}>
+        {item.keep ? 'Take it out of my collection' : 'Keep it in my collection'}</button>}
       {it && !item?.grading && <Inspect g={g} x={it} photos={listing ? !isMine(listing) : auction ? !auction.item : !!item && item.arrives > g.hour}
         item={item && item.arrives <= g.hour ? item : undefined} />}
 
@@ -155,6 +158,12 @@ function Sell({ g, item, onSelect, onOpen }:
   </>;
 }
 
+/** A card in the player's own collection. There is nothing here that sells it. */
+const Kept = ({ g, item }: { g: Game; item: Item }) => <div class="action">
+  <p><b>In your collection.</b> Nothing sells this card or trades it away. You paid {money(item.cost)}.{item.exposed && ' It’s a fake, so it’s only worth something to you.'}</p>
+  <button class="secondary" onClick={() => act(collect(g, [item.id], false), 'It’s out of your collection.')}>Take it out of my collection</button>
+</div>;
+
 function Mine({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection | null) => void }) {
   return <>
     <PriceForm key={l.id} g={g} x={l} start={l.cents} cost={l.item!.cost} label="Change price"
@@ -162,5 +171,8 @@ function Mine({ g, l, onSelect }: { g: Game; l: Listing; onSelect: (s: Selection
     <button class="secondary" onClick={() => {
       if (act(takeDown(g, l.id), 'Back in your inventory.')) onSelect({ kind: 'item', id: l.item!.id, product: l.product });
     }}>Take it down</button>
+    {BY_ID.get(l.product)!.rarity !== 'pack' && <button class="secondary" onClick={() => {
+      if (act(takeDown(g, l.id) ?? collect(g, [l.item!.id]), COLLECTED)) onSelect({ kind: 'item', id: l.item!.id, product: l.product });
+    }}>Keep it in my collection</button>}
   </>;
 }

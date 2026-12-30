@@ -65,7 +65,7 @@ export function restore(text: string): Game | null {
     const arrives = isNumber(x.arrives) ? (isPack(x.product) && !old(x.product) ? Math.min(x.arrives, g.hour) : x.arrives) : g.hour;
     return {
       id: x.id, product: x.product, cost: x.cost, condition: isNumber(x.condition) ? x.condition : 0.5, arrives,
-      ...graded(x.grade), ...origin(x), ...(x.grading === true && arrives > g.hour && { grading: true as const }),
+      ...graded(x.grade), ...origin(x), ...(x.grading === true && arrives > g.hour && { grading: true as const }), ...(x.keep === true && !isPack(x.product) && { keep: true as const }),
     };
   };
   for (const x of s.items) { const item = readItem(x); if (item) g.items.push(item); }
