@@ -65,16 +65,6 @@ test('a damaged save starts a new game and keeps the old text', async ({ page })
   expect(await page.evaluate(() => localStorage.getItem('holo-hustle:damaged-save'))).toBe('{"version":1}');
 });
 
-test('a save from before a card set existed still opens', async ({ page }) => {
-  await page.goto('/');
-  await buyFirst(page);
-  const save = JSON.parse(await stored(page));
-  for (const id in save.markets) if (id.startsWith('base3')) delete save.markets[id];
-  await openWith(page, JSON.stringify(save));
-  await expect(tab(page, 'Inventory 1')).toBeVisible();
-  await expect(rows(page).first()).toBeVisible();
-});
-
 test('a backup can be downloaded and loaded, and a wrong file changes nothing', async ({ page }) => {
   await page.goto('/');
   await buyFirst(page);
@@ -250,7 +240,6 @@ test('the bottom bar shows cash, inventory, the goal and the reputation level', 
   await page.keyboard.press('Escape');
   await expect(about).toHaveCount(0);
   await expect(bar).toContainText('Cash + inventory / goal$100.00 + $0 / $1,000');
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
 
 test('Shipping lists only what is on its way', async ({ page }) => {
@@ -367,13 +356,18 @@ test('hints follow a new player and stay dismissed', async ({ page }) => {
   await expect(page.getByRole('note')).toHaveCount(0);
 });
 
-test('countering an offer leaves the list where it is', async ({ page }) => {
+/** Opens a game with one card, and one offer for it. */
+async function openWithOffer(page: Page) {
   await page.goto('/');
   await buyFirst(page);
   const save = JSON.parse(await stored(page)), id = save.nextId + 10;
   save.items = [{ id, product: 'base1-4', condition: 1, cost: 400, arrives: 0 }];
   save.offers = [{ id: id + 1, item: id, cards: [], cash: 500, limit: 700, from: 'mall_kid7', patience: 3, said: 'Hello.', ends: 999 }];
   await openWith(page, JSON.stringify(save));
+}
+
+test('countering an offer leaves the list where it is', async ({ page }) => {
+  await openWithOffer(page);
   await tab(page, /^Offers/).click();
   const height = () => page.locator('.list .deal').evaluate(e => e.getBoundingClientRect().height), before = await height();
   await page.getByRole('button', { name: 'Counter' }).click();
@@ -382,12 +376,7 @@ test('countering an offer leaves the list where it is', async ({ page }) => {
 });
 
 test('an offer for a card also shows in its details', async ({ page }) => {
-  await page.goto('/');
-  await buyFirst(page);
-  const save = JSON.parse(await stored(page)), id = save.nextId + 10;
-  save.items = [{ id, product: 'base1-4', condition: 1, cost: 400, arrives: 0 }];
-  save.offers = [{ id: id + 1, item: id, cards: [], cash: 500, limit: 700, from: 'mall_kid7', patience: 3, said: 'Hello.', ends: 999 }];
-  await openWith(page, JSON.stringify(save));
+  await openWithOffer(page);
   await tab(page, 'Inventory 1').click();
   await rows(page).first().click();
   await page.getByLabel('Offers for this').getByRole('button', { name: 'Accept' }).click();

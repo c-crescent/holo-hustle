@@ -3,6 +3,7 @@
 import { BY_ID } from './catalog';
 import { CONFIG as C } from './config';
 import { guidePrice, level, note, type Game, type Item, type Refusal } from './game';
+import { whole } from './read';
 import { rand } from './rng';
 
 const K = C.copies;
@@ -81,7 +82,7 @@ export function runShady(g: Game): void {
   if (s && g.hour % 24 === 0) s.suspicion = Math.max(0, s.suspicion - K.fades);
 }
 export function readShady(x: unknown): Shady | undefined {
-  const s = x as Shady, whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+  const s = x as Shady;
   if (typeof x !== 'object' || x === null || typeof s.suspicion !== 'number' || ![s.bans, s.until, s.week, s.made].every(whole)) return undefined;
   return { suspicion: Math.min(100, Math.max(0, s.suspicion)), bans: s.bans, until: s.until, week: s.week, made: s.made, ...(whole(s.over) && { over: s.over }) };
 }

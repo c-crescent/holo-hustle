@@ -106,7 +106,6 @@ it('moves older saves to the new prices once', () => {
   expect(restore(serialize(g))).toEqual(g);
 });
 
-
 it('sells packs from the store until they run out, and restocks every week', () => {
   const g = fresh();
   g.cash = 10_000;

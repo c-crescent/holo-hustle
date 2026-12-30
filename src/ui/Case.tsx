@@ -16,7 +16,8 @@ import { act, COLLECTED } from './store';
 import { Guide, Tile } from './Tile';
 
 const S = CONFIG.singles;
-const PERCENTS = [80, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150];
+/** What prices in the shop can be set to, as a percentage of the market price. */
+export const PERCENTS = [80, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150];
 const band = (i: number) => i === 0 ? `Under ${money(S.bands[0].below).replace('.00', '')}` : S.bands[i].below === Infinity ? `${money(S.bands[i - 1].below).replace('.00', '')} and up` : `${money(S.bands[i - 1].below).replace('.00', '')} to ${money(S.bands[i].below).replace('.00', '')}`;
 
 /** The display case: what is in it, and the rules for prices and for buying cards from people. */

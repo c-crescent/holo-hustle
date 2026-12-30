@@ -9,7 +9,7 @@ import { restore, serialize } from '../src/engine/save';
 
 const start = newGame(8);
 const fresh = (): Game => structuredClone(start);
-/** Puts a card in the binder and returns its id. */
+/** Puts a card in the inventory and returns its id. */
 function own(g: Game, product: string, cost = 100): number {
   const id = g.nextId++;
   g.items.push({ id, product, condition: 1, cost, arrives: g.hour });

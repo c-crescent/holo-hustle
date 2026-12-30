@@ -33,7 +33,7 @@ export interface Auction extends Traits {
 
 export const YOU = 'You';
 /** The smallest step between bids. */
-export const increment = (cents: number) => C.auctions.steps.find(([below]) => cents < below)![1];
+const increment = (cents: number) => C.auctions.steps.find(([below]) => cents < below)![1];
 /** The lowest bid that counts right now. */
 export const nextBid = (a: Auction) => a.leader === null ? a.start : a.price + increment(a.price);
 export const leading = (a: Auction) => a.leader === YOU;

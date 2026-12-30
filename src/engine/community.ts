@@ -7,6 +7,7 @@ import { credit, guidePrice, level, note, stranger, type Game, type Item, type R
 import { sentBack } from './fakes';
 import { worth } from './grading';
 import { describe, likes, randomTaste, type Taste } from './offers';
+import { isObject, list, whole } from './read';
 import { between, happens, pick, rand } from './rng';
 import { customer, type Shop } from './shop';
 import { bonus } from './staff';
@@ -219,10 +220,8 @@ function hold(g: Game, s: Shop, club: Club): void {
   note(g, 'event', text, earned);
 }
 
-const isObject = (o: unknown): o is Record<string, any> => typeof o === 'object' && o !== null && !Array.isArray(o);
-const whole = (o: unknown): o is number => Number.isInteger(o) && (o as number) >= 0;
 export function readClub(x: unknown): Club {
-  const c = newClub(), list = (o: unknown): unknown[] => (Array.isArray(o) ? o : []), kind = (k: unknown) => EVENT_KINDS.includes(k as EventKind);
+  const c = newClub(), kind = (k: unknown) => EVENT_KINDS.includes(k as EventKind);
   if (!isObject(x)) return c;
   c.plans = list(x.plans).filter((p): p is Plan => isObject(p) && kind(p.kind) && [p.day, p.made, p.fee].every(whole));
   c.held = list(x.held).filter((p): p is Club['held'][number] => isObject(p) && kind(p.kind) && whole(p.day));

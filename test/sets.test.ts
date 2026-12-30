@@ -93,6 +93,7 @@ it('gives an older save the sets that came out in the meantime', () => {
   const back = restore(JSON.stringify(old))!;
   expect(back.store).toMatchObject({ base1: 1, base4: CONFIG.reputation[4].packs });
   expect(back.markets['base4-4'].guide).toBeGreaterThan(0);
+  expect(back.markets['base4-4'].history.length).toBeGreaterThan(1);
   step(back); step(back);
   expect(Object.keys(back.store)).toContain('base5');
 });

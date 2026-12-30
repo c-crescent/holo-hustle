@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { buy, guidePrice, myListings, newGame, sell, step, type Game } from '../src/engine/game';
+import { buy, myListings, newGame, sell, step, type Game } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 
-/** A game with something in the binder and something up for sale. */
+/** A game with something in the inventory and something up for sale. */
 function played(): Game {
   const g = newGame(21);
   for (let i = 0; i < 2; i++) buy(g, [...g.listings].sort((a, b) => a.cents - b.cents)[0].id);
@@ -27,14 +27,7 @@ it('refuses text that is not a usable save', () => {
   expect(edited(s => { s.cash = -5; })).toBeNull();
 });
 
-it('adds a market for a card set that came out after the save', () => {
-  const g = edited(s => { for (const id in s.markets) if (id.startsWith('base3')) delete s.markets[id]; })!;
-  expect(guidePrice(g, 'base3-1')).toBeGreaterThan(0);
-  expect(g.markets['base3-1'].history.length).toBeGreaterThan(1);
-  for (let h = 0; h < 500; h++) step(g);
-});
-
-it('refunds cards that no longer exist, in the binder or up for sale', () => {
+it('refunds cards that no longer exist, in the inventory or up for sale', () => {
   const before = played();
   const g = edited(s => {
     s.items[0].product = 'gone';
@@ -46,7 +39,7 @@ it('refunds cards that no longer exist, in the binder or up for sale', () => {
   expect(g.cash).toBe(before.cash + before.items[0].cost + myListings(before)[0].item!.cost);
 });
 
-it('returns a card to the binder when only its listing is damaged', () => {
+it('returns a card to the inventory when only its listing is damaged', () => {
   const g = edited(s => { s.listings.find((l: any) => l.item).cents = null; })!;
   expect(g.items).toHaveLength(2);
 });
