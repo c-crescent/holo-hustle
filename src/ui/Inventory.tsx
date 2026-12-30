@@ -12,7 +12,7 @@ import type { Selection } from './Detail';
 import { ago, inDays, money } from './format';
 import { act, COLLECTED } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, SET_IDS, Tile } from './Tile';
-import { useKept } from './view';
+import { keep, useKept } from './view';
 
 interface Stack extends Priced { key: string; items: Item[]; waiting: boolean }
 /** Everything owned, with copies of the same card together. Copies still in the post stay apart. */
@@ -32,15 +32,22 @@ const paid = (s: Stack) => Math.round(s.items.reduce((sum, x) => sum + x.cost, 0
 
 const SORTS = {
   value: ['Most valuable', byValue],
-  new: ['Newest first', () => (a: Stack, b: Stack) => newest(b) - newest(a)],
+  new: ['Newest', () => (a: Stack, b: Stack) => newest(b) - newest(a)],
   gain: ['Biggest gain', (g: Game) => (a: Stack, b: Stack) => worth(g, b) - paid(b) - worth(g, a) + paid(a)],
   copies: ['Most copies', () => (a: Stack, b: Stack) => b.items.length - a.items.length],
   name: ['Name', () => (a: Stack, b: Stack) => BY_ID.get(a.product)!.name.localeCompare(BY_ID.get(b.product)!.name)],
 } as const;
 
-type Props = { g: Game; sel: Selection | null; onPick: (s: Selection | null) => void };
+type Props = { g: Game; sel: Selection | null; onPick: (s: Selection | null) => void; onGo: (tab: 'market' | 'cards' | 'selling') => void };
 
-export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { search: string; clear: () => void; onOpen: (itemIds: number[]) => void }) {
+/** What you own, what you keep, and on phones what you sell, which has its own place in the menu on wider screens. */
+function Parts({ g, on, onPart }: { g: Game; on: 'rest' | 'kept' | 'selling'; onPart: (part: 'rest' | 'kept' | 'selling') => void }) {
+  const kept = g.items.filter(x => x.keep).length, all = [['rest', <>Cards<span class="more"> and packs</span></>, g.items.length - kept], ['kept', 'Collection', kept], ['selling', 'Selling', slotsUsed(g)]] as const;
+  return <div class={`seg two stash ${on === 'selling' || !g.items.length ? 'small-only' : ''}`} role="group" aria-label="Parts of your inventory">{all.map(([id, label, n]) =>
+    <button key={id} class={id === 'selling' ? 'small-only' : undefined} aria-pressed={on === id} onClick={() => onPart(id)}><span>{label} <small>{n}</small></span></button>)}</div>;
+}
+
+export function Cards({ g, sel, onPick, search, clear, onOpen, onGo }: Props & { search: string; clear: () => void; onOpen: (itemIds: number[]) => void }) {
   const [set, setSet] = useKept<string>('cards.set', '', SET_IDS), [rarity, setRarity] = useKept<string>('cards.rarity', '', RARITIES);
   const [sort, setSort] = useKept<keyof typeof SORTS>('cards.sort', 'value', Object.keys(SORTS));
   const [part, setPart] = useKept<'rest' | 'kept'>('cards.part', 'rest', ['rest', 'kept']), kept = part === 'kept';
@@ -65,17 +72,16 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
 
   return <>
     <Heading title={words ? `Inventory matching “${search.trim()}”` : 'Inventory'}>{g.items.length > 0 && <span class="muted">Worth {money(total)}</span>}</Heading>
-    {g.items.length > 0 && <div class="seg two" role="group" aria-label="Parts of your inventory">{(['rest', 'kept'] as const).map(id => <button key={id} aria-pressed={part === id} onClick={() => { onPick(null); setPicked(null); setPart(id); }}>
-      {id === 'kept' ? 'Collection' : 'Cards and packs'} <small>{id === part ? mine.length : others}</small></button>)}</div>}
+    <Parts g={g} on={part} onPart={id => { onPick(null); setPicked(null); if (id === 'selling') onGo('selling'); else setPart(id); }} />
     <div class="stuck">{g.items.length > 0 && <Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={part} />}</div>
     <div class="tools">{kept ? <p class="bulk">
       <button class="secondary" disabled={!g.items.some(x => !x.keep && !isPack(x.product))} onClick={() => { setPart('rest'); start(true); }}>Add cards</button>
       <span class="muted" title="Nothing sells the cards here or trades them away. If you go bankrupt, the bank takes everything else first.">Nothing here gets sold or traded.</span></p> : g.items.length > 0 && <p class="bulk">
       <OpenPacks ready={g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id)} onOpen={onOpen} />
       <button class="secondary" disabled={!all.some(lists)} onClick={() => start(false)}>List several</button>
-      {extra.length > 1 && <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
-        Sell all {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>}
-      {extra.length > 1 && <span class="muted" title={`Selling them together is instant, at ${Math.round(bulkRate(g) * 100)}% of the market price and with no fee.`}>Instant, at {Math.round(bulkRate(g) * 100)}% of market with no fee.</span>}
+      {extra.length > 1 && <button class="secondary two-lines" aria-label={`Sell all ${extra.length} commons and uncommons for ${money(bulkPrice(g, extra))}`} onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
+        Sell all {extra.length}<span class="more"> commons and uncommons</span> for {money(bulkPrice(g, extra))}<small class="small-only">commons and uncommons, at {Math.round(bulkRate(g) * 100)}%</small></button>}
+      {extra.length > 1 && <span class="muted more" title={`Selling them together is instant, at ${Math.round(bulkRate(g) * 100)}% of the market price and with no fee.`}>Instant, at {Math.round(bulkRate(g) * 100)}% of market with no fee.</span>}
     </p>}
     {picked && (keeping ? <Together label="Keep" n={chosen.length} hint="Tap cards to move into your collection."
       onDone={() => { setPicked(null); setPart('kept'); }} onGo={() => act(collect(g, chosen.map(x => x.id)), chosen.length === 1 ? COLLECTED : `${chosen.length} cards are in your collection.`)} />
@@ -94,15 +100,16 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
     })}</ul> : mine.length ? <p class="empty">Nothing in your inventory matches. <button class="link" onClick={() => { clear(); setSet(''); setRarity(''); }}>Clear search and filters</button></p>
       : kept ? <p class="empty">Your collection is empty. Add the cards you want to keep, and nothing will sell them.</p>
       : others ? <p class="empty">Everything you own is in your collection.</p>
-      : <p class="empty">You have nothing in your inventory. Buy something from the market and it lands here.</p>}</div>
+      : <p class="empty">You have nothing in your inventory. Buy something from the market and it lands here. <button class="secondary" onClick={() => onGo('market')}>Go to the market</button></p>}</div>
   </>;
 }
 
-export function Selling({ g, sel, onPick }: Props) {
+export function Selling({ g, sel, onPick, onGo }: Props) {
   const mine = myListings(g), auctions = myAuctions(g), [picked, setPicked] = useState<number[] | null>(null);
   const chosen = picked ? mine.filter(l => picked.includes(l.id)) : [];
   return <>
     <Heading title="Selling"><span class="muted">{banned(g) ? `You can’t sell here for ${inDays(g.shady!.until - g.hour)}` : `${slotsUsed(g)} of ${slots(g)} places used`}</span></Heading>
+    <Parts g={g} on="selling" onPart={id => { if (id === 'selling') return; keep('cards.part', id); onPick(null); onGo('cards'); }} />
     <div class="tools">{mine.length + auctions.length > 0 && <p class="bulk"><button class="secondary" disabled={mine.length < 2} onClick={() => { onPick(null); setPicked([]); }}>Change several prices</button></p>}
     {picked && <Together label="Reprice" n={chosen.length} hint="Tap the ones to change."
       total={percent => chosen.reduce((sum, l) => { const c = atShare(g, l, percent); return sum + c - fee(g, c); }, 0)}
@@ -114,7 +121,7 @@ export function Selling({ g, sel, onPick }: Props) {
         badge={picked?.includes(l.id) ? 'Picked' : undefined}
         onClick={() => picked ? setPicked(picked.includes(l.id) ? picked.filter(id => id !== l.id) : [...picked, l.id]) : onPick({ kind: 'listing', id: l.id, product: l.product })}
         price={money(l.cents)} note={<Guide g={g} x={l} />} compare={<Compare g={g} x={l} cents={l.cents} />} />
-    ))}{auctions.map(a => <AuctionTile key={a.id} g={g} a={a} off={!!picked} on={sel?.kind === 'auction' && sel.id === a.id} onPick={onPick} />)}</ul> : <p class="empty">You aren’t selling anything. Open your inventory, choose one and set a price.</p>}</div>
+    ))}{auctions.map(a => <AuctionTile key={a.id} g={g} a={a} off={!!picked} on={sel?.kind === 'auction' && sel.id === a.id} onPick={onPick} />)}</ul> : <p class="empty">You aren’t selling anything. Open your inventory, choose one and set a price. <button class="secondary" onClick={() => onGo('cards')}>Open your inventory</button></p>}</div>
   </>;
 }
 

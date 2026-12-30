@@ -13,10 +13,10 @@ import { useKept } from './view';
 const PARTS = { goals: 'Milestones', sets: 'Sets', history: 'History' } as const;
 type Part = keyof typeof PARTS;
 
-export function Progress({ g, onFind, onSettings }: { g: Game; /** Looks for a card on the market. */ onFind: (name: string) => void; /** Set when a small screen has no room for Settings in the menu. */ onSettings?: () => void }) {
+export function Progress({ g, onFind, onSettings }: { g: Game; /** Looks for a card on the market. */ onFind: (name: string) => void; /** Small screens have no room for Settings in the menu. */ onSettings: () => void }) {
   const [part, setPart] = useKept<Part>('progress.part', 'goals', Object.keys(PARTS));
   return <>
-    <Heading title="Progress">{onSettings && <button class="chip small-only" onClick={onSettings}>Settings</button>}</Heading>
+    <Heading title="Progress"><button class="chip small-only" onClick={onSettings}>Settings</button></Heading>
     <div class="seg three" role="group" aria-label="Parts of this page">{(Object.keys(PARTS) as Part[]).map(id => <button key={id} aria-pressed={part === id} onClick={() => setPart(id)}>{PARTS[id]}</button>)}</div>
     {part === 'goals' && <div class="scroll"><Goals g={g} /></div>}
     {part === 'sets' && <Sets g={g} onFind={onFind} />}
@@ -52,7 +52,7 @@ function Sets({ g, onFind }: { g: Game; onFind: (name: string) => void }) {
   const [set, setSet] = useKept<string>('progress.set', SETS[0].id, SETS.map(s => s.id)), [all, setAll] = useState(true), have = owned(g), p = setProgress(g, set, have);
   const extra = shiningIn(set), shown = [...(all ? cardsIn(set) : p.missing), ...extra.filter(c => all || !have.has(c.id))];
   return <>
-    <div class="filters">
+    <div class="filters pair">
       <select id="set" aria-label="Set" value={set} onChange={e => setSet(e.currentTarget.value)}>{out(g).sets.map(s => { const x = setProgress(g, s.id, have); return <option key={s.id} value={s.id}>{s.name}, {x.have} of {x.all}</option>; })}</select>
       <button class="chip" aria-pressed={!all} onClick={() => setAll(!all)}>Only missing</button>
       <button class="chip" aria-pressed={g.keepOne} title="Commons and uncommons sold together leave one of each" onClick={() => { g.keepOne = !g.keepOne; act(null, g.keepOne ? 'Selling commons and uncommons together now keeps one of each.' : 'Selling commons and uncommons together now sells every copy.'); }}>Keep one of each</button>

@@ -1,4 +1,4 @@
-import { useReducer, useRef } from 'preact/hooks';
+import { useEffect, useReducer, useRef } from 'preact/hooks';
 import { leading, myBids } from '../engine/auctions';
 import { graceLeft, overdue } from '../engine/bank';
 import { canCopy } from '../engine/copies';
@@ -104,17 +104,32 @@ function dismiss(id: string) {
 /** For a new game, so its player gets the hints again. */
 export function resetHints() {
   seen.clear();
+  read = '';
+  shown = { id: '', tab: '' };
   try { localStorage.removeItem(KEY); } catch { /* see above */ }
 }
 
+/** The hint the player has had time to read. Phones show it as one line from then on. */
+let read = '', shown = { id: '', tab: '' };
 export function Hints({ g, speed, tab, onGo }: { g: Game; speed: number; tab: string; onGo: (tab: Go) => void }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0), held = useRef<{ hint?: Hint; tab?: string }>({});
   if (tab === 'offers' && g.offers.length && !seen.has('offer')) dismiss('offer');
   // While the clock runs, a new hint waits for the next page, so nothing pops up under the pointer.
   if (speed === 0 || held.current.tab !== tab) held.current = { tab, hint: HINTS.find(h => !seen.has(h.id) && h.when(g, speed)) };
   const hint = held.current.hint;
-  if (!hint || seen.has(hint.id) || !hint.when(g, speed) || tab === 'settings') return null;
-  return <div class="tip" role="note">
+  const box = useRef<HTMLDivElement>(null), id = !hint || seen.has(hint.id) || !hint.when(g, speed) || tab === 'settings' ? undefined : hint.id;
+  useEffect(() => {
+    const page = box.current?.closest('.page');
+    if (!id || !page) return;
+    const from = page.scrollTop, onScroll = () => { if (read !== id && Math.abs(page.scrollTop - from) > 40) { read = id; redraw(0); } };
+    page.addEventListener('scroll', onScroll, { passive: true });
+    return () => { page.removeEventListener('scroll', onScroll); };
+  }, [id]);
+  if (!hint || !id) return null;
+  if (shown.id === id && shown.tab !== tab) read = id;
+  shown = { id, tab };
+  return <div class="tip" role="note" ref={box} data-brief={read === id ? '' : undefined}>
+    {read === id && <button class="unfold small-only" aria-label={`Read the hint: ${hint.title}`} onClick={() => { read = ''; redraw(0); }} />}
     <h2>{hint.title}</h2><p>{hint.text}</p>
     {hint.go && hint.go[1] !== tab && <button class="secondary" onClick={() => onGo(hint.go![1])}>{hint.go[0]}</button>}
     <button class="close" aria-label="Dismiss this hint" onClick={() => { dismiss(hint.id); held.current = {}; redraw(0); }}>×</button>

@@ -24,7 +24,7 @@ const band = (i: number) => i === 0 ? `Under ${money(S.bands[0].below).replace('
 export function Case({ g, s, sel, onPick }: { g: Game; s: Shop; sel: Selection | null; onPick: (x: Selection | null) => void }) {
   const c = s.counter, free = caseRoom(g), ready = fitsCase(g).length;
   return <>
-    <p class="bulk">
+    <p class="bulk wraps">
       <button class="primary" disabled={!free || !ready} onClick={() => act(fillCase(g), 'Your best cards are in the case.')}>Fill the case</button>
       <button class="secondary" aria-pressed={c.fills} title="Puts your most valuable cards in every morning, while there’s room" onClick={() => { c.fills = !c.fills; act(null, c.fills ? 'The case fills itself every morning.' : 'You fill the case yourself now.'); }}>Every morning</button>
       {c.places < S.mostPlaces && <button class="secondary" disabled={g.cash < S.growCost} onClick={() => act(growCase(g), `${S.growBy} more places.`)}>{S.growBy} more places for {money(S.growCost)}</button>}

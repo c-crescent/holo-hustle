@@ -6,6 +6,7 @@ const PATHS = {
   shop: 'M3 21h18M5 21V10M19 21V10M3 7l2-4h14l2 4a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0M10 21v-6h4v6',
   offers: 'M4 8h14l-4-4M20 16H6l4 4',
   flag: 'M5 21V4M5 4h13l-3 4.5L18 13H5',
+  filter: 'M4 6h16M7 12h10M10 18h4',
   gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
   news: 'M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M7.5 9h6M7.5 12.5h6M7.5 16h3',
   pen: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',

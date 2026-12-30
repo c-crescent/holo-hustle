@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { graceLeft, loanLimit, overdue, payOverdue } from '../engine/bank';
 import { BY_ID, out, SETS } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
@@ -27,7 +27,17 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export function Shop({ g, speed, sel, onPick, onFind }: { g: Game; speed: number; sel: Selection | null; onPick: (x: Selection | null) => void; onFind: (name: string) => void }) {
   const s = g.shop, [part, setPart] = useKept<Part>('shop.part', 'stock', Object.keys(PARTS)), [chosen, choose] = useState<number | null>(null);
-  const toShelf = (i: number) => { choose(i); setPart('shelves'); };
+  const tabs = useRef<HTMLDivElement>(null), moved = useRef(false);   // whether the player just picked a part
+  const toShelf = (i: number) => { moved.current = false; choose(i); setPart('shelves'); };
+  // On small screens the whole page scrolls, so picking a part brings it up to the top, where all of it can be seen.
+  const go = (id: Part) => { moved.current = true; choose(null); setPart(id); };
+  useLayoutEffect(() => {
+    const bar = tabs.current, page = bar?.closest('.page'), on = bar?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (!bar || !page || !on) return;
+    bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+    if (moved.current && getComputedStyle(page).overflowY === 'auto') page.scrollTop += page.querySelector('.notice')!.getBoundingClientRect().bottom + 6 - page.getBoundingClientRect().top;
+    moved.current = false;
+  }, [part, !s]);
   if (!s) return <Pitch g={g} onSigned={() => setPart('stock')} />;
   const open = isOpen(g), waiting = s.asks.length + s.counter.sellers.length;
   return <>
@@ -36,11 +46,11 @@ export function Shop({ g, speed, sel, onPick, onFind }: { g: Game; speed: number
     </Heading>
     <Floor g={g} s={s} speed={speed} chosen={part === 'shelves' ? chosen : null} onShelf={toShelf} onCase={() => setPart('case')} />
     <Day s={s} g={g} />
-    <Notice g={g} s={s} onPart={setPart} onShelf={toShelf} />
-    <div class="seg parts" role="group" aria-label="Parts of your shop">{(Object.keys(PARTS) as Part[]).map(id => (
-      <button key={id} aria-pressed={part === id} onClick={() => { choose(null); setPart(id); }}>{PARTS[id]}{id === 'offers' && waiting > 0 && <> <b>{waiting}</b></>}</button>
-    ))}</div>
-    <div class="scroll" key={part}>
+    <Notice g={g} s={s} onPart={go} onShelf={toShelf} />
+    <div class="stuck"><div class="seg parts" role="group" aria-label="Parts of your shop" ref={tabs}>{(Object.keys(PARTS) as Part[]).map(id => (
+      <button key={id} aria-pressed={part === id} onClick={() => go(id)}>{PARTS[id]}{id === 'offers' && waiting > 0 && <> <b>{waiting}</b></>}</button>
+    ))}</div></div>
+    <div class="scroll part" key={part}>
       {part === 'shelves' && <Shelves g={g} s={s} chosen={chosen} />}
       {part === 'stock' && <Stock g={g} s={s} />}
       {part === 'case' && <Case g={g} s={s} sel={sel} onPick={onPick} />}
