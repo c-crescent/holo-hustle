@@ -24,7 +24,7 @@ for (const year of [0, 1, 2]) {
     const days = Array.from({ length: back.length / 5 }, (_, i) => back.slice(i * 5, i * 5 + 5).reduce((a, b) => a + b) / 5).sort((a, b) => a - b);
     back.sort((a, b) => a - b);
     const pc = (x: number) => `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`, at = (q: number) => pc(back[Math.floor(q * back.length)]);
-    console.log(`year ${year} ${set.name.padEnd(8)} pack $${(prices.reduce((a, b) => a + b) / RUNS / 100).toFixed(2)}`,
+    console.log(`year ${year} ${set.name.padEnd(20)} pack $${(prices.reduce((a, b) => a + b) / RUNS / 100).toFixed(2)}`,
       `average ${pc(back.reduce((a, b) => a + b) / back.length)}, worst tenth ${at(0.1)}, middle ${at(0.5)}, best tenth ${at(0.9)}, best 1% ${at(0.99)}.`,
       `Five packs: worst tenth ${pc(days[Math.floor(days.length * 0.1)])}, middle ${pc(days[days.length >> 1])}`);
   }

@@ -1,8 +1,11 @@
-"""Build src/data/cards.json: names, rarities, art links and invented 1999 prices.
+"""Build src/data/cards.json: names, rarities, art links and starting prices.
 
 Art links and card types come from TCGdex, today's prices from TCGCSV. Today's
 single-card prices are divided by PRICE_DIVISOR to get a 1999 feel, so cards keep
-their real value relative to each other.
+their real value relative to each other. Sets from 2022 on keep today's prices, except that
+expensive cards are toned down (see tame), so that no single card wins the game.
+
+Where TCGdex has no picture, the one from pokemontcg.io is used.
 
 Usage: python3 tools/build_data.py            every set, which also changes every price
        python3 tools/build_data.py neo2 lc    only these sets, and the rest stays as it is
@@ -27,8 +30,28 @@ SETS = [  # TCGdex id, TCGCSV group, name, pack price in 1999 cents (invented), 
     ("neo4", 1444, "Neo Destiny", 399, "#2f3350", 6),
     ("lc", 1374, "Legendary Collection", 399, "#a58b3f", 3),
     ("ecard1", 1375, "Expedition", 399, "#5d6b78", 9),
-    # Aquapolis is next, but TCGdex has no picture for 40 of its cards.
+    # Aquapolis is next. TCGdex has no picture for 40 of its cards, but pokemontcg.io has most of them.
 ]
+MODERN = [  # the same, then the id on pokemontcg.io, and the bonus cards from the same packs: TCGdex id, TCGCSV group, pokemontcg.io id
+    ("swsh9", 2948, "Brilliant Stars", 449, "#b8912f", 18, "swsh9", ("swsh9tg", 3020, "swsh9tg")),
+    ("swsh10", 3040, "Astral Radiance", 449, "#3f5fa8", 40, "swsh10", ("swsh10tg", 3068, "swsh10tg")),
+    ("swsh10.5", 3064, "Pokémon GO", 449, "#2f8f86", 31, "pgo", None),
+    ("swsh11", 3118, "Lost Origin", 449, "#6a3f8f", 131, "swsh11", ("swsh11tg", 3172, "swsh11tg")),
+    ("swsh12", 3170, "Silver Tempest", 449, "#7d8ea3", 139, "swsh12", ("swsh12tg", 17674, "swsh12tg")),
+    ("swsh12.5", 17688, "Crown Zenith", 449, "#a8433a", 20, "swsh12pt5", ("swsh12.5gg", 17689, "swsh12pt5gg")),
+    ("sv01", 22873, "Scarlet & Violet", 449, "#8c2f4f", 125, "sv1", None),
+    ("sv02", 23120, "Paldea Evolved", 449, "#4d8a4a", 61, "sv2", None),
+    ("sv03", 23228, "Obsidian Flames", 449, "#b5482a", 125, "sv3", None),
+    ("sv03.5", 23237, "151", 449, "#3f7fae", 6, "sv3pt5", None),
+    ("sv04", 23286, "Paradox Rift", 449, "#5a4fa3", 124, "sv4", None),
+]
+# What TCGdex calls the rarities of recent cards. Bonus cards are all illustration rares, unless they are secret.
+TIERS = {
+    "Common": "common", "Uncommon": "uncommon", "Rare": "rare", "Holo Rare": "holo",
+    "Holo Rare V": "double", "Holo Rare VSTAR": "double", "Holo Rare VMAX": "double", "Radiant Rare": "double", "Double rare": "double",
+    "Illustration rare": "illustration", "Ultra Rare": "ultra", "Full Art Trainer": "ultra",
+    "Secret Rare": "secret", "Special illustration rare": "secret", "Hyper rare": "secret",
+}
 TYPES = [  # name, colour, whether people collect it
     ("Grass", "#4c8c3f", True),
     ("Fire", "#d4502a", True),
@@ -37,6 +60,7 @@ TYPES = [  # name, colour, whether people collect it
     ("Psychic", "#8a4f9e", True),
     ("Fighting", "#a0603a", True),
     ("Colorless", "#8b8579", True),
+    ("Dragon", "#7f7a2e", True),
     ("Darkness", "#4d4a5c", False),
     ("Metal", "#7b858f", False),
     ("Trainer", "#55657a", False),
@@ -52,6 +76,17 @@ def get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
         return json.load(r)
 
+def works(url):
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="HEAD"), timeout=60)
+        return True
+    except urllib.error.HTTPError:
+        return False
+
+def tame(usd):
+    """Prices above $10 grow more slowly: $100 becomes $35, and $700 becomes $103."""
+    return usd if usd <= 10 else 10 * (usd / 10) ** 0.55
+
 def link(logo):
     """A logo's address. TCGdex lacks the .png of some."""
     try:
@@ -63,6 +98,43 @@ def link(logo):
 def field(product, name):
     return next((e["value"] for e in product["extendedData"] if e["name"] == name), None)
 
+def load(set_id, group):
+    """A set's prices by card number, its details, and every card in it."""
+    products = get(f"https://tcgcsv.com/tcgplayer/3/{group}/products")["results"]; time.sleep(1)
+    rows = get(f"https://tcgcsv.com/tcgplayer/3/{group}/prices")["results"]; time.sleep(1)
+    price = {(r["productId"], r["subTypeName"]): r["marketPrice"] or r["lowPrice"] for r in rows if r["marketPrice"] or r["lowPrice"]}
+    info = get(f"https://api.tcgdex.net/v2/en/sets/{set_id}")
+    with cf.ThreadPoolExecutor(4) as pool:
+        details = list(pool.map(lambda c: get(f"https://api.tcgdex.net/v2/en/cards/{c['id']}"), info["cards"]))
+    return products, price, info, details
+
+plain = lambda number: number.split("/")[0].lstrip("0")
+
+def modern(set_id, group, pt, into, bonus):
+    """Cards of a set from 2022 on, or of the bonus cards in its packs, which count as part of it."""
+    products, price, info, details = load(set_id, group)
+    usd = {}
+    for p in sorted(products, key=lambda p: "(" in p["name"]):   # special printings share the number of the ordinary card
+        number, found = field(p, "Number"), next((price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price), None)
+        if number and found:
+            usd.setdefault(plain(number), found)
+    found = []
+    for d in details:
+        number = plain(d["localId"])
+        if number not in usd:
+            print("no price, skipped:", d["id"], d["name"]); continue
+        art, tier = d.get("image"), TIERS[d["rarity"]]
+        if not art or not works(art + "/low.webp"):
+            art = f"https://images.pokemontcg.io/{pt}/{number}.png"
+            if not works(art):
+                print("no picture:", d["id"], d["name"]); art = None
+        found.append({
+            "id": d["id"], "set": into, "num": d["localId"] if bonus else int(d["localId"]), "name": d["name"],
+            "rarity": tier if not bonus or tier == "secret" else "illustration", "type": (d.get("types") or [d["category"]])[0], "art": art,
+            "cents": max(FLOOR_CENTS, round(tame(usd[number]) * 100)),
+        })
+    return info, found
+
 cards, sets = [], []
 only = sys.argv[1:]
 kept = json.loads(OUT.read_text()) if only else {"sets": [], "cards": []}
@@ -71,20 +143,14 @@ for set_id, group, set_name, pack, color, cover in SETS:
         sets += [s for s in kept["sets"] if s["id"] == set_id]
         cards += [c for c in kept["cards"] if c["set"] == set_id]
         continue
-    products = get(f"https://tcgcsv.com/tcgplayer/3/{group}/products")["results"]; time.sleep(1)
-    rows = get(f"https://tcgcsv.com/tcgplayer/3/{group}/prices")["results"]; time.sleep(1)
-    price = {(r["productId"], r["subTypeName"]): r["marketPrice"] or r["lowPrice"] for r in rows if r["marketPrice"] or r["lowPrice"]}
+    products, price, info, details = load(set_id, group)
     today = {}
     for p in products:
         number = field(p, "Number")
         found = next((price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price), None)
         rarity = "shining" if p["name"].startswith("Shining ") else RARITY.get(field(p, "Rarity"))
         if number and found and rarity:
-            today[number.split("/")[0].lstrip("0")] = (found, rarity)
-    info = get(f"https://api.tcgdex.net/v2/en/sets/{set_id}")
-    listed = info["cards"]
-    with cf.ThreadPoolExecutor(4) as pool:
-        details = list(pool.map(lambda c: get(f"https://api.tcgdex.net/v2/en/cards/{c['id']}"), listed))
+            today[plain(number)] = (found, rarity)
     for d in details:
         match = today.get(d["localId"].lstrip("0"))
         if not match:
@@ -100,6 +166,19 @@ for set_id, group, set_name, pack, color, cover in SETS:
     print(f"{set_name}: pack {pack} cents, average contents {value:.0f} cents")
     sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "packCents": pack,
                  "color": color, "logo": link(info["logo"]), "cover": f"{set_id}-{cover}"})
+
+for set_id, group, set_name, pack, color, cover, pt, bonus in MODERN:
+    if only and set_id not in only:
+        sets += [s for s in kept["sets"] if s["id"] == set_id]
+        cards += [c for c in kept["cards"] if c["set"] == set_id]
+        continue
+    info, found = modern(set_id, group, pt, set_id, False)
+    if bonus:
+        found += modern(bonus[0], bonus[1], bonus[2], set_id, True)[1]
+    cards += found
+    print(f"{set_name}: {len(found)} cards, " + ", ".join(f"{sum(c['rarity'] == r for c in found)} {r}" for r in dict.fromkeys(TIERS.values())))
+    sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "line": 2022, "packCents": pack,
+                 "color": color, "logo": link(info["logo"]), "cover": f"{set_id}-{cover:03}"})
 
 types = [{"name": n, "color": c} if loved else {"name": n, "color": c, "loved": False} for n, c, loved in TYPES]
 

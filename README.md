@@ -1,13 +1,13 @@
 # Holo Hustle
 
-A free, open-source browser game about dealing trading cards. It is 1999, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
+A free, open-source browser game about dealing trading cards. It is 1999 and 2022 at once, you have $100 and no cards. Buy, sell and trade on a simulated online marketplace, open packs, and work your way up to owning a card shop.
 
 You can buy, sell and trade on the simulated marketplace, follow new sets as they come out, haggle over prices, open packs from a store that restocks weekly, bid and sell in timed auctions, inspect cards, look out for fakes, get cards graded by one of three companies, rent a small shop where customers buy sealed packs, plan trade nights and tournaments, get to know your regulars, borrow money, advertise, complete sets, chase milestones, and take the crooked way at your own risk.
 
 ## What’s in it
 
 - A simulated marketplace with listings and offers in cash, cards or both
-- Three classic sets at the start, with ten more coming out while you play, up to September 2002
+- 24 sets in two lines side by side: classic sets from 1999 and recent ones from 2022. Both are there from the start and move on together, so sets of 2023 come out in the game's 2000
 - A market that moves differently in every game
 - News and rumours that make cards more or less wanted for a while
 - A goal of $1,000 in cash and cards, then a shop of your own and bigger goals
@@ -40,10 +40,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to help out, or to play with your own car
 
 ## Data and art
 
-- Card names, set lists and art links come from [TCGdex](https://tcgdex.dev). Art is loaded by link and is not stored in this repository.
+- Card names, set lists and art links come from [TCGdex](https://tcgdex.dev), and links to pictures it doesn't have from the [Pokémon TCG API](https://pokemontcg.io). Art is loaded by link and is not stored in this repository.
 - Booster packs are drawn by the game from the set logo and one card picture, both loaded by link from the same place.
-- Relative card values are based on TCGplayer prices published by [TCGCSV](https://tcgcsv.com). The 1999 prices in the game are invented.
+- Relative card values are based on TCGplayer prices published by [TCGCSV](https://tcgcsv.com). The 1999 prices in the game are invented. Recent sets start from today's prices, with the most expensive cards brought down a lot.
 - The typeface is [Figtree](https://github.com/erikdkennedy/figtree), under the SIL Open Font License.
+- How often recent packs hold which rarity follows counts by DigitalTQ for [Obsidian Flames](https://www.digitaltq.com/obsidian-flames-pull-rates-pokemon-tcg) and [Lost Origin](https://www.digitaltq.com/lost-origin-pull-rates-pokemon-tcg), about 1,200 packs in all, rounded.
 
 ## License and rights
 

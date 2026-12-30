@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { BY_ID, type Product } from '../engine/catalog';
+import { BY_ID, isHolo, type Product } from '../engine/catalog';
 import { bulkPrice, guidePrice, sellBulk, spares, type Game, type Item } from '../engine/game';
 import { Art, Mark, picture } from './Art';
 import { money, RARITY } from './format';
@@ -12,7 +12,7 @@ export function Reveal({ g, packs, paid, onOpen, onClose }:
   const cards = packs.flat(), many = packs.length > 1;
   const [at, setAt] = useState(many ? cards.length : 0);
   const products = cards.map(c => BY_ID.get(c.product)!), done = at >= cards.length;
-  const lucky = (p: Product) => p.rarity === 'holo' || p.rarity === 'shining';
+  const lucky = (p: Product) => isHolo(p.rarity);
   const worth = cards.reduce((sum, c) => sum + guidePrice(g, c.product), 0);
   const extra = spares(g).filter(x => cards.some(c => c.id === x.id));
   const waiting = g.items.filter(x => BY_ID.get(x.product)!.rarity === 'pack' && x.arrives <= g.hour);

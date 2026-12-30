@@ -39,6 +39,7 @@ it('delivers boxes to the shelves and limits how many can be ordered', () => {
   expect(order(g, 'base1', S.boxes[S.level] + 1)).not.toBeNull();
   expect(order(g, 'base1')).toBeNull();
   expect(g.cash).toBe(cash - cost);
+  setShelf(g, 0, 'base1', 'pack');
   g.shop!.closes = g.shop!.opens;   // nobody can come in and buy
   run(g, 24 * CONFIG.deliveryDays[1] + 1);
   expect(all(g, 'base1')).toBe(PER_BOX);
@@ -134,6 +135,23 @@ it('repeats an order every week, but keeps enough for the rent', () => {
   expect(g.shop!.orders).toHaveLength(0);
 });
 
+it('puts waiting stock on an empty shelf, and orders what is on show first', () => {
+  const g = rich(), shop = g.shop!, hidden = 'swsh9';
+  expect(shop.shelves.some(x => x.set === hidden)).toBe(false);
+  shop.back[hidden] = 1;
+  run(g, 24);
+  expect(shop.shelves[0]).toMatchObject({ set: hidden });
+  expect(shop.shelves.slice(1).some(x => x.set === hidden)).toBe(false);
+  // Cash for one box goes to a set on show, not to the first one in the list.
+  const h = rich(), shown = h.shop!.shelves[2].set;
+  for (const id of ['base1', shown]) setRepeat(h, id, 1);
+  run(h, 24 * 6);
+  h.cash = S.rent * 2 + wholesale(h, shown) + 2_000;
+  h.shop!.rentDue = h.hour + 24 * 9; h.shop!.closes = h.shop!.opens;
+  run(h, 24);
+  expect(h.shop!.orders.map(o => o.set)[0]).toBe(shown);
+});
+
 it('haggles over a box', () => {
   const g = rich(), shop = g.shop!;
   const ask = (id: number) => { shop.back.base1 = 1; shop.asks = [{ id, from: 'mall_kid7', set: 'base1', cash: 10_000, limit: 11_000, patience: 3, said: '', ends: g.hour + 48 }]; };
@@ -211,7 +229,7 @@ it('points out what needs attention', () => {
   const cash = g.cash;
   expect(orderAll(g)).toBeNull();
   expect(g.cash).toBeLessThan(cash);
-  expect(g.shop!.orders).toHaveLength(3 * S.boxes[S.level]);
+  expect(g.shop!.orders).toHaveLength(2 * CONFIG.stockedSets * S.boxes[S.level]);
   expect(kinds()).toEqual([]);
   expect(orderAll(g)).not.toBeNull();
   g.cash = 0; g.shop!.rentDue = g.hour + 24;

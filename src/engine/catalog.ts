@@ -1,7 +1,11 @@
 import data from '../data/cards.json';
 import { CONFIG } from './config';
 
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'shining' | 'pack';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'holo' | 'shining' | 'double' | 'illustration' | 'ultra' | 'secret' | 'pack';
+/** A holo or anything better. */
+export const isHolo = (r: Rarity) => r !== 'common' && r !== 'uncommon' && r !== 'rare' && r !== 'pack';
+/** Cards that are extras. A set is complete without them. */
+export const isExtra = (r: Rarity) => r === 'shining' || r === 'illustration' || r === 'ultra' || r === 'secret';
 
 /** Anything that can be bought or sold: a single card or a sealed pack. */
 export interface Product {
@@ -9,11 +13,12 @@ export interface Product {
   name: string;
   set: string;
   setName: string;
-  num: number;
+  /** Bonus cards have a letter in it, such as TG05. */
+  num: number | string;
   rarity: Rarity;
   type: string;
   art: string | null;
-  /** Starting price in 1999 cents. */
+  /** Starting price in cents. */
   cents: number;
   /** The price in the data, before the balance boost. */
   dataCents: number;
@@ -36,20 +41,28 @@ export const TYPES: { name: string; color: string; loved?: boolean }[] = data.ty
 export const LOVED = TYPES.filter(t => t.loved !== false).map(t => t.name);
 
 export const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
-/** Every set in the order it came out. `from` is the hour that happens, long ago for the ones the game starts with. */
+const START = new Date(CONFIG.startDate).getUTCFullYear();
+/**
+ * Every set in the order it comes out in the game. `line` is the year its line starts from, `year` the one it really came
+ * out in, and `from` the hour it comes out, long ago for the ones the game starts with.
+ */
 export const SETS = data.sets.map(s => {
-  const from = Math.round((Date.parse(s.released) - CONFIG.startDate) / 3_600_000);
-  return { id: s.id, name: s.name, color: s.color, logo: s.logo, cover: s.cover, year: Number(s.released.slice(0, 4)), from: from > 0 ? from : -Infinity };
-});
+  const line = 'line' in s ? s.line as number : START, year = Number(s.released.slice(0, 4));
+  const day = Date.parse(`${year - line + START}${s.released.slice(4)}`), from = Math.round((day - CONFIG.startDate) / 3_600_000);
+  return { id: s.id, name: s.name, color: s.color, logo: s.logo, cover: s.cover, line, year, day, from: from > 0 ? from : -Infinity };
+}).sort((a, b) => a.day - b.day);
 export type CardSet = (typeof SETS)[number];
 
 const views = SETS.map((_, i) => {
   const sets = SETS.slice(0, i + 1), products = PRODUCTS.filter(p => sets.some(s => s.id === p.set));
-  return { sets, products, byRarity: Object.groupBy(products, p => p.rarity) as Record<Rarity, Product[]>, stocked: sets.slice(-CONFIG.stockedSets), retired: sets.slice(0, -CONFIG.stockedSets) };
+  const stocked = sets.filter(s => sets.filter(o => o.line === s.line).slice(-CONFIG.stockedSets).includes(s));
+  return { sets, products, byRarity: Object.groupBy(products, p => p.rarity) as Record<Rarity, Product[]>, stocked, retired: sets.filter(s => !stocked.includes(s)) };
 });
 /** What is out at this point of the game. Shops stock the newest sets, and older ones are out of print. */
 export const out = (g: { hour: number }) => views[SETS.findLastIndex(s => s.from <= g.hour)];
 /** Cards of a rarity that are out now. Only some sets have shining cards, so before those it gives holos. */
 export const pool = (g: { hour: number }, r: Rarity) => out(g).byRarity[r] ?? out(g).byRarity.holo;
+/** The set that leaves the shops when this one comes out, if there is one. */
+export const replaced = (s: CardSet): CardSet | undefined => { const line = SETS.filter(o => o.line === s.line); return line[line.indexOf(s) - CONFIG.stockedSets]; };
 /** The next set to come out, if there is one. */
 export const nextSet = (g: { hour: number }) => SETS.find(s => s.from > g.hour);

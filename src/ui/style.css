@@ -69,9 +69,9 @@ select{padding-right:10px}.filters [data-on]{box-shadow:inset 0 0 0 2px var(--ac
 .today{background:var(--panel)!important}.today h3{margin-bottom:8px}.today h2{margin-bottom:10px}.today small{display:block;color:var(--soft);font-size:13px}
 .todo li,.sales li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}.sales b{font-variant-numeric:tabular-nums}
 .detail .deals{grid-template-columns:minmax(0,1fr);margin:0}.detail .deal{background:#0006}
-.art{display:block;width:100%;height:auto;border-radius:4.5%/3.3%}
+.art{display:block;width:100%;height:auto;aspect-ratio:245/337;border-radius:4.5%/3.3%}
 .frame{position:relative;display:block;border-radius:4.5%/3.3%;overflow:hidden}
-.frame:is(.holo,.shining)::after,.shine:is(.holo,.shining)::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff70 45%,#b8f4ff55 50%,#ffd0f055 55%,transparent 65%);pointer-events:none}
+.frame:is(.holo,.shining,.double,.illustration,.ultra,.secret)::after,.shine:is(.holo,.shining,.double,.illustration,.ultra,.secret)::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff70 45%,#b8f4ff55 50%,#ffd0f055 55%,transparent 65%);pointer-events:none}
 /* A graded card sits in a clear plastic case, under its company's label. Small ones show little more than the grade. */
 .slab{container-type:inline-size;aspect-ratio:245/337;border-radius:6%/4.4%;background:linear-gradient(135deg,#eaf4fb 0,#a9bac8 22%,#dbe7ef 48%,#93a5b4 78%,#cfdce6);box-shadow:inset 0 0 0 1px #ffffffb0}
 .slab::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,#ffffff5c 0 13%,transparent 13.4% 19%,#ffffff38 19.4% 23%,transparent 23.4% 70%,#ffffff24 70.4% 80%,transparent 80.4%);pointer-events:none}
@@ -119,6 +119,7 @@ select{padding-right:10px}.filters [data-on]{box-shadow:inset 0 0 0 2px var(--ac
 .racks{display:grid;gap:8px}.racks [data-on]{box-shadow:inset 0 0 0 2px var(--ink)}.racks .muted span{display:block}.racks li{display:grid;grid-template-columns:24px 180px minmax(90px,1fr) 204px minmax(120px,1fr);align-items:center;gap:8px 14px;padding:10px 14px;border-radius:12px;background:var(--raised)}.racks select{width:100%;background-color:var(--hover)}
 .no{font-size:18px;text-align:center}.fill{position:relative;height:28px;border-radius:8px;overflow:hidden;background:#0006}.fill i{position:absolute;inset:0 auto 0 0;background:#2d5b72}.fill span{position:relative;display:block;padding:0 10px;font-size:14px;line-height:28px;font-variant-numeric:tabular-nums}
 .racks.stock li{grid-template-columns:40px minmax(0,1.1fr) minmax(0,1fr) 164px auto auto;padding:8px 14px}.stock p>*{display:block}
+@media(min-width:600px) and (max-width:900px),(min-width:1181px) and (max-width:1439px){.racks li{grid-template-columns:24px minmax(0,1.2fr) minmax(0,1fr)}.racks .no{grid-row:span 2}.racks.stock li{grid-template-columns:40px minmax(0,1fr) auto auto}.racks.stock .frame{grid-row:span 2}.racks.stock p:nth-of-type(2){grid-column:3/5}.racks.stock li select{justify-self:start}}
 .terms{border-collapse:collapse}.terms th{color:var(--soft);font-weight:500;text-align:left}.terms th,.terms td{padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}
 .small-only,.scrim{display:none!important}
 
@@ -183,12 +184,12 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
 .reveal{display:grid;justify-items:center;align-content:center;gap:14px;width:100%;max-width:700px;max-height:100%;overflow-y:auto;padding:16px 4px;text-align:center}
 .reveal h2{font-size:30px;font-weight:800;letter-spacing:-.02em}.reveal p{color:var(--soft)}.reveal .primary,.reveal .secondary{min-width:190px}.reveal .link{min-height:44px}
 .reveal-card{width:min(300px,68vw,42vh);animation:turn .35s ease-out}
-.reveal-card.holo{box-shadow:0 0 0 3px #ffe9a8,0 0 70px #c9b8ff99}
-.reveal-card.shining{box-shadow:0 0 0 4px #fff,0 0 0 8px #ffd34d,0 0 34px 10px #ffd34d88}
-.reveal-card:is(.holo,.shining)::after{background-size:250% 100%;animation:shine 1.6s .3s ease-in-out both}
+.reveal-card:is(.holo,.double,.illustration){box-shadow:0 0 0 3px #ffe9a8,0 0 70px #c9b8ff99}
+.reveal-card:is(.shining,.ultra,.secret){box-shadow:0 0 0 4px #fff,0 0 0 8px #ffd34d,0 0 34px 10px #ffd34d88}
+.reveal-card:is(.holo,.shining,.double,.illustration,.ultra,.secret)::after{background-size:250% 100%;animation:shine 1.6s .3s ease-in-out both}
 .reveal-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .pulls{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%;padding:4px}
-.pulls li{width:calc((100% - 60px)/6);font-size:14px;font-variant-numeric:tabular-nums}.pulls .frame{margin-bottom:4px}.pulls .holo{box-shadow:0 0 0 3px #ffe9a8}.pulls .shining{box-shadow:0 0 0 2px #fff,0 0 0 5px #ffd34d}
+.pulls li{width:calc((100% - 60px)/6);font-size:14px;font-variant-numeric:tabular-nums}.pulls .frame{margin-bottom:4px}.pulls :is(.holo,.double,.illustration){box-shadow:0 0 0 3px #ffe9a8}.pulls :is(.shining,.ultra,.secret){box-shadow:0 0 0 2px #fff,0 0 0 5px #ffd34d}
 @keyframes rise{from{transform:translateY(40px);opacity:0}}@keyframes fade{from{opacity:0}}
 @keyframes turn{from{transform:perspective(900px) rotateY(80deg)}}
 @keyframes shine{from{background-position:120% 0}to{background-position:-20% 0}}

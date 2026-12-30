@@ -4,7 +4,7 @@ import { isOver } from '../engine/copies';
 import { checkGoals } from '../engine/goals';
 import { level, newGame, rank, slots, step, unlocks, week, type Entry, type Game, type Refusal } from '../engine/game';
 import { restore, serialize } from '../engine/save';
-import { money } from './format';
+import { money, packCount } from './format';
 import { play, type Sound } from './sound';
 
 const KEY = 'holo-hustle:save', DAMAGED = 'holo-hustle:damaged-save';
@@ -100,7 +100,7 @@ let levelSeen = level(store.game);
 /** Celebrates a new reputation level, whichever way it was earned. */
 function announce() {
   const now = level(store.game);
-  if (now > levelSeen) { play('level'); say(`Reputation level ${now + 1}! ${rank(store.game).now.packs} packs of each set a week and ${slots(store.game)} selling places.${unlocks(now).length ? ` New: ${unlocks(now).join(' and ')}.` : ''}`); }
+  if (now > levelSeen) { play('level'); say(`Reputation level ${now + 1}! ${packCount(rank(store.game).now.packs)} of each set a week and ${slots(store.game)} selling places.${unlocks(now).length ? ` New: ${unlocks(now).join(' and ')}.` : ''}`); }
   levelSeen = now;
 }
 

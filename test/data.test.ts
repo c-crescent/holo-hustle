@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import data from '../src/data/cards.json';
-import { SETS } from '../src/engine/catalog';
+import { isHolo, SETS } from '../src/engine/catalog';
+import { CONFIG } from '../src/engine/config';
+import { PACKS } from '../src/engine/game';
 
 // Anyone who swaps the card sets can run this to see whether the game can use them.
 it('has cards the game can use', () => {
@@ -15,17 +17,20 @@ it('has cards the game can use', () => {
 
 it.each(data.sets)('can open packs of $name', s => {
   const count = (r: string) => data.cards.filter(c => c.set === s.id && c.rarity === r).length;
-  expect(count('common')).toBeGreaterThanOrEqual(7);
-  expect(count('uncommon')).toBeGreaterThanOrEqual(3);
-  expect(count('rare')).toBeGreaterThanOrEqual(1);
-  expect(count('holo')).toBeGreaterThanOrEqual(1);
+  expect(count('common')).toBeGreaterThanOrEqual(PACKS[s.id].common);
+  expect(count('uncommon')).toBeGreaterThanOrEqual(PACKS[s.id].uncommon);
+  expect(PACKS[s.id].last.some(([r]) => isHolo(r)), 'has a holo or better').toBe(true);
+  expect(PACKS[s.id].last.reduce((sum, [, chance]) => sum + chance, 0)).toBeCloseTo(1, 9);
+  expect(CONFIG.lines).toHaveProperty(`${'line' in s ? s.line : 1999}`);
   expect(Number.isNaN(Date.parse(s.released))).toBe(false);
   expect(s.color).toMatch(/^#[0-9a-f]{6}$/i);
   expect(data.cards.some(c => c.id === s.cover)).toBe(true);
 });
 
 it('lists the sets in the order they came out, with at least one from the start', () => {
-  const dates = data.sets.map(s => Date.parse(s.released));
-  expect(dates).toEqual([...dates].sort((a, b) => a - b));
+  for (const line of new Set(SETS.map(s => s.line))) {
+    const years = SETS.filter(s => s.line === line).map(s => Date.parse(data.sets.find(o => o.id === s.id)!.released));
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+  }
   expect(SETS[0].from).toBe(-Infinity);
 });

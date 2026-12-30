@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BY_ID, out, SETS } from '../src/engine/catalog';
+import { BY_ID, isHolo, out, SETS } from '../src/engine/catalog';
 import { cancel, cantPlan, forWish, grant, plan, prizes, spare, today, turnout, type Plan, type Regular } from '../src/engine/community';
 import { CONFIG } from '../src/engine/config';
 import { guidePrice, newGame, step, type Game } from '../src/engine/game';
@@ -50,7 +50,7 @@ it('draws more people with notice, on weekends and after a break', () => {
 
 it('fills the shop on the day of a trade night, and brings cards and regulars', () => {
   let sellers = 0, met = 0, people = 0;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 100; i++) {
     const g = keeper(); g.rng += i * 1000;
     plan(g, 'trade', 5);
     until(g, 5 * 24 + 12);
@@ -65,9 +65,9 @@ it('fills the shop on the day of a trade night, and brings cards and regulars', 
     expect(g.shop!.club.held).toEqual([{ kind: 'trade', day: 5 }]);
     expect(g.shop!.club.plans).toEqual([]);
   }
-  expect(people / 20).toBeGreaterThan(6);
-  expect(sellers / 20).toBeGreaterThan(1);
-  expect(met / 20).toBeGreaterThan(0.4);
+  expect(people / 100).toBeGreaterThan(6);
+  expect(sellers / 100).toBeGreaterThan(1);
+  expect(met / 100).toBeGreaterThan(0.4);
 });
 
 it('takes entry fees and gives packs as prizes at a tournament', () => {
@@ -97,7 +97,7 @@ it('warns about missing prizes, and calls the tournament off without them', () =
 });
 
 it('allows a release party only while a set is new', () => {
-  const g = keeper(), day = SETS[3].from / 24;
+  const g = keeper(), set = SETS.find((s, i) => s.from > 0 && s.from - SETS[i - 1].from > 24 * 30)!, day = set.from / 24;
   g.hour = (day - 3) * 24;
   expect(cantPlan(g, 'party', day - 1)).not.toBeNull();
   expect(cantPlan(g, 'party', day)).toBeNull();
@@ -137,7 +137,7 @@ it('has regulars come by, ask for things they like, and stay within the limit', 
     for (const r of g.shop!.club.regulars) if (r.wish) {
       wishes.add(`${r.id} ${r.wish.product}`);
       const p = BY_ID.get(r.wish.product)!, t = r.taste;
-      expect('set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : p.rarity === 'holo').toBe(true);
+      expect('set' in t ? p.set === t.set : 'type' in t ? p.type === t.type : isHolo(p.rarity)).toBe(true);
       expect(out(g).sets.some(s => s.id === p.set)).toBe(true);
     }
   }

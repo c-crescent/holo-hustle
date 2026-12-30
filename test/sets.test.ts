@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import { BY_ID, nextSet, out, SETS } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
-import { buy, buyPacks, guidePrice, newGame, step, weekly, type Game } from '../src/engine/game';
+import { cardsIn, extrasIn } from '../src/engine/goals';
+import { buy, buyPacks, guidePrice, newGame, PACKS, step, weekly, type Game } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 import { endLease, order, setRepeat, setShelf, signLease } from '../src/engine/shop';
 
-const start = newGame(5), [fourth, fifth] = [SETS[3], SETS[4]];
+const start = newGame(5), of = (id: string) => SETS.find(s => s.id === id)!, fourth = of('base4'), fifth = of('base5');
 /** A rich, well-known player an hour before a set comes out. */
 function before(set: { from: number }, shop = false): Game {
   const g = structuredClone(start);
@@ -15,10 +16,10 @@ function before(set: { from: number }, shop = false): Game {
   return g;
 }
 
-it('starts with three sets, and nothing from the future', () => {
+it('starts with the sets of 1999 and 2022, and nothing from the future', () => {
   const g = structuredClone(start);
-  expect(out(g).sets.map(s => s.name)).toEqual(['Base Set', 'Jungle', 'Fossil']);
-  expect(nextSet(g)!.name).toBe('Base Set 2');
+  expect(out(g).sets.map(s => s.name)).toEqual(['Base Set', 'Brilliant Stars', 'Astral Radiance', 'Jungle', 'Pokémon GO', 'Lost Origin', 'Fossil']);
+  expect(nextSet(g)!.name).toBe('Silver Tempest');
   while (g.hour < 24 * 60) {
     step(g);
     for (const x of [...g.listings, ...g.auctions]) expect(out(g).sets.some(s => s.id === BY_ID.get(x.product)!.set)).toBe(true);
@@ -32,7 +33,7 @@ it('brings a new set to the shop, with prices that start high and settle', () =>
   step(g);
   expect(g.log.some(e => e.kind === 'set')).toBe(true);
   expect(g.store).toHaveProperty(fourth.id, CONFIG.reputation[4].packs);
-  expect(Object.keys(g.store)).toHaveLength(4);
+  expect(Object.keys(g.store)).toHaveLength(6);
   const cards = out(g).products.filter(p => p.set === fourth.id && p.rarity !== 'pack'), sum = () => cards.reduce((n, p) => n + guidePrice(g, p.id), 0), first = sum();
   expect(buyPacks(g, fourth.id, 1)).toBeNull();
   expect(restore(serialize(g))).toEqual(g);
@@ -42,12 +43,13 @@ it('brings a new set to the shop, with prices that start high and settle', () =>
   expect(g.listings.some(l => BY_ID.get(l.product)!.set === fourth.id)).toBe(true);
 });
 
-it('drops the oldest set once there are five, and sells it online for more and more', () => {
-  const g = before(fifth);
+it('drops the oldest set of the same line once there are four, and sells it online for more and more', () => {
+  const g = before(fourth);
   const usual = g.markets['base1-pack'].base;
-  expect(g.listings.some(l => BY_ID.get(l.product)!.rarity === 'pack')).toBe(false);
+  expect(g.listings.some(l => l.product === 'base1-pack')).toBe(false);
   step(g);
-  expect(Object.keys(g.store).sort()).toEqual(['base2', 'base3', 'base4', 'base5']);
+  expect(Object.keys(g.store).filter(id => of(id).line === 1999).sort()).toEqual(['base2', 'base3', 'base4']);
+  expect(Object.keys(g.store).filter(id => of(id).line === 2022)).toHaveLength(3);
   expect(buyPacks(g, 'base1', 1)).not.toBeNull();
   let online;
   for (let h = 0; h < 24 * 14; h++) { step(g); online ??= g.listings.find(l => l.product === 'base1-pack'); }
@@ -63,21 +65,21 @@ it('drops the oldest set once there are five, and sells it online for more and m
 });
 
 it('moves the weekly order and an empty shelf of the shop to the new set', () => {
-  const g = before(fifth, true), s = g.shop!;
+  const g = before(fourth, true), s = g.shop!;
   setRepeat(g, 'base1', 2); setRepeat(g, 'base2', 1);
   s.shelves = [{ set: 'base1', kind: 'pack', left: 0, percent: 130 }, { set: 'base2', kind: 'pack', left: 5, percent: 120 }];
   s.orders = []; s.back.base1 = s.loose.base1 = 0;
   step(g);
-  expect(s.repeat).toMatchObject({ base1: 0, base2: 1, base5: 2 });
+  expect(s.repeat).toMatchObject({ base1: 0, base2: 1, base4: 2 });
   expect(order(g, 'base1')).not.toBeNull();
-  expect(order(g, 'base5')).toBeNull();
+  expect(order(g, 'base4')).toBeNull();
   for (let h = 0; h < 24; h++) step(g);
-  expect(s.shelves[0]).toMatchObject({ set: 'base5', percent: 130 });
+  expect(s.shelves[0]).toMatchObject({ set: 'base4', percent: 130 });
   expect(setShelf(g, 1, 'base1', 'pack')).not.toBeNull();
 });
 
 it('keeps old stock on its shelf until it is sold, and hands it back at the end of the lease', () => {
-  const g = before(fifth, true), s = g.shop!;
+  const g = before(fourth, true), s = g.shop!;
   s.shelves = [{ set: 'base1', kind: 'pack', left: 60, percent: 300 }]; s.orders = [];
   for (let h = 0; h < 48; h++) step(g);
   expect(s.shelves[0].set).toBe('base1');
@@ -91,7 +93,7 @@ it('gives an older save the sets that came out in the meantime', () => {
   for (const id of Object.keys(old.markets)) if (BY_ID.get(id)!.set === 'base4') delete old.markets[id];
   old.store = { base1: 1, base2: 1, base3: 1 };
   const back = restore(JSON.stringify(old))!;
-  expect(back.store).toMatchObject({ base1: 1, base4: CONFIG.reputation[4].packs });
+  expect(back.store).toMatchObject({ base2: 1, base4: CONFIG.reputation[4].packs });
   expect(back.markets['base4-4'].guide).toBeGreaterThan(0);
   expect(back.markets['base4-4'].history.length).toBeGreaterThan(1);
   step(back); step(back);
@@ -99,13 +101,33 @@ it('gives an older save the sets that came out in the meantime', () => {
 });
 
 it('carries the shop’s weekly orders over several sets an older save missed', () => {
-  const g = before(SETS[7], true);
+  const g = before(of('neo1'), true);
   step(g);
   // As if the last three sets were added by an update: the save knows nothing about them.
-  const old = JSON.parse(serialize(g)), known = SETS.slice(0, 5);
+  const old = JSON.parse(serialize(g)), known = SETS.filter(s => s.line === 1999).slice(0, 5);
   for (const id of Object.keys(old.markets)) if (!known.some(o => o.id === BY_ID.get(id)!.set)) delete old.markets[id];
   old.shop.repeat = { base1: 0, base2: 1, base3: 2, base4: 3, base5: 1 };
   const back = restore(JSON.stringify(old))!;
-  expect(back.shop!.repeat).toMatchObject({ base2: 0, base3: 0, base4: 0, base5: 1, gym1: 1, gym2: 2, neo1: 3 });
-  expect(Object.keys(back.store).sort()).toEqual(['base5', 'gym1', 'gym2', 'neo1']);
+  expect(back.shop!.repeat).toMatchObject({ base3: 0, base4: 0, base5: 0, gym1: 2, gym2: 3, neo1: 1 });
+  expect(Object.keys(back.store).filter(id => of(id).line === 1999).sort()).toEqual(['gym1', 'gym2', 'neo1']);
+});
+
+it('brings each year of the recent sets together with one from 1999 on', () => {
+  const at = (id: string) => new Date(CONFIG.startDate + of(id).from * 3_600_000).toISOString().slice(0, 10);
+  expect([at('swsh12'), at('swsh12.5'), at('sv04'), at('base4')]).toEqual(['1999-11-11', '2000-01-20', '2000-11-03', '2000-02-24']);
+  expect([of('sv04').year, of('base4').year]).toEqual([2023, 2000]);
+});
+
+it('has better cards than holos in recent packs, and passes on the chance of those a set doesn’t have', () => {
+  expect(PACKS.swsh11.last.map(([r]) => r)).toEqual(['secret', 'ultra', 'illustration', 'double', 'holo', 'rare']);
+  expect(PACKS['swsh10.5'].last.map(([r]) => r)).toEqual(['secret', 'ultra', 'double', 'holo']);
+  expect(PACKS['swsh10.5'].last[2][1]).toBeCloseTo(0.26, 9);
+  expect(PACKS.sv01.last.map(([r]) => r)).toEqual(['secret', 'ultra', 'illustration', 'double', 'rare']);
+  expect(PACKS.base1.last[0]).toEqual(['holo', 1 / 3]);
+});
+
+it('counts a recent set as complete without its illustration, ultra and secret rares', () => {
+  expect(cardsIn('swsh11').some(p => ['illustration', 'ultra', 'secret'].includes(p.rarity))).toBe(false);
+  expect(cardsIn('swsh11').length + extrasIn('swsh11').length).toBe(247);
+  expect(extrasIn('swsh11').some(p => p.num === 'TG05')).toBe(true);
 });

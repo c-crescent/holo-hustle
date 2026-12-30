@@ -1,13 +1,13 @@
 // Milestones and set completion.
-import { out, PRODUCTS, SETS } from './catalog';
+import { isExtra, out, PRODUCTS, SETS } from './catalog';
 import { CONFIG as C } from './config';
 import { guidePrice, netWorth, note, type Game } from './game';
 import { lastDays, profit, total } from './shop';
 
-// Shining cards are extras. A set is complete without them, as their numbers past its end say (65 of 64).
-const inSet = Object.fromEntries(SETS.map(s => [s.id, PRODUCTS.filter(p => p.set === s.id && p.rarity !== 'pack' && p.rarity !== 'shining')]));
+// Shining cards and everything above a double rare are extras, as their numbers past the end of the set say (65 of 64).
+const inSet = Object.fromEntries(SETS.map(s => [s.id, PRODUCTS.filter(p => p.set === s.id && p.rarity !== 'pack' && !isExtra(p.rarity))]));
 export const cardsIn = (set: string) => inSet[set];
-export const shiningIn = (set: string) => PRODUCTS.filter(p => p.set === set && p.rarity === 'shining');
+export const extrasIn = (set: string) => PRODUCTS.filter(p => p.set === set && isExtra(p.rarity));
 
 /** Every card the player has at home right now. */
 export const owned = (g: Game) => new Set(g.items.filter(x => !x.exposed && x.copy === undefined && (x.arrives <= g.hour || x.grading)).map(x => x.product));
