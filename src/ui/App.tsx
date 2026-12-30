@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { myBids } from '../engine/auctions';
-import { BY_ID, nextSet, out, replaced, type Rarity } from '../engine/catalog';
+import { BY_ID, nextSets, out, replaced, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
 import { owned } from '../engine/goals';
@@ -203,7 +203,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
 }
 
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
-  const soon = nextSet(g), leaves = soon && replaced(soon);
+  const next = nextSets(g), soon = next[0], leaves = next.flatMap(s => replaced(s) ?? []), names = (sets: typeof next) => sets.map(s => s.name).join(' and ');
   const sets = out(g).stocked.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
@@ -218,7 +218,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{packCount(rank(g).now.packs)} of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {soon.name} comes out in {inDays(soon.from - g.hour)}{leaves && `, and ${leaves.name} leaves the shop then`}.</>}</span>
+    <p class="store-foot"><span class="muted">{packCount(rank(g).now.packs)} of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {names(next)} {next.length > 1 ? 'come' : 'comes'} out in {inDays(soon.from - g.hour)}{leaves.length > 0 && `, and ${names(leaves)} ${leaves.length > 1 ? 'leave' : 'leaves'} the shop then`}.</>}</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }

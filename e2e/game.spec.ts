@@ -6,7 +6,7 @@ const KEY = 'holo-hustle:save';
 const test = base.extend<{ errors: string[] }>({
   errors: [async ({ page, context }, use) => {
     const errors: string[] = [];
-    await context.route(/assets\.tcgdex\.net|images\.pokemontcg\.io/, r => r.abort());
+    await context.route(/assets\.tcgdex\.net|images\.pokemontcg\.io|tcgplayer-cdn\.tcgplayer\.com|images\.scrydex\.com/, r => r.abort());
     page.on('pageerror', e => errors.push(e.message));
     await use(errors);
     expect(errors).toEqual([]);

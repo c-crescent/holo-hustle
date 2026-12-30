@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { BY_ID, nextSet, out, SETS } from '../src/engine/catalog';
+import { BY_ID, nextSets, out, pool, SETS } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import { cardsIn, extrasIn } from '../src/engine/goals';
-import { buy, buyPacks, guidePrice, newGame, PACKS, step, weekly, type Game } from '../src/engine/game';
+import { buy, buyPacks, guidePrice, newGame, newMarket, openPack, PACKS, step, weekly, type Game, type Item } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 import { endLease, order, setRepeat, setShelf, signLease } from '../src/engine/shop';
 
@@ -19,7 +19,7 @@ function before(set: { from: number }, shop = false): Game {
 it('starts with the sets of 1999 and 2022, and nothing from the future', () => {
   const g = structuredClone(start);
   expect(out(g).sets.map(s => s.name)).toEqual(['Base Set', 'Brilliant Stars', 'Astral Radiance', 'Jungle', 'Pokémon GO', 'Lost Origin', 'Fossil']);
-  expect(nextSet(g)!.name).toBe('Silver Tempest');
+  expect(nextSets(g).map(s => s.name)).toEqual(['Silver Tempest']);
   while (g.hour < 24 * 60) {
     step(g);
     for (const x of [...g.listings, ...g.auctions]) expect(out(g).sets.some(s => s.id === BY_ID.get(x.product)!.set)).toBe(true);
@@ -124,6 +124,31 @@ it('has better cards than holos in recent packs, and passes on the chance of tho
   expect(PACKS['swsh10.5'].last[2][1]).toBeCloseTo(0.26, 9);
   expect(PACKS.sv01.last.map(([r]) => r)).toEqual(['secret', 'ultra', 'illustration', 'double', 'rare']);
   expect(PACKS.base1.last[0]).toEqual(['holo', 1 / 3]);
+});
+
+it('gives every pack of 30th Celebration a Pikachu, and hardly any the scarce Mew', () => {
+  expect(PACKS['30th']).toMatchObject({ common: 3, uncommon: 0, holo: 1 });
+  const at = { hour: of('me06').from };
+  expect(out(at).products.filter(p => p.scarce).map(p => p.name)).toEqual(['Mew', 'Mew', 'Mew']);
+  expect(pool(at, 'secret').some(p => p.scarce)).toBe(false);
+  const g = newGame(3);
+  g.hour = of('30th').from;
+  for (const p of out(g).products) g.markets[p.id] ??= newMarket(p.cents);
+  let mew = 0;
+  for (let i = 0; i < 20_000; i++) {
+    g.items = [{ id: g.nextId++, product: '30th-pack', condition: 1, cost: 400, arrives: 0 }];
+    const cards = openPack(g, g.items[0].id) as Item[];
+    if (i < 200) expect(BY_ID.get(cards[3].product)!.name).toBe('Pikachu');
+    if (BY_ID.get(cards[4].product)!.scarce) mew++;
+  }
+  expect(mew).toBeGreaterThan(0);
+  expect(mew).toBeLessThan(20);
+});
+
+it('names both sets when two come out on the same day', () => {
+  const g = { hour: of('sv10').from };
+  expect(nextSets(g).map(s => s.name)).toEqual(['Black Bolt', 'White Flare']);
+  expect(nextSets({ hour: of('me06').from })).toEqual([]);
 });
 
 it('counts a recent set as complete without its illustration, ultra and secret rares', () => {

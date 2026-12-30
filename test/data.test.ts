@@ -19,6 +19,7 @@ it.each(data.sets)('can open packs of $name', s => {
   const count = (r: string) => data.cards.filter(c => c.set === s.id && c.rarity === r).length;
   expect(count('common')).toBeGreaterThanOrEqual(PACKS[s.id].common);
   expect(count('uncommon')).toBeGreaterThanOrEqual(PACKS[s.id].uncommon);
+  expect(count('holo')).toBeGreaterThanOrEqual(PACKS[s.id].holo);
   expect(PACKS[s.id].last.some(([r]) => isHolo(r)), 'has a holo or better').toBe(true);
   expect(PACKS[s.id].last.reduce((sum, [, chance]) => sum + chance, 0)).toBeCloseTo(1, 9);
   expect(CONFIG.lines).toHaveProperty(`${'line' in s ? s.line : 1999}`);

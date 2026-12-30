@@ -10,7 +10,12 @@ import { readNews } from './news';
 import type { Offer } from './offers';
 import { newInShop, readShop } from './shop';
 
-export const serialize = (g: Game): string => JSON.stringify(g);
+/** Price histories fill most of a save. As text with only the steps from week to week, they take less than half the space: 500, 503, 499 becomes "dw+3-4". */
+export const pack = (history: number[]): string => history.map((c, i) => i ? (c < history[i - 1] ? '' : '+') + (c - history[i - 1]).toString(36) : c.toString(36)).join('');
+export const unpack = (text: string): number[] => { let c = 0; return (text.match(/[+-]?[0-9a-z]+/g) ?? []).map(step => c += parseInt(step, 36)); };
+
+export const serialize = (g: Game): string =>
+  JSON.stringify({ ...g, markets: Object.fromEntries(Object.entries(g.markets).map(([id, m]) => [id, { ...m, history: pack(m.history) }])) });
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -133,7 +138,8 @@ export function restore(text: string): Game | null {
 
 function readMarket(x: unknown): Market | null {
   if (!isObject(x) || !positive(x.base) || !isNumber(x.move) || !positive(x.guide)) return null;
-  if (!Array.isArray(x.history) || x.history.length < 2 || !x.history.every(positive)) return null;
+  const history = typeof x.history === 'string' ? unpack(x.history) : x.history;   // a list in saves from before 1.9
+  if (!Array.isArray(history) || history.length < 2 || !history.every(positive)) return null;
   const sales = Array.isArray(x.sales) ? x.sales.filter(e => Array.isArray(e) && isNumber(e[0]) && isNumber(e[1])) : [];
-  return { base: x.base, move: x.move, guide: x.guide, history: x.history.slice(-HISTORY_WEEKS), sales };
+  return { base: x.base, move: x.move, guide: x.guide, history: history.slice(-HISTORY_WEEKS), sales };
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { buy, myListings, newGame, sell, step, type Game } from '../src/engine/game';
-import { restore, serialize } from '../src/engine/save';
+import { pack, restore, serialize, unpack } from '../src/engine/save';
 
 /** A game with something in the inventory and something up for sale. */
 function played(): Game {
@@ -60,4 +60,13 @@ it('older saves lose the pack listings strangers used to post, and packs in the 
   const back = restore(JSON.stringify(old))!;
   expect(back.listings.filter(l => l.product === 'base3-pack').map(l => l.id)).toEqual([9002]);
   expect(back.items.find(x => x.id === 9004)!.arrives).toBe(back.hour);
+});
+
+it('packs price histories into short text and back, and still reads the lists of older saves', () => {
+  for (const history of [[500, 503, 499, 499], [1, 100_000, 2]]) expect(unpack(pack(history))).toEqual(history);
+  expect(pack([500, 503, 499])).toBe('dw+3-4');
+  const g = newGame(4), lists = JSON.stringify(g), back = restore(serialize(g))!;
+  expect(back.markets).toEqual(g.markets);
+  expect(restore(lists)!.markets).toEqual(g.markets);
+  expect(serialize(g).length).toBeLessThan(lists.length);
 });
