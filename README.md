@@ -9,6 +9,7 @@ You can buy, sell and trade on the simulated marketplace, follow new sets as the
 - A simulated marketplace with listings and offers in cash, cards or both
 - Three classic sets at the start, with ten more coming out while you play, up to September 2002
 - A market that moves differently in every game
+- News and rumours that make cards more or less wanted for a while
 - A goal of $1,000 in cash and cards, then a shop of your own and bigger goals
 
 The game runs entirely in the browser, with no accounts and no server.
@@ -24,6 +25,7 @@ npm test          # check the rules
 npm run balance   # let automated players show how hard the game is
 npm run packs     # show what opening packs earns
 npm run shop      # show what running a shop earns
+npm run news      # show whether following the news pays
 npm run fuzz      # play random moves and look for broken games
 npm run build     # make dist/index.html, one file that runs anywhere
 npm run test:browser  # play the built game in Chromium (first: npx playwright install chromium)

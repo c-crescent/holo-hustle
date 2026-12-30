@@ -2,6 +2,7 @@
 // and big tournaments elsewhere that make some cards more wanted for a while.
 import { LOVED, BY_ID, out, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
+import { busy } from './news';
 import { credit, guidePrice, level, note, stranger, type Game, type Item, type Refusal } from './game';
 import { sentBack } from './fakes';
 import { worth } from './grading';
@@ -159,7 +160,7 @@ export function pull(g: Game, p: Product): number {
 export function runCommunity(g: Game): void {
   if (g.hour % 24 === 0) {
     if (g.cup && today(g) > g.cup.day) delete g.cup;
-    if (!g.cup && happens(g, 24 / E.cupEvery)) {
+    if (!g.cup && !busy(g) && happens(g, 24 / E.cupEvery)) {
       g.cup = { name: pick(g, NAMES), type: pick(g, LOVED), day: today(g) + E.cupNotice };
       // They play on a Saturday.
       g.cup.day += (12 - weekday(g.cup.day)) % 7;

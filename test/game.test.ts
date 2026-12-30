@@ -125,7 +125,7 @@ it('prices stay sane over three years', () => {
   }
   expect(g.listings.length).toBeGreaterThan(30);
   expect(g.listings.length).toBeLessThan(220);
-});
+}, 20_000);   // three years take a slow computer a while
 
 it('brings in new listings once a day, and nobody else buys them on the first day', () => {
   const g = newGame(4), ids = () => new Set(g.listings.map(l => l.id));

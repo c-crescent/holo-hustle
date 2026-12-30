@@ -1,4 +1,4 @@
-/** Shows what the player's own shop earns under different play styles. Usage: npm run shop */
+/** Shows what the player's own shop earns under different play styles. Usage: npm run shop [-- style ['no news']] */
 import { BY_ID } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import { grant, plan, today, type EventKind } from '../src/engine/community';
@@ -78,6 +78,7 @@ function act(g: Game, s: Style): void {
 }
 
 const RUNS = 24, WEEKS = [8, 26];
+if (process.argv[3] === 'no news') CONFIG.news.from = Infinity;
 const usd = (cents: number) => `$${(cents / 100).toFixed(0)}`;
 for (const s of STYLES.filter(x => x.name.includes(process.argv[2] ?? ''))) {
   const gain: number[][] = WEEKS.map(() => []), total = { visitors: 0, buyers: 0, dear: 0, empty: 0 };

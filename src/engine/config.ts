@@ -248,6 +248,31 @@ export const CONFIG = {
   },
 
   /**
+   * News. `share` is how many of the stories are of that kind, and `size` how far prices go up at most. Bad news
+   * takes them down as far as it takes to undo that, so prices stay level over time.
+   */
+  news: {
+    kinds: {
+      pokemon: { share: 0.4, size: 0.63 },
+      set: { share: 0.3, size: 0.18 },
+      type: { share: 0.2, size: 0.18 },
+      all: { share: 0.1, size: 0.085 },
+    },
+    /** Days between stories on average, while there is room for one. No more than `most` move prices at a time, big tournaments included. */
+    every: 7, most: 2,
+    /** The day of the first story, and the hour they come out. */
+    from: 6, hour: 7,
+    /** Days until prices have moved all the way, until they start to come back, and until it's over. */
+    days: [4, 8, 14] as [number, number, number],
+    /** How many are rumours, how many of those are true, and after how many days that shows. */
+    rumours: 0.4, trueRumours: 0.65, shows: 3,
+    /** Extra listings a day for each new story, and how many times as many customers ask for a set with good news. */
+    listings: 3, customers: 2,
+    /** How many stories the game remembers. */
+    kept: 12,
+  },
+
+  /**
    * People who work in the shop. `percent` and `most` are the limits they start with: a price against the market
    * price, and the biggest deal they settle alone. The other numbers are what they add while they work.
    */

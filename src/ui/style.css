@@ -25,7 +25,8 @@ nav b{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
 .legal{padding:0 12px 2px;color:var(--soft);font-size:13px}
 
 main{position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--panel)}
-.top{padding:14px 24px 12px}
+.top{display:flex;gap:10px;align-items:center;padding:14px 24px 12px}.top .search{flex:1}.top .fresh{flex:none;height:48px;border-radius:24px}.top .fresh[aria-pressed=true]{background:var(--hover);color:var(--ink)}
+.news ul{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none}.news li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border-radius:12px;background:var(--raised)}.news li>div{display:grid;gap:4px}.news h3{margin:0;font-size:17px}.news li p{margin:0}.news li .chip{flex:none;background:var(--hover)}.news [data-old]{background:none;box-shadow:inset 0 0 0 1px var(--line)}.news [data-old] h3{color:var(--soft)}.topic{order:-1}.tag{margin-right:8px;padding:2px 8px;border-radius:10px;background:var(--hover);font-size:13px}.in-news{display:flex;gap:6px;font-size:14px;line-height:1.3}.in-news .icon{flex:none;width:18px;height:18px}
 .search{display:flex;align-items:center;gap:12px;max-width:520px;height:48px;padding:0 18px;border-radius:24px;background:var(--hover);color:var(--soft)}
 .search:focus-within{outline:2px solid var(--act)}.search input{flex:1;height:100%;border:0;outline:0;background:none;color:var(--ink);font-size:16px}
 .search input::placeholder{color:var(--soft)}
@@ -234,4 +235,4 @@ input[type=file]{max-width:100%}::file-selector-button{height:44px;margin-right:
 }
 @media(prefers-reduced-motion:reduce){.toast,.fresh{transition:none}.reveal-card,.reveal-card::after{animation:none!important}}
 @media(max-width:359px){.seg.parts button{padding:0 1px;font-size:11px;letter-spacing:-.03em}.parts b{min-width:13px;padding:0 3px;font-size:10px;line-height:14px;margin-left:-4px;top:-8px}nav button{font-size:10px;letter-spacing:-.01em}.deal .buttons{gap:6px}.deal .buttons button{padding:0 10px}.purse p{font-size:14px}.purse small{display:none}.rates button{min-width:27px}.player{column-gap:4px}.play{width:40px;height:40px}}
-@media(max-width:599px){.staff li>div{display:contents}.staff li>div>:not(.person){grid-column:1/-1}.staff .person{display:grid}.staff li>.chip{grid-area:1/3}.staff li{align-items:center;gap:10px 14px}}
+@media(max-width:599px){.news li{display:grid;justify-items:start;gap:10px}.staff li>div{display:contents}.staff li>div>:not(.person){grid-column:1/-1}.staff .person{display:grid}.staff li>.chip{grid-area:1/3}.staff li{align-items:center;gap:10px 14px}}

@@ -44,7 +44,7 @@ it('brings a new set to the shop, with prices that start high and settle', () =>
 
 it('drops the oldest set once there are five, and sells it online for more and more', () => {
   const g = before(fifth);
-  const price = guidePrice(g, 'base1-pack');
+  const usual = g.markets['base1-pack'].base;
   expect(g.listings.some(l => BY_ID.get(l.product)!.rarity === 'pack')).toBe(false);
   step(g);
   expect(Object.keys(g.store).sort()).toEqual(['base2', 'base3', 'base4', 'base5']);
@@ -58,7 +58,7 @@ it('drops the oldest set once there are five, and sells it online for more and m
   expect(g.items.at(-1)!.arrives).toBeGreaterThan(g.hour);
   expect(restore(serialize(g))).toEqual(g);
   for (let h = 0; h < 24 * 365; h++) step(g);
-  expect(guidePrice(g, 'base1-pack')).toBeGreaterThan(price * 1.1);
+  expect(g.markets['base1-pack'].base).toBeGreaterThan(usual * 1.1);
   expect(g.store).toEqual(weekly(g));
 });
 

@@ -1,3 +1,4 @@
+import { inDemand, newsPull, newsPulls, runNews, type Story } from './news';
 import { debt, runBank, type Loan } from './bank';
 import { checkGoals } from './goals';
 import { banned, BANNED, isOver, runShady, type Shady } from './copies';
@@ -54,7 +55,7 @@ export interface Listing extends Traits {
   staff?: true;
 }
 
-export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'shady' | 'event' | 'regular' | 'cup' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
+export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'shady' | 'event' | 'regular' | 'cup' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone' | 'news'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
 
 export interface Game extends HasRng {
   version: 1;
@@ -77,6 +78,8 @@ export interface Game extends HasRng {
   loan?: Loan;
   /** The next big tournament elsewhere. */
   cup?: Cup;
+  /** Stories in the news, newest first. */
+  news?: Story[];
   shady?: Shady;
   /** When bills first went unpaid. Gone once everything is paid. */
   lateSince?: number;
@@ -196,6 +199,7 @@ export function step(g: Game): void {
   runShop(g);
   runCommunity(g);
   runStaff(g);
+  runNews(g);
   runBank(g);
   strangers(g);
   if (g.hour % 24 === 0) {
@@ -241,7 +245,7 @@ function release(g: Game, s: CardSet): void {
 }
 
 function movePrices(g: Game, weekEnds: boolean): void {
-  const { products, retired } = out(g);
+  const { products, retired } = out(g), news = newsPulls(g);
   for (const p of products) {
     const m = g.markets[p.id];
     m.base *= Math.exp(Math.log(1 + C.growthPerYear[p.rarity]) / 365 + (C.growthSpread / Math.sqrt(365)) * normal(g));
@@ -249,7 +253,7 @@ function movePrices(g: Game, weekEnds: boolean): void {
       if (retired.some(s => s.id === p.set)) m.base *= (1 + C.retiredPerYear) ** (1 / 365);
       else m.base += (packPrice(g, p.set) - m.base) * C.packPricePull;
     }
-    m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g) + pull(g, p);
+    m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g) + pull(g, p) + (news.length ? newsPull(news, p) : 0);
     if (rand(g) < C.spikesPerDay)
       m.move += between(g, C.spikeSize[0], C.spikeSize[1]) * (rand(g) < C.spikeUpShare ? 1 : -1);
     m.guide += (truePrice(m) - m.guide) / C.guideLagDays;
@@ -296,6 +300,7 @@ function trade(g: Game): void {
 
   if (((g.hour % 24) + 24) % 24 === C.arrivalHour)
     for (let n = Math.round(C.arrivalsPerDay * between(g, 0.8, 1.2)); n > 0; n--) g.listings.push(sellerListing(g));
+  if (((g.hour % 24) + 24) % 24 === C.arrivalHour) for (const id of inDemand(g)) g.listings.push(sellerListing(g, id));
   if (((g.hour % 24) + 24) % 24 === C.arrivalHour) for (const s of out(g).retired) if (rand(g) < C.retiredListings) g.listings.push(sellerListing(g, `${s.id}-pack`));
 }
 
