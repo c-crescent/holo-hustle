@@ -15,6 +15,7 @@ import type { Selection } from './Detail';
 import { Events } from './Events';
 import { Floor } from './Floor';
 import { clock, day, inDays, money, parseMoney, timeLeft } from './format';
+import { Staff } from './Staff';
 import { act } from './store';
 import { Heading } from './Tile';
 import { useKept } from './view';
@@ -114,7 +115,7 @@ function Notice({ g, s, onPart, onShelf }: { g: Game; s: TheShop; onPart: (p: Pa
 function Results({ s }: { s: TheShop }) {
   if (!s.days.length) return <p class="empty">Results appear here after your first full day.</p>;
   const now = total(lastDays(s, 7)), before = s.days.length > 7 ? total(lastDays(s, 7, 7)) : null;
-  const rows: [string, (t: Tally) => number][] = [['Sales', t => t.sales], ['What that stock cost you', t => -t.goods], ['Lights and heating', t => -t.costs], ['Rent', t => -t.rent], ['Advertising', t => -t.ads]];
+  const rows: [string, (t: Tally) => number][] = [['Sales', t => t.sales], ['What that stock cost you', t => -t.goods], ['Lights and heating', t => -t.costs], ['Rent', t => -t.rent], ['Advertising', t => -t.ads], ['Wages', t => -t.wages]];
   const left = now.dear + now.empty, most = Math.max(1, ...s.days.map(d => d.sales));
   const why = !now.visitors ? 'Nobody came in. Full shelves and longer hours bring people.'
     : now.empty > now.dear && now.empty > now.visitors * 0.15 ? `${now.empty} of ${now.visitors} people found nothing they wanted on the shelves. More boxes would help.`
@@ -125,7 +126,7 @@ function Results({ s }: { s: TheShop }) {
   return <div class="results">
     <section><h3>Profit and loss</h3><table class="sums">
       <thead><tr><td /><th scope="col">Last {s.days.length < 7 ? plural(s.days.length, 'day') : '7 days'}</th>{before && <th scope="col">Before that</th>}</tr></thead>
-      <tbody>{rows.filter(([label]) => label !== 'Advertising' || now.ads || before?.ads).map(([label, f]) => <tr key={label}><th scope="row">{label}</th><td>{money(f(now))}</td>{before && <td>{money(f(before))}</td>}</tr>)}</tbody>
+      <tbody>{rows.filter(([label]) => (label !== 'Advertising' || now.ads || before?.ads) && (label !== 'Wages' || now.wages || before?.wages)).map(([label, f]) => <tr key={label}><th scope="row">{label}</th><td>{money(f(now))}</td>{before && <td>{money(f(before))}</td>}</tr>)}</tbody>
       <tfoot><tr><th scope="row">{profit(now) < 0 ? 'Loss' : 'Profit'}</th><td class={profit(now) > 0 ? 'up' : ''}>{money(Math.abs(profit(now)))}</td>{before && <td>{money(profit(before))}</td>}</tr></tfoot>
     </table><p class="muted">{why}</p></section>
     <section><h3>What sold</h3>{items.length ? <table class="sums">
@@ -220,6 +221,7 @@ function Lease({ g, s }: { g: Game; s: TheShop }) {
   const [asking, setAsking] = useState(false);
   const hours = (label: string, value: number, all: number[], pick: (h: number) => void) => <select aria-label={label} value={value} onChange={e => pick(Number(e.currentTarget.value))}>{all.map(h => <option key={h} value={h}>{clock(h)}</option>)}</select>;
   return <div class="settings">
+    <Staff g={g} s={s} />
     <section><h3>Opening hours</h3>
       <p class="auto">From {hours('Opens at', s.opens, S.openFrom, h => act(setHours(g, h, s.closes)))} to {hours('Closes at', s.closes, S.openTo, h => act(setHours(g, s.opens, h)))}</p>
       <p>Each hour costs {money(S.hourCost)}. Afternoons and weekends are the busiest.</p></section>

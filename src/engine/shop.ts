@@ -6,6 +6,7 @@ import { eventCrowd, forWish, newClub, planned, prizes, readClub, spare, today, 
 import { caught } from './fakes';
 import { asset, credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
 import { newCounter, sellSingle, runCounter, type Counter } from './singles';
+import { bonus, readStaff, type Staff } from './staff';
 import { between, normal, pick, rand } from './rng';
 
 export type Kind = 'pack' | 'box';
@@ -17,7 +18,7 @@ export type Outcome = 'bought' | 'dear' | 'empty' | 'asked';
 /** Someone who came in lately. The screen uses these to show people in the shop. */
 export interface Visit { id: number; hour: number; shelf: number; outcome: Outcome; cents: number }
 /** One day in the shop. `goods` is what the things that sold had cost, and `by` counts them for each product. */
-export interface Tally { visitors: number; buyers: number; dear: number; empty: number; sales: number; costs: number; goods: number; rent: number; ads: number; by: Record<string, { sold: number; dear: number }> }
+export interface Tally { visitors: number; buyers: number; dear: number; empty: number; sales: number; costs: number; goods: number; rent: number; ads: number; wages: number; by: Record<string, { sold: number; dear: number }> }
 
 export interface Shop {
   rentDue: number;
@@ -39,6 +40,7 @@ export interface Shop {
   counter: Counter;
   club: Club;
   visits: Visit[];
+  staff: Staff;
   /** The campaign that is running. */
   ad?: { kind: AdKind; ends: number };
   today: Tally;
@@ -48,14 +50,14 @@ export interface Shop {
 
 const S = C.shop;
 export const PER_BOX = S.packsPerBox;
-export const emptyTally = (): Tally => ({ visitors: 0, buyers: 0, dear: 0, empty: 0, sales: 0, costs: 0, goods: 0, rent: 0, ads: 0, by: {} });
-export const profit = (t: Tally) => t.sales - t.goods - t.costs - t.rent - t.ads;
+export const emptyTally = (): Tally => ({ visitors: 0, buyers: 0, dear: 0, empty: 0, sales: 0, costs: 0, goods: 0, rent: 0, ads: 0, wages: 0, by: {} });
+export const profit = (t: Tally) => t.sales - t.goods - t.costs - t.rent - t.ads - t.wages;
 const DAYS_KEPT = 14;
 /** Several days added up. */
 export function total(days: Tally[]): Tally {
   const all = emptyTally();
   for (const d of days) {
-    for (const k of ['visitors', 'buyers', 'dear', 'empty', 'sales', 'costs', 'goods', 'rent', 'ads'] as const) all[k] += d[k];
+    for (const k of ['visitors', 'buyers', 'dear', 'empty', 'sales', 'costs', 'goods', 'rent', 'ads', 'wages'] as const) all[k] += d[k];
     for (const [key, n] of Object.entries(d.by)) { const x = product(all, key); x.sold += n.sold; x.dear += n.dear; }
   }
   return all;
@@ -134,7 +136,7 @@ export function signLease(g: Game): Refusal {
   g.shop = {
     rentDue: g.hour + 168, owes: 0, opens: 10, closes: 19, back: perSet(0), loose: perSet(0), taken: 0, orders: [], supply: boxes(g), repeat: perSet(0),
     shelves: out(g).stocked.slice(-S.shelves).map(s => ({ set: s.id, kind: 'pack', left: 0, percent: S.percent })),
-    asks: [], counter: newCounter(), club: newClub(), visits: [], today: emptyTally(), days: [],
+    asks: [], counter: newCounter(), club: newClub(), staff: {}, visits: [], today: emptyTally(), days: [],
   };
   note(g, 'shop', 'Signed the lease on your shop', -(S.deposit + S.rent));
   return null;
@@ -300,7 +302,7 @@ export const crowd = (g: Game) => ((S.byHour[hourOf(g.hour) - 9] ?? 0) / 9) * S.
 /** How many people walk by and come in, at this hour of the week. */
 export function traffic(g: Game, s: Shop): number {
   const day = Math.floor(g.hour / 24) % 7, variety = new Set(s.shelves.filter(x => x.left > 0).map(x => `${x.set} ${x.kind}`)).size;
-  return S.customers * (S.byHour[hourOf(g.hour) - 9] ?? 0) * S.byDay[day] * (S.variety[0] + S.variety[1] * variety) * (ad(g)?.crowd ?? 1) * eventCrowd(g);
+  return S.customers * (S.byHour[hourOf(g.hour) - 9] ?? 0) * S.byDay[day] * (S.variety[0] + S.variety[1] * variety) * (ad(g)?.crowd ?? 1) * eventCrowd(g) * bonus(g, 'clerk', C.staff.customers, 1);
 }
 
 /** One hour in the shop. */
@@ -465,7 +467,7 @@ export function readShop(x: unknown, hour: number): Shop | undefined {
     back: counts(x.back, 0), loose: counts(x.loose, 0), taken: whole(x.taken) ? x.taken : 0, supply: counts(x.supply, 0), repeat: counts(x.repeat, 0),
     orders: list(x.orders).filter((o): o is Shop['orders'][number] => isObject(o) && known(o.set) && whole(o.arrives)),
     asks: list(x.asks).filter((a): a is Ask => isObject(a) && known(a.set) && [a.id, a.cash, a.limit, a.patience, a.ends].every(whole) && typeof a.from === 'string' && typeof a.said === 'string'),
-    counter: readCounter(x.counter), club: readClub(x.club),
+    counter: readCounter(x.counter), club: readClub(x.club), staff: readStaff(x.staff),
     visits: list(x.visits).filter((v): v is Visit => isObject(v) && [v.id, v.hour, v.shelf, v.cents].every(whole) && typeof v.outcome === 'string'),
     ...(isObject(x.ad) && AD_KINDS.includes(x.ad.kind) && whole(x.ad.ends) && { ad: { kind: x.ad.kind, ends: x.ad.ends } }),
     today: tally(x.today) ?? emptyTally(), days: list(x.days).map(tally).filter(d => d !== null).slice(-DAYS_KEPT),

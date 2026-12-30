@@ -969,3 +969,24 @@ test('cards in the collection have their own tab and no way to be sold', async (
   await expect(page.getByText('It’s out of your collection.')).toBeVisible();
   await expect(page.getByLabel('Your price')).toBeVisible();
 });
+
+test('hire someone for the shop, set their limits, and let them go', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const g = JSON.parse(await stored(page));
+  g.sold = 200_000; g.cash = 200_000;
+  await openWith(page, JSON.stringify(g));
+  await tab(page, 'Shop').click();
+  await page.getByRole('button', { name: /^Sign the lease/ }).click();
+  await page.getByRole('group', { name: 'Parts of your shop' }).getByRole('button', { name: 'Manage' }).click();
+  const seller = page.getByRole('listitem', { name: 'Theo, seller' });
+  await expect(page.getByRole('listitem', { name: /clerk|buyer|event host|seller/ })).toHaveCount(4);
+  await seller.getByRole('button', { name: 'Hire' }).click();
+  await expect(seller).toContainText('Paid for 7 days more');
+  await seller.getByLabel('Asks at least').selectOption('80');
+  await page.reload();
+  await tab(page, 'Shop').click();
+  await expect(seller.getByLabel('Asks at least')).toHaveValue('80');
+  await seller.getByRole('button', { name: 'Let go' }).click();
+  await expect(seller.getByRole('button', { name: 'Hire' })).toBeVisible();
+});

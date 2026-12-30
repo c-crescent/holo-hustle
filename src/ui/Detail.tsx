@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
 import {
-  bulkPrice, buy, collect, expectedDays, fee, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
+  bulkPrice, buy, collect, expectedDays, fee, feeRate, isMine, reprice, sell, sellBulk, spares, takeDown, type Game, type Item, type Listing,
 } from '../engine/game';
 import { Mark, PACK, TYPE } from './Art';
 import { Chart } from './Chart';
@@ -123,7 +123,7 @@ function PriceForm({ g, x, start, label, cost, onSubmit }:
         <button class="primary" disabled={cents === null}>{label}</button>
       </div>
       <p class="muted">{cents === null ? 'Enter a price such as 4.50.' : <>
-        You keep {money(cents - fee(cents))} after the 10% fee, {cents - fee(cents) >= cost ? 'a profit' : 'a loss'} of {money(Math.abs(cents - fee(cents) - cost))}.{' '}
+        You keep {money(cents - fee(g, cents))} after the {Math.round(feeRate(g) * 100)}% fee, {cents - fee(g, cents) >= cost ? 'a profit' : 'a loss'} of {money(Math.abs(cents - fee(g, cents) - cost))}.{' '}
         {days > 45 ? 'It may never sell at this price.' : `At the market price shown, it should sell in about ${inDays(days * 24)}.`}
       </>}</p>
     </form>

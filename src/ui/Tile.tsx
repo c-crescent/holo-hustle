@@ -23,7 +23,7 @@ export function Guide({ g, x, small = false }: { g: Game; x: Priced; small?: boo
 /** How a price compares with the guide. Green means it would still pay after the fee if sold on at the guide price. */
 export function Compare({ g, x, cents, long = false }: { g: Game; x: Priced; cents: number; long?: boolean }) {
   const guide = worth(g, x), off = Math.round((1 - cents / guide) * 100);
-  return <span class={`compare ${cents < guide - fee(guide) ? 'up' : ''}`}>{off === 0 ? 'At market' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'}${long ? ' market' : ''}`}</span>;
+  return <span class={`compare ${cents < guide - fee(g, guide) ? 'up' : ''}`}>{off === 0 ? 'At market' : `${Math.abs(off)}% ${off > 0 ? 'below' : 'above'}${long ? ' market' : ''}`}</span>;
 }
 
 /** Brings in what is new. It lights up when there is something. */

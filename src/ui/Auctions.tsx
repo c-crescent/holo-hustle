@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { bid, canAuction, cancelAuction, held, leading, myBids, nextBid, startAuction, type Auction } from '../engine/auctions';
 import { BY_ID } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import { fee, type Game, type Item } from '../engine/game';
+import { fee, feeRate, type Game, type Item } from '../engine/game';
 import { worth } from '../engine/grading';
 import type { Selection } from './Detail';
 import { inDays, money, parseMoney, timeLeft } from './format';
@@ -88,7 +88,7 @@ export function MyAuction({ g, a, onSelect }: { g: Game; a: Auction; onSelect: (
   if (g.hour >= a.ends) return <div class="action"><p><b>{a.bids ? `It sold for ${money(a.price)}.` : 'Nobody bid, so it’s back in your inventory.'}</b></p></div>;
   return <div class="action">
     <p class="guide now"><span>{a.bids ? 'Current bid' : 'Starting price'}</span><b>{money(a.price || a.start)}</b></p>
-    <p class="muted">{a.bids ? `${bids(a)}. ${a.leader} is winning. You keep ${money(a.price - fee(a.price))} after the fee.` : 'Nobody has bid yet.'} Ends in {timeLeft(a.ends - g.hour)}. Many people wait for the last hours.</p>
+    <p class="muted">{a.bids ? `${bids(a)}. ${a.leader} is winning. You keep ${money(a.price - fee(g, a.price))} after the fee.` : 'Nobody has bid yet.'} Ends in {timeLeft(a.ends - g.hour)}. Many people wait for the last hours.</p>
     {!a.bids && <button class="secondary" onClick={() => {
       if (act(cancelAuction(g, a.id), 'Back in your inventory.')) onSelect({ kind: 'item', id: a.item!.id, product: a.product });
     }}>Cancel the auction</button>}
@@ -125,6 +125,6 @@ function AuctionForm({ g, item, onSelect }: { g: Game; item: Item; onSelect: (s:
     <label class="auto">Runs for <select id="days" value={days} onChange={e => setDays(e.currentTarget.value)}>
       {CONFIG.auctions.lengths.map(d => <option key={d} value={d}>{inDays(d * 24)}</option>)}</select></label>
     <p class="muted">{cents === null ? 'Enter a price such as 4.50.' : cents > worth(g, item) * 0.8
-      ? 'A start this high scares people off, and it may not sell.' : 'A low start and a longer auction draw more bidders. It sells to the highest one, whatever they bid.'} The fee is 10%.</p>
+      ? 'A start this high scares people off, and it may not sell.' : 'A low start and a longer auction draw more bidders. It sells to the highest one, whatever they bid.'} The fee is {Math.round(feeRate(g) * 100)}%.</p>
   </form>;
 }

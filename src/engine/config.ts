@@ -247,6 +247,27 @@ export const CONFIG = {
     cupEvery: 30, cupNotice: 14, cupBuild: 12, cupPull: 0.022,
   },
 
+  /**
+   * People who work in the shop. `percent` and `most` are the limits they start with: a price against the market
+   * price, and the biggest deal they settle alone. The other numbers are what they add while they work.
+   */
+  staff: {
+    /** Nobody is paid, and nothing is bought, if it would leave the player with less than this. */
+    reserve: 30_000,
+    /** Days ahead the host plans, days before the seller lowers a price, and what is left of it then. */
+    notice: 5, staleDays: 10, cut: 0.92,
+    people: {
+      clerk: { name: 'Robin', title: 'Clerk', wage: 2_000, percent: 95, most: 20_000 },
+      buyer: { name: 'Marty', title: 'Buyer', wage: 1_000, percent: 70, most: 6_000 },
+      host: { name: 'June', title: 'Event host', wage: 1_000, percent: 100, most: 10_000 },
+      seller: { name: 'Theo', title: 'Seller', wage: 1_000, percent: 90, most: 3_000 },
+    },
+    customers: 1.25,
+    singles: 2, collections: 3,
+    turnout: 1.5, crowd: 1.4, meets: 2,
+    slots: 5, feeRate: 0.05, bulkRate: 1,
+  },
+
   /** Loans, in cents. Limits are by reputation level. */
   loans: {
     limits: [0, 0, 0, 40_000, 100_000], smallest: 5_000, weeks: 8,

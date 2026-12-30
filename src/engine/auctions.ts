@@ -121,7 +121,7 @@ function close(g: Game, a: Auction): void {
       note(g, 'returned', `Nobody bid on ${name}, so it’s back in your inventory`, 0);
       return;
     }
-    const earned = a.price - fee(a.price);
+    const earned = a.price - fee(g, a.price);
     g.cash += earned;
     note(g, 'sold', `Sold ${name} at auction`, earned);
     credit(g, a.price);
