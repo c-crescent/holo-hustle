@@ -28,9 +28,9 @@ export function parseMoney(text: string): number | null {
 export const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', holo: 'Holo rare', shining: 'Shining', double: 'Double rare', illustration: 'Illustration rare', ultra: 'Ultra rare', secret: 'Secret rare', pack: 'Sealed pack' };
 /** What a pack of a set holds, in words. */
 export function inside(set: string): string {
-  const { common, uncommon, last } = PACKS[set], better = last.filter(([r]) => r !== 'rare'), one = (chance: number) => `1 pack in ${Math.max(2, Math.round(1 / chance))}`;
+  const { common, uncommon, holo, last } = PACKS[set], better = last.filter(([r]) => r !== 'rare'), one = (chance: number) => `1 pack in ${Math.max(2, Math.round(1 / chance))}`;
   const all = better.reduce((sum, [, chance]) => sum + chance, 0), [top, chance] = better[0], what = better.length > 1 ? 'a holo or better' : 'a holo';
-  return `${common + uncommon + 1} cards: ${common} common, ${uncommon} uncommon and 1 rare. ${all > 0.99 ? `The last one is always ${what}` : `About ${one(all)} has ${what}`}${better.length > 1 ? `, and about ${one(chance)} has a ${RARITY[top].toLowerCase()} card` : ''}.`;
+  return `${common + uncommon + holo + 1} cards: ${common} common, ${holo ? `${holo} holo` : `${uncommon} uncommon`} and 1 rare. ${all > 0.99 ? `The last one is always ${what}` : `About ${one(all)} has ${what}`}${better.length > 1 ? `, and about ${one(chance)} has a ${RARITY[top].toLowerCase()} card` : ''}.`;
 }
 
 export const packCount = (n: number, kind = '') => `${n} ${kind}pack${n === 1 ? '' : 's'}`;

@@ -27,8 +27,8 @@ export function Reveal({ g, packs, paid, onOpen, onClose }:
     return () => removeEventListener('keydown', onKey);
   }, [done, onClose]);
 
-  // For several packs, show the rare from each, best first.
-  const best = many ? packs.map(p => BY_ID.get(p[p.length - 1].product)!).sort((a, b) => guidePrice(g, b.id) - guidePrice(g, a.id)) : products;
+  // For several packs, show everything rare or better, best first.
+  const best = many ? products.filter(p => p.rarity !== 'common' && p.rarity !== 'uncommon').sort((a, b) => guidePrice(g, b.id) - guidePrice(g, a.id)) : products;
   if (done) return (
     <div class="veil"><div class="reveal" role="dialog" aria-modal="true" aria-label="Pack opened">
       <h2>{many ? `Your ${packs.length} packs are` : 'Your pack is'} worth {money(worth)}</h2>

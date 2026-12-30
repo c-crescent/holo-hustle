@@ -1,5 +1,8 @@
 import type { Rarity } from './catalog';
 
+/** What a pack holds: so many of each, and the chances for its last card, rarest first. */
+export interface Pack { common: number; uncommon: number; holo?: number; best: [Rarity, number][] }
+
 /** Every number that shapes the balance lives here. Money is in cents, time in in-game hours. */
 export const CONFIG = {
   startCash: 10_000,
@@ -20,11 +23,23 @@ export const CONFIG = {
    * starts in, so 2023 comes together with 2000. `pack` is what a pack holds: the last card has these chances, rarest
    * first, and is a plain rare otherwise. What a set doesn't have goes to the next in the list.
    * The chances from 2022 on follow counts of about 1,200 opened packs, rounded so that one list fits every set.
+   * `packs` has the sets whose packs are clearly different, also by counts of opened packs. `holo` cards are in every pack.
    */
   lines: {
     1999: { pack: { common: 7, uncommon: 3, best: [['shining', 1 / 72], ['holo', 1 / 3 - 1 / 72]] } },
     2022: { pack: { common: 5, uncommon: 4, best: [['secret', 0.035], ['ultra', 0.055], ['illustration', 0.08], ['double', 0.18], ['holo', 0.2]] } },
-  } as Record<number, { pack: { common: number; uncommon: number; best: [Rarity, number][] } }>,
+  } as Record<number, { pack: Pack }>,
+  packs: {
+    // Every fourth pack has a shiny Pokémon, which counts as an illustration rare here.
+    'sv04.5': { common: 5, uncommon: 4, best: [['secret', 0.022], ['ultra', 0.165], ['illustration', 0.33], ['double', 0.13]] },
+    'sv08.5': { common: 5, uncommon: 4, best: [['secret', 0.028], ['ultra', 0.077], ['double', 0.23]] },
+    ...Object.fromEntries(['sv10.5b', 'sv10.5w'].map(id => [id, { common: 5, uncommon: 4, best: [['secret', 0.015], ['ultra', 0.065], ['illustration', 0.167], ['double', 0.2]] }])),
+    ...Object.fromEntries(['me01', 'me02', 'me02.5', 'me03', 'me04', 'me05', 'me06'].map(id => [id, { common: 5, uncommon: 4, best: [['secret', 0.013], ['ultra', 0.083], ['illustration', 0.111], ['double', 0.2]] }])),
+    // Small packs without uncommons. Each has one of 30 Pikachu, and every tenth a card of the Classic Collection.
+    '30th': { common: 3, uncommon: 0, holo: 1, best: [['secret', 0.058], ['illustration', 0.3], ['double', 0.25]] },
+  } as Record<string, Pack>,
+  /** How often a secret rare from a pack is one of the scarce ones, in sets that have them: about 1 pack in 3,200. */
+  scarce: 0.0054,
   /** A soft start: if none of the first packs held a holo or better, the last of them always does. */
   protectedPacks: 3,
   /** Added to the data's starting price, so an ordinary pack is still worth about what it cost. */
@@ -59,7 +74,7 @@ export const CONFIG = {
   /** How far above its usual level a new set starts, as a log ratio, for its cards and for its packs. It fades within weeks. */
   launch: { card: 0.2, pack: 0.12 },
   /** What sealed packs of a set gain each year once shops no longer have it, and how often somebody lists one, per day and set. */
-  retiredPerYear: 0.4, retiredListings: 0.6,
+  retiredPerYear: 0.4, retiredListings: 0.6, /** At most this many a day for all sets together, or old packs would fill the market later on. */ retiredPerDay: 8,
 
   /** New listings by simulated sellers come in one batch a day, at this hour, give or take a fifth. */
   arrivalsPerDay: 22,

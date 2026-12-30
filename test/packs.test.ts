@@ -17,8 +17,8 @@ const rarities = (cards: Item[]) => cards.map(c => BY_ID.get(c.product)!.rarity)
 
 it('holds commons, uncommons and one better card from its own set, with no repeats', () => {
   for (const { id } of SETS) for (let i = 0; i < 50; i++) {
-    const cards = open(fresh(i), id), got = rarities(cards), { common, uncommon, last } = PACKS[id];
-    expect(got.slice(0, -1)).toEqual([...Array<Rarity>(common).fill('common'), ...Array<Rarity>(uncommon).fill('uncommon')]);
+    const cards = open(fresh(i), id), got = rarities(cards), { common, uncommon, holo, last } = PACKS[id];
+    expect(got.slice(0, -1)).toEqual([...Array<Rarity>(common).fill('common'), ...Array<Rarity>(uncommon).fill('uncommon'), ...Array<Rarity>(holo).fill('holo')]);
     expect(last.map(([r]) => r)).toContain(got.at(-1));
     expect(cards.every(c => BY_ID.get(c.product)!.set === id)).toBe(true);
     expect(new Set(cards.map(c => c.product)).size).toBe(cards.length);

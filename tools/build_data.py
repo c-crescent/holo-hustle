@@ -5,12 +5,12 @@ single-card prices are divided by PRICE_DIVISOR to get a 1999 feel, so cards kee
 their real value relative to each other. Sets from 2022 on keep today's prices, except that
 expensive cards are toned down (see tame), so that no single card wins the game.
 
-Where TCGdex has no picture, the one from pokemontcg.io is used.
+Where TCGdex has no picture, the one from pokemontcg.io is used, or else TCGplayer's.
 
 Usage: python3 tools/build_data.py            every set, which also changes every price
        python3 tools/build_data.py neo2 lc    only these sets, and the rest stays as it is
 """
-import concurrent.futures as cf, json, pathlib, statistics, sys, time, urllib.error, urllib.request
+import concurrent.futures as cf, json, pathlib, re, statistics, sys, time, urllib.error, urllib.request
 
 PRICE_DIVISOR = 15
 # Later sets had smaller print runs, so they are worth more today than their packs would explain in this game.
@@ -44,14 +44,40 @@ MODERN = [  # the same, then the id on pokemontcg.io, and the bonus cards from t
     ("sv03", 23228, "Obsidian Flames", 449, "#b5482a", 125, "sv3", None),
     ("sv03.5", 23237, "151", 449, "#3f7fae", 6, "sv3pt5", None),
     ("sv04", 23286, "Paradox Rift", 449, "#5a4fa3", 124, "sv4", None),
+    ("sv04.5", 23353, "Paldean Fates", 449, "#b8586f", 54, "sv4pt5", None),
+    ("sv05", 23381, "Temporal Forces", 449, "#3f8fa0", 123, "sv5", None),
+    ("sv06", 23473, "Twilight Masquerade", 449, "#6f5a94", 25, "sv6", None),
+    ("sv06.5", 23529, "Shrouded Fable", 449, "#7a3553", 39, "sv6pt5", None),
+    ("sv07", 23537, "Stellar Crown", 449, "#3d7fb8", 128, "sv7", None),
+    ("sv08", 23651, "Surging Sparks", 449, "#c08a1f", 57, "sv8", None),
+    ("sv08.5", 23821, "Prismatic Evolutions", 449, "#8a6bb5", 75, "sv8pt5", None),
+    ("sv09", 24073, "Journey Together", 449, "#4a7f5c", 98, "sv9", None),
+    ("sv10", 24269, "Destined Rivals", 449, "#8c3a34", 81, "sv10", None),
+    ("sv10.5b", 24325, "Black Bolt", 449, "#3c4458", 34, "zsv10pt5", None),
+    ("sv10.5w", 24326, "White Flare", 449, "#b07a5a", 20, "rsv10pt5", None),
+    ("me01", 24380, "Mega Evolution", 449, "#b0672f", 77, "me1", None),
+    ("me02", 24448, "Phantasmal Flames", 449, "#4a5fb0", 13, "me2", None),
+    ("me02.5", 24541, "Ascended Heroes", 449, "#a5782f", 152, "me2pt5", None),
+    ("me03", 24587, "Perfect Order", 449, "#3f8a5f", 47, "me3", None),
+    ("me04", 24655, "Chaos Rising", 449, "#2f6f96", 22, "me4", None),
+    ("me05", 24688, "Pitch Black", 449, "#44405c", 48, "me5", None),
+    ("30th", 24722, "30th Celebration", 449, "#b99a2e", 53, "me55", ("30th-c", 24837, "me55c")),
+    ("me06", 24831, "Delta Reign", 449, "#2f7a4f", 84, "me6", None),
 ]
+# Logos TCGdex doesn't have, as the Pokémon TCG API gives them.
+LOGOS = {"sv05": "https://images.pokemontcg.io/sv5/logo.png", "30th": "https://assets.tcgdex.net/en/me/30th/logo.png", "me06": "https://images.scrydex.com/pokemon/me6-logo/logo"}
 # What TCGdex calls the rarities of recent cards. Bonus cards are all illustration rares, unless they are secret.
 TIERS = {
     "Common": "common", "Uncommon": "uncommon", "Rare": "rare", "Holo Rare": "holo",
     "Holo Rare V": "double", "Holo Rare VSTAR": "double", "Holo Rare VMAX": "double", "Radiant Rare": "double", "Double rare": "double",
     "Illustration rare": "illustration", "Ultra Rare": "ultra", "Full Art Trainer": "ultra",
     "Secret Rare": "secret", "Special illustration rare": "secret", "Hyper rare": "secret",
+    "ACE SPEC Rare": "double", "Shiny rare": "illustration", "Shiny Ultra Rare": "ultra", "Mega Attack Rare": "ultra",
+    "Black White Rare": "secret", "Mega Hyper Rare": "secret", "Futuristic Rare": "secret", "RGB Rare": "secret",
+    "Pikachu Rare": "holo",   # one in every pack of 30th Celebration
+    "None": "illustration",   # the Classic Collection in the same packs
 }
+SCARCE = {"RGB Rare"}   # so rare that hardly any pack has one, and nobody ever offers one for sale
 TYPES = [  # name, colour, whether people collect it
     ("Grass", "#4c8c3f", True),
     ("Fire", "#d4502a", True),
@@ -61,6 +87,7 @@ TYPES = [  # name, colour, whether people collect it
     ("Fighting", "#a0603a", True),
     ("Colorless", "#8b8579", True),
     ("Dragon", "#7f7a2e", True),
+    ("Fairy", "#c46a9a", False),
     ("Darkness", "#4d4a5c", False),
     ("Metal", "#7b858f", False),
     ("Trainer", "#55657a", False),
@@ -109,6 +136,16 @@ def load(set_id, group):
     return products, price, info, details
 
 plain = lambda number: number.split("/")[0].lstrip("0")
+bare = lambda name: re.sub(r" \(.*|\W", "", name.lower().replace(" lv.x", ""))
+
+def by_name(products, details):
+    """The Classic Collection has its cards' first numbers at TCGplayer, so names have to do. Two cards share one, in the same order."""
+    left = sorted((p for p in products if field(p, "Number")), key=lambda p: p["productId"])
+    found = {}
+    for d in details:
+        p = next(p for p in left if bare(p["name"]) == bare(d["name"]))
+        left.remove(p); found[plain(d["localId"])] = p
+    return found
 
 def modern(set_id, group, pt, into, bonus):
     """Cards of a set from 2022 on, or of the bonus cards in its packs, which count as part of it."""
@@ -118,6 +155,10 @@ def modern(set_id, group, pt, into, bonus):
         number, found = field(p, "Number"), next((price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price), None)
         if number and found:
             usd.setdefault(plain(number), found)
+    shop = {plain(field(p, "Number")): p for p in reversed(products) if field(p, "Number")}   # TCGplayer's own listings
+    if set_id == "30th-c":
+        shop = by_name(products, details)
+        usd = {n: next(price[p["productId"], v] for v in VARIANTS if (p["productId"], v) in price) for n, p in shop.items()}
     found = []
     for d in details:
         number = plain(d["localId"])
@@ -127,11 +168,14 @@ def modern(set_id, group, pt, into, bonus):
         if not art or not works(art + "/low.webp"):
             art = f"https://images.pokemontcg.io/{pt}/{number}.png"
             if not works(art):
+                art = f"https://tcgplayer-cdn.tcgplayer.com/product/{shop[number]['productId']}_in_600x600.jpg"
+            if not works(art):
                 print("no picture:", d["id"], d["name"]); art = None
         found.append({
-            "id": d["id"], "set": into, "num": d["localId"] if bonus else int(d["localId"]), "name": d["name"],
+            "id": d["id"], "set": into, "num": f"CC{d['localId'][1:]}" if set_id == "30th-c" else d["localId"] if bonus or not d["localId"].isdigit() else int(d["localId"]), "name": d["name"],
             "rarity": tier if not bonus or tier == "secret" else "illustration", "type": (d.get("types") or [d["category"]])[0], "art": art,
             "cents": max(FLOOR_CENTS, round(tame(usd[number]) * 100)),
+            **({"scarce": True} if d["rarity"] in SCARCE else {}),
         })
     return info, found
 
@@ -178,7 +222,7 @@ for set_id, group, set_name, pack, color, cover, pt, bonus in MODERN:
     cards += found
     print(f"{set_name}: {len(found)} cards, " + ", ".join(f"{sum(c['rarity'] == r for c in found)} {r}" for r in dict.fromkeys(TIERS.values())))
     sets.append({"id": set_id, "name": set_name, "released": info["releaseDate"], "line": 2022, "packCents": pack,
-                 "color": color, "logo": link(info["logo"]), "cover": f"{set_id}-{cover:03}"})
+                 "color": color, "logo": LOGOS.get(set_id) or link(info["logo"]), "cover": f"{set_id}-{cover:03}"})
 
 types = [{"name": n, "color": c} if loved else {"name": n, "color": c, "loved": False} for n, c, loved in TYPES]
 

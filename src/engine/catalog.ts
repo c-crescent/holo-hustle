@@ -18,6 +18,8 @@ export interface Product {
   rarity: Rarity;
   type: string;
   art: string | null;
+  /** Hardly any pack has one, and strangers never offer one. */
+  scarce?: boolean;
   /** Starting price in cents. */
   cents: number;
   /** The price in the data, before the balance boost. */
@@ -56,13 +58,14 @@ export type CardSet = (typeof SETS)[number];
 const views = SETS.map((_, i) => {
   const sets = SETS.slice(0, i + 1), products = PRODUCTS.filter(p => sets.some(s => s.id === p.set));
   const stocked = sets.filter(s => sets.filter(o => o.line === s.line).slice(-CONFIG.stockedSets).includes(s));
-  return { sets, products, byRarity: Object.groupBy(products, p => p.rarity) as Record<Rarity, Product[]>, stocked, retired: sets.filter(s => !stocked.includes(s)) };
+  const byRarity = Object.groupBy(products, p => p.rarity) as Record<Rarity, Product[]>, offered = Object.groupBy(products.filter(p => !p.scarce), p => p.rarity) as Record<Rarity, Product[]>;
+  return { sets, products, byRarity, offered, stocked, retired: sets.filter(s => !stocked.includes(s)) };
 });
 /** What is out at this point of the game. Shops stock the newest sets, and older ones are out of print. */
 export const out = (g: { hour: number }) => views[SETS.findLastIndex(s => s.from <= g.hour)];
 /** Cards of a rarity that are out now. Only some sets have shining cards, so before those it gives holos. */
-export const pool = (g: { hour: number }, r: Rarity) => out(g).byRarity[r] ?? out(g).byRarity.holo;
+export const pool = (g: { hour: number }, r: Rarity) => out(g).offered[r] ?? out(g).offered.holo;
 /** The set that leaves the shops when this one comes out, if there is one. */
 export const replaced = (s: CardSet): CardSet | undefined => { const line = SETS.filter(o => o.line === s.line); return line[line.indexOf(s) - CONFIG.stockedSets]; };
-/** The next set to come out, if there is one. */
-export const nextSet = (g: { hour: number }) => SETS.find(s => s.from > g.hour);
+/** What comes out next: usually one set, sometimes two on the same day, or none. */
+export const nextSets = (g: { hour: number }) => { const next = SETS.find(s => s.from > g.hour); return SETS.filter(s => s.from === next?.from); };

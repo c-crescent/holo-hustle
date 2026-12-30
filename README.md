@@ -7,7 +7,7 @@ You can buy, sell and trade on the simulated marketplace, follow new sets as the
 ## What’s in it
 
 - A simulated marketplace with listings and offers in cash, cards or both
-- 24 sets in two lines side by side: classic sets from 1999 and recent ones from 2022. Both are there from the start and move on together, so sets of 2023 come out in the game's 2000
+- 43 sets in two lines side by side: classic sets from 1999 to 2002 and recent ones from 2022 to 2026. Both are there from the start and move on together, so sets of 2023 come out in the game's 2000
 - A market that moves differently in every game
 - News and rumours that make cards more or less wanted for a while
 - A goal of $1,000 in cash and cards, then a shop of your own and bigger goals
@@ -40,11 +40,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to help out, or to play with your own car
 
 ## Data and art
 
-- Card names, set lists and art links come from [TCGdex](https://tcgdex.dev), and links to pictures it doesn't have from the [Pokémon TCG API](https://pokemontcg.io). Art is loaded by link and is not stored in this repository.
+- Card names, set lists and art links come from [TCGdex](https://tcgdex.dev), and links to pictures it doesn't have from the [Pokémon TCG API](https://pokemontcg.io) and TCGplayer. Art is loaded by link and is not stored in this repository.
 - Booster packs are drawn by the game from the set logo and one card picture, both loaded by link from the same place.
 - Relative card values are based on TCGplayer prices published by [TCGCSV](https://tcgcsv.com). The 1999 prices in the game are invented. Recent sets start from today's prices, with the most expensive cards brought down a lot.
 - The typeface is [Figtree](https://github.com/erikdkennedy/figtree), under the SIL Open Font License.
-- How often recent packs hold which rarity follows counts by DigitalTQ for [Obsidian Flames](https://www.digitaltq.com/obsidian-flames-pull-rates-pokemon-tcg) and [Lost Origin](https://www.digitaltq.com/lost-origin-pull-rates-pokemon-tcg), about 1,200 packs in all, rounded.
+- How often recent packs hold which rarity follows counts by DigitalTQ for [Obsidian Flames](https://www.digitaltq.com/obsidian-flames-pull-rates-pokemon-tcg) and [Lost Origin](https://www.digitaltq.com/lost-origin-pull-rates-pokemon-tcg), about 1,200 packs in all, rounded. Sets with clearly different packs follow counts for [Paldean Fates](https://www.digitaltq.com/paldean-fates-pull-rates-pokemon-tcg), [Prismatic Evolutions](https://pokebeach.com/2025/01/prismatic-evolutions-pull-rates-revealed-special-illustration-rares-twice-as-easy-to-pull), [Black Bolt and White Flare](https://cardcodex.com/blog/black-bolt-white-flare-pull-rates/), [Mega Evolution](https://www.pokebeach.com/2025/09/mega-evolution-pull-rates-revealed) and [30th Celebration](https://read.tomecollective.com/p/set-overview-pokemon-tcg-30th-celebration).
 
 ## License and rights
 

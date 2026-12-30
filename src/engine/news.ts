@@ -23,7 +23,7 @@ export interface Story extends Topic {
 
 /** The Pokémon on a card, whoever owns it and whatever form it is in. */
 const species = new Map(PRODUCTS.filter(p => p.rarity !== 'pack' && p.type !== 'Trainer' && p.type !== 'Energy')
-  .map(p => [p.id, p.name.replace(/^(Dark|Light|Shining|Radiant|Hisuian|Galarian|Alolan|Paldean|Origin Forme|Single Strike|Rapid Strike|.+['’]s) /, '').replace(/ (V|VMAX|VSTAR|ex|\[.\])$| ?[♀♂]$/, '')]));
+  .map(p => [p.id, p.name.replace(/^(Dark|Light|Shining|Radiant|Hisuian|Galarian|Alolan|Paldean|Origin Forme|Single Strike|Rapid Strike|Mega|M|.+['’]s) /, '').replace(/( [XY])? ex$| (V|VMAX|VSTAR|EX|GX|BREAK|LEGEND|\[.\])$| ?[♀♂]$/, '')]));
 export const isAbout = (t: Topic, p: Product): boolean =>
   t.about === 'all' || (t.about === 'set' ? p.set === t.key : t.about === 'type' ? p.type === t.key : species.get(p.id) === t.key);
 

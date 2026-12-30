@@ -53,7 +53,8 @@ The whole game reads its cards from one file, `src/data/cards.json`. Replace it 
 | `type` | One of the types |
 | `art` | A link to a picture (`.webp`, `.png`, `.jpg` or `.svg`), a TCGdex card link without an ending, or `null` for a drawn card |
 | `cents` | The starting price in cents |
+| `scarce` | `true` for a card that hardly any pack has and nobody ever offers. Leave it out otherwise |
 
-A classic pack holds 7 commons, 3 uncommons and 1 rare, and one rare in three is a holo. A recent one holds 5 commons, 4 uncommons and 1 rare or better. The chances are under `lines` in `src/engine/config.ts`. Each set needs at least that many different cards. Rarities a set doesn't have pass their chance on to the next one. `shining`, `illustration`, `ultra` and `secret` cards don't count toward completing a set.
+A classic pack holds 7 commons, 3 uncommons and 1 rare, and one rare in three is a holo. A recent one holds 5 commons, 4 uncommons and 1 rare or better. The chances are under `lines` in `src/engine/config.ts`, and a set with different packs gets its own entry under `packs`. Each set needs at least that many different cards. Rarities a set doesn't have pass their chance on to the next one. `shining`, `illustration`, `ultra` and `secret` cards don't count toward completing a set.
 
 Saves only make sense with the sets they were played with, so start a new game after a swap. Please don't add card pictures to this repository. Link to them instead.
