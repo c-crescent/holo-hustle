@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { BY_ID, nextSets, SETS } from '../engine/catalog';
+import { BY_ID, nextPrint, nextSets, SETS } from '../engine/catalog';
 import {
   cancel, cantPlan, EVENT_KINDS, forWish, grant, plan, planned, prizes, spare, today, turnout, type EventKind, type Regular,
 } from '../engine/community';
@@ -8,23 +8,22 @@ import { guidePrice, level, type Game } from '../engine/game';
 import { describe } from '../engine/offers';
 import type { Shop } from '../engine/shop';
 import { Art } from './Art';
-import { day as dayOf, inDays, money, weekday } from './format';
+import { comes, day as dayOf, inDays, money, weekday } from './format';
 import { act } from './store';
 
 const E = CONFIG.events;
 const ABOUT: Record<EventKind, string> = {
   trade: 'People bring cards to sell and look into your case. The best way to meet regulars.',
-  party: 'A crowd comes in for a set that just came out. Have plenty of it on the shelves.',
+  party: 'A crowd comes in for a set that just came out or came back. Have plenty of it on the shelves.',
   cup: 'Players pay to enter and win packs from your stock.',
 };
-const comesOut = (sets: { name: string }[]) => `${sets.map(s => s.name).join(' and ')} ${sets.length > 1 ? 'come' : 'comes'} out`;
 
 /** What happens in the next weeks, here and elsewhere. */
 export function Coming({ g }: { g: Game }) {
-  const now = today(g), next = nextSets(g).filter(s => s.from - g.hour <= 45 * 24);
+  const now = today(g), next = nextSets(g);
   const all = [
     ...(g.cup ? [{ day: g.cup.day, title: g.cup.name, text: `${g.cup.type} cards are wanted before it` }] : []),
-    ...(next.length ? [{ day: next[0].from / 24, title: comesOut(next), text: 'New cards start expensive' }] : []),
+    ...(next.at - g.hour <= 45 * 24 ? [{ day: next.at / 24, title: comes(next.sets, next.at), text: next.sets.some(s => s.from === next.at) ? 'New cards start expensive' : 'Cards and packs get cheaper until then' }] : []),
     ...(g.shop?.club.plans ?? []).map(p => ({ day: p.day, title: E.kinds[p.kind].name, text: 'In your shop' })),
   ].sort((a, b) => a.day - b.day);
   return all.length ? <ul class="sales coming">{all.map(x => <li key={x.title + x.day}><span>{x.title}<small>{x.text}</small></span><b>{x.day === now ? 'Today' : inDays((x.day - now) * 24)}</b></li>)}</ul>
@@ -37,9 +36,9 @@ export function Events({ g, s, onFind }: { g: Game; s: Shop; onFind: (name: stri
   const day = Math.max(picked, now + 1), here = planned(g, day), people = (kind: EventKind) => Math.round(turnout(g, { kind, day, made: now, fee: kind === 'cup' ? fee : 0 }));
   return <div class="events">
     <section><h3>Calendar</h3>
-      <ol class="month">{days.map(d => { const p = planned(g, d), sets = SETS.filter(s => s.from === d * 24), cup = g.cup?.day === d ? g.cup : undefined, what = [p && E.kinds[p.kind].name, sets.length > 0 && comesOut(sets), cup?.name].filter(Boolean).join(', '); return <li key={d}>
+      <ol class="month">{days.map(d => { const p = planned(g, d), sets = SETS.filter(s => nextPrint(s, d * 24 - 1) === d * 24), cup = g.cup?.day === d ? g.cup : undefined, what = [p && E.kinds[p.kind].name, sets.length > 0 && comes(sets, d * 24), cup?.name].filter(Boolean).join(', '); return <li key={d}>
         <button aria-pressed={d === day} data-plan={p ? '' : undefined} title={what || undefined} aria-label={`${weekday(d * 24)}, ${dayOf(d * 24)}${what ? `, ${what}` : ''}`} onClick={() => pick(d)}>
-          <small>{weekday(d * 24)}</small><b>{dayOf(d * 24).split(' ')[1]}</b><span>{p ? 'Yours' : sets.length ? 'New set' : cup ? 'Cup' : ''}</span></button></li>; })}</ol>
+          <small>{weekday(d * 24)}</small><b>{dayOf(d * 24).split(' ')[1]}</b><span>{p ? 'Yours' : sets.length ? sets.some(s => s.from === d * 24) ? 'New set' : 'Set back' : cup ? 'Cup' : ''}</span></button></li>; })}</ol>
       <Coming g={g} />
       <p class="muted">Before a big tournament elsewhere, cards of one type get more expensive. They come down again after it.</p>
     </section>

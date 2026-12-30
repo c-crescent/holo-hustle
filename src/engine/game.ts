@@ -4,7 +4,7 @@ import { checkGoals } from './goals';
 import { banned, BANNED, isOver, runShady, type Shady } from './copies';
 import { pull, runCommunity, type Cup } from './community';
 import { auctions, held, myAuctions, openAuctions, YOU, type Auction } from './auctions';
-import { BY_ID, isHolo, out, pool, PRODUCTS, replaced, SETS, type CardSet, type Product, type Rarity } from './catalog';
+import { BY_ID, isHolo, nextPrint, out, pool, PRODUCTS, replaced, SETS, type CardSet, type Product, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
 import { FAKE, receive, sentBack, traits, type Traits } from './fakes';
@@ -187,7 +187,10 @@ export function step(g: Game): void {
   if (isOver(g)) return;
   g.hour++;
   runShady(g);
-  for (const s of SETS) if (s.from === g.hour) release(g, s);
+  if (g.hour % 24 === 0) for (const s of SETS) {
+    if (nextPrint(s, g.hour - 1) === g.hour) release(g, s);
+    else if (returnsIn(g, s) === C.returnDays) note(g, 'set', `${s.name} comes back to the shops in ${C.returnDays / 7} weeks. Its cards and packs get cheaper until then`, 0);
+  }
   for (const it of g.items)
     if (it.arrives === g.hour) {
       if (it.grading) { returnGraded(g, it); continue; }
@@ -245,22 +248,35 @@ export function launch(g: Game, set: string): void {
   for (const p of PRODUCTS) if (p.set === set && p.rarity !== 'pack') start(p.id, p.cents, C.launch.card);
   start(`${set}-pack`, packPrice(g, set), C.launch.pack);
 }
-/** A set comes out. Shops make room for it by dropping the oldest one they have. */
+/** Days until a set that is out of print comes back, or Infinity for one that was never out or still is. */
+const returnsIn = (g: Game, s: CardSet) => g.hour >= s.from && out(g).retired.includes(s) ? (nextPrint(s, g.hour) - g.hour) / 24 : Infinity;
+/** A set comes out, or comes back. Shops make room for it by dropping the oldest one they have. */
 function release(g: Game, s: CardSet): void {
-  launch(g, s.id);
-  const { packs } = C.reputation[level(g)], gone = replaced(s);
+  const { packs } = C.reputation[level(g)], gone = replaced(s, g.hour), pack = `${s.id}-pack`, back = g.hour > s.from;
+  if (back) {
+    // Shops sell its packs again, so strangers stop, and what they cost follows their cards from the first day.
+    g.listings = g.listings.filter(l => l.item || l.product !== pack);
+    const m = g.markets[pack];
+    m.base = m.guide = packPrice(g, s.id); m.move = 0;
+  } else launch(g, s.id);
   g.store[s.id] = packs;
   if (gone) delete g.store[gone.id];
   newInShop(g, s, gone);
-  note(g, 'set', `${s.name} is out${gone ? `, and shops no longer stock ${gone.name}` : ''}`, 0);
+  note(g, 'set', `${s.name} is ${back ? 'back in the shops' : 'out'}${gone ? `, and shops no longer stock ${gone.name}` : ''}`, 0);
 }
 
 function movePrices(g: Game, weekEnds: boolean): void {
   const { products, retired } = out(g), news = newsPulls(g);
+  const returns = new Map(retired.map(s => [s.id, returnsIn(g, s)] as const).filter(([, days]) => days <= C.returnDays));
   for (const p of products) {
     const m = g.markets[p.id];
     m.base *= Math.exp(Math.log(1 + C.growthPerYear[p.rarity]) / 365 + (C.growthSpread / Math.sqrt(365)) * normal(g));
-    if (p.rarity === 'pack') {
+    const days = returns.get(p.set);
+    if (days) {
+      // The new print run is coming. Prices get there on the last day, and cards that are cheap already stay so.
+      const to = p.rarity === 'pack' ? packPrice(g, p.set) : Math.min(m.base, p.cents);
+      m.base *= (to / m.base) ** (1 / days);
+    } else if (p.rarity === 'pack') {
       if (retired.some(s => s.id === p.set)) m.base *= (1 + C.retiredPerYear) ** (1 / 365);
       else m.base += (packPrice(g, p.set) - m.base) * C.packPricePull;
     }

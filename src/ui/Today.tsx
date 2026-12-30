@@ -73,7 +73,7 @@ const HINTS: Hint[] = [
   { id: 'newset', when: g => g.log.some(e => e.kind === 'set'), title: 'A new set is out',
     text: 'New cards start expensive and settle within a few weeks, so pull them early and sell them early. Old and recent sets come out side by side, and shops only stock the three newest of each.', go: ['See the shop', 'market'] },
   { id: 'retired', when: g => out(g).retired.length > 0 && g.log.some(e => e.kind === 'set'), title: 'A set is out of print',
-    text: 'Shops no longer have packs of the oldest sets. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
+    text: 'Shops no longer have packs of the oldest sets. Sealed ones only turn up in online listings now, and they slowly become more valuable. Every set comes back one day, and gets cheaper before it does.', go: ['See the listings', 'market'] },
   { id: 'copies', when: g => canCopy(g), title: 'Someone offers you copies',
     text: 'A stranger can make copies of valuable cards, to pass off as real. You never need them to do well, and getting caught can cost you everything. They’re under Offers if you’re curious.' },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',

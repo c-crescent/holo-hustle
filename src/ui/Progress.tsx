@@ -3,7 +3,7 @@ import { out, SETS } from '../engine/catalog';
 import { guidePrice, type Game } from '../engine/game';
 import { cardsIn, GOALS, owned, extrasIn, setProgress, type Goal } from '../engine/goals';
 import { Art } from './Art';
-import { day, money } from './format';
+import { day, money, weekAndYear } from './format';
 import { act } from './store';
 import { Heading } from './Tile';
 import { Coming } from './Events';
@@ -16,7 +16,7 @@ type Part = keyof typeof PARTS;
 export function Progress({ g, onFind, onSettings }: { g: Game; /** Looks for a card on the market. */ onFind: (name: string) => void; /** Small screens have no room for Settings in the menu. */ onSettings: () => void }) {
   const [part, setPart] = useKept<Part>('progress.part', 'goals', Object.keys(PARTS));
   return <>
-    <Heading title="Progress"><button class="chip small-only" onClick={onSettings}>Settings</button></Heading>
+    <Heading title="Progress"><span class="muted small-only">{weekAndYear(g.hour)}</span><button class="chip small-only" onClick={onSettings}>Settings</button></Heading>
     <div class="seg three" role="group" aria-label="Parts of this page">{(Object.keys(PARTS) as Part[]).map(id => <button key={id} aria-pressed={part === id} onClick={() => setPart(id)}>{PARTS[id]}</button>)}</div>
     {part === 'goals' && <div class="scroll"><Goals g={g} /></div>}
     {part === 'sets' && <Sets g={g} onFind={onFind} />}

@@ -348,10 +348,10 @@ test('listings can be limited to a price range', async ({ page }) => {
 
 test('the hour moves on while the clock runs', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('contentinfo')).toContainText('Mon, Nov 1, 1999 / 2022 12 AM');
+  await expect(page.getByRole('contentinfo')).toContainText('Mon, Day 1, Week 1, Year 1 12 AM');
   await page.getByRole('button', { name: '1×' }).click();
-  await expect(page.getByRole('contentinfo')).toContainText('Nov 1, 1999 / 2022 3 AM');
-  // The date never runs into the money, at any width.
+  await expect(page.getByRole('contentinfo')).toContainText('Day 1, Week 1, Year 1 3 AM');
+  // The day never runs into the money, at any width.
   for (const width of [320, 390, 760, 900, 1181, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const [money, date] = await Promise.all(['.purse p', '.date'].map(async s => (await page.locator(s).boundingBox())!));
@@ -583,7 +583,7 @@ test('a new set comes out, and the shop says which one leaves next', async ({ pa
   await page.goto('/');
   await buyFirst(page);
   // The morning before Base Set 2, with nothing else going on.
-  const save = JSON.parse(await stored(page)), day = 86_400_000, hour = (Date.UTC(2000, 1, 24) - Date.UTC(1999, 10, 1)) / day * 24 - 1;
+  const save = JSON.parse(await stored(page)), hour = 115 * 24 - 1;
   await openWith(page, JSON.stringify({ ...save, hour, listings: [], items: [], auctions: [], offers: [] }));
   await expect(page.locator('.store li')).toHaveCount(6);
   await expect(page.locator('.store-foot')).toContainText('Base Set 2 comes out in');
@@ -594,6 +594,21 @@ test('a new set comes out, and the shop says which one leaves next', async ({ pa
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByLabel('Set', { exact: true }).locator('optgroup')).toHaveCount(4);   // 1999, 2000, 2022 and 2023
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('a set comes back years later, and the shop says so', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  // The evening before Base Set comes back. The clock stands well into the fourth year.
+  const save = JSON.parse(await stored(page)), hour = 1160 * 24 - 1;
+  await openWith(page, JSON.stringify({ ...save, hour, listings: [], items: [], auctions: [], offers: [] }));
+  await expect(page.getByRole('contentinfo')).toContainText('Day 1160');
+  await expect(page.locator('.store-foot')).toContainText('Base Set comes back in 1 day, and Neo Destiny leaves the shop then');
+  await expect(page.getByRole('button', { name: 'Buy 1 Base Set pack' })).toHaveCount(0);
+  await page.getByRole('button', { name: '1×' }).click();
+  await expect(page.getByRole('button', { name: 'Buy 1 Base Set pack' })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.locator('.store li')).toHaveCount(6);
 });
 
 test('order a copy, see it arrive, and read how close trouble is', async ({ page }) => {

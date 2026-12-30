@@ -3,7 +3,7 @@ import { CONFIG } from '../engine/config';
 import { debt } from '../engine/bank';
 import { held } from '../engine/auctions';
 import { netWorth, rank, unlocks, type Game } from '../engine/game';
-import { clock, fullDay, money, packCount } from './format';
+import { clock, day, weekAndYear, weekday, money, packCount } from './format';
 import { setSpeed } from './store';
 
 const SPEEDS = [1, 3, 8];
@@ -31,7 +31,6 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [speed, last]);
-  const [weekday, date, year] = fullDay(g.hour).split(', ');
   const worth = netWorth(g), target = g.wonAt === null ? CONFIG.goal : CONFIG.fortune, goal = worth < target;
   return (
     <footer class="player">
@@ -40,7 +39,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
         <p><b>{g.cash < 100_000 ? money(g.cash) : dollars(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {target >= 1_000_000 ? `$${target / 100_000}k` : dollars(target)}</small>}</p>
       </div>
       <div class="speeds" role="group" aria-label="Game clock">
-        <span class="date"><i class="weekday">{weekday}, </i>{date}<i class="more">, {year} / {Number(year) + 23}</i> <b>{clock(g.hour)}</b></span>
+        <span class="date"><i class="weekday">{weekday(g.hour)}, </i>{day(g.hour)}<i class="more">, {weekAndYear(g.hour)}</i> <b>{clock(g.hour)}</b></span>
         <button class="play" aria-label={speed ? 'Pause' : 'Play'} aria-keyshortcuts="Space" title={`${speed ? 'Pause' : 'Play'} (Space)`} onClick={() => setSpeed(speed ? 0 : last)}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={speed ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'} /></svg>
         </button>

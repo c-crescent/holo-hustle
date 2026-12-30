@@ -1,6 +1,6 @@
 // Events and the people behind them: evenings the player plans in their shop, regulars with their own taste,
 // and big tournaments elsewhere that make some cards more wanted for a while.
-import { LOVED, BY_ID, out, SETS, type Product } from './catalog';
+import { LOVED, BY_ID, lastPrint, out, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import { busy } from './news';
 import { credit, guidePrice, level, note, stranger, type Game, type Item, type Refusal } from './game';
@@ -39,8 +39,8 @@ export const newClub = (): Club => ({ plans: [], regulars: [], held: [] });
 export const today = (g: Game) => Math.floor(g.hour / 24);
 const weekday = (day: number) => day % 7;
 
-/** The newest set, while it is still fresh enough for a party. */
-const fresh = (day: number) => SETS.find(s => s.from <= day * 24 && s.from > (day - E.partyDays) * 24);
+/** A set that came out or came back, while it is still fresh enough for a party. */
+const fresh = (day: number) => SETS.find(s => (lastPrint(s, day * 24) ?? -Infinity) > (day - E.partyDays) * 24);
 /** Why this can't be planned for that day, or null when it can. */
 export function cantPlan(g: Game, kind: EventKind, day: number): Refusal {
   const k = E.kinds[kind], now = today(g);
@@ -49,7 +49,7 @@ export function cantPlan(g: Game, kind: EventKind, day: number): Refusal {
   if (day <= now) return 'Pick a later day, so people can hear about it.';
   if (day > now + E.ahead) return `You can plan ${E.ahead} days ahead.`;
   if (g.shop.club.plans.some(p => p.day === day)) return 'You already planned something for that day.';
-  if (kind === 'party' && !fresh(day)) return `Only in the first ${E.partyDays} days after a new set comes out.`;
+  if (kind === 'party' && !fresh(day)) return `Only in the first ${E.partyDays} days after a set comes out or comes back.`;
   return null;
 }
 export function plan(g: Game, kind: EventKind, day: number, fee: number = E.fees[1]): Refusal {

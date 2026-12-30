@@ -5,7 +5,7 @@ import { CONFIG } from '../engine/config';
 import type { Game } from '../engine/game';
 import { GOALS } from '../engine/goals';
 import { Backup } from './Backup';
-import { day, fullDay, inDays, money, parseMoney } from './format';
+import { day, inDays, money, parseMoney } from './format';
 import { act } from './store';
 
 const L = CONFIG.loans;
@@ -31,7 +31,7 @@ export function Bank({ g }: { g: Game }) {
 function Summary({ g }: { g: Game }) {
   const best = g.best && BY_ID.get(g.best.product);
   return <table class="sums"><tbody>
-    <tr><th scope="row">Playing since {day(0)}, 1999</th><td>{inDays(g.hour)}</td></tr>
+    <tr><th scope="row">Time played</th><td>{inDays(g.hour)}</td></tr>
     <tr><th scope="row">Sold in all</th><td>{money(g.sold)}</td></tr>
     <tr><th scope="row">Packs opened</th><td>{g.packsOpened}</td></tr>
     <tr><th scope="row">Holos pulled</th><td>{g.holosPulled}</td></tr>
@@ -42,7 +42,7 @@ function Summary({ g }: { g: Game }) {
 
 export function Fortune({ g, onClose }: { g: Game; onClose: () => void }) {
   return <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Last milestone reached">
-    <h2>You made a fortune</h2><p>{money(CONFIG.fortune)} in all, on {fullDay(g.hour)}. This was the last big milestone, and the game goes on for as long as you like.</p>
+    <h2>You made a fortune</h2><p>{money(CONFIG.fortune)} in all, on {day(g.hour)}. This was the last big milestone, and the game goes on for as long as you like.</p>
     <Summary g={g} /><button class="primary" autofocus onClick={onClose}>Keep playing</button></div></div>;
 }
 /** The end of the crooked way. Nothing goes on after this. */
