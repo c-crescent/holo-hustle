@@ -68,7 +68,7 @@ it('fills the shop on the day of a trade night, and brings cards and regulars', 
   expect(people / 100).toBeGreaterThan(6);
   expect(sellers / 100).toBeGreaterThan(1);
   expect(met / 100).toBeGreaterThan(0.4);
-});
+}, 20_000);   // 100 games, about 2 seconds here and twice that on a busy server
 
 it('takes entry fees and gives packs as prizes at a tournament', () => {
   const g = keeper();
