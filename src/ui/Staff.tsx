@@ -40,7 +40,7 @@ const LOOKS: Record<Role, { back: string; shirt: string; hair: string; skin: str
   host: { back: '#6b3049', shirt: '#ff9fbb', hair: '#b8502f', skin: '#f3cfae', cut: 'M15 44c-3-38 37-38 34 0-3 2-5 1-6 0V25c-7 0-13-3-15-7-1 4-4 7-7 8v18c-1 1-3 2-6 0z' },
   seller: { back: '#2d5743', shirt: '#8fe0b0', hair: '#cfd3da', skin: '#d79b70', cut: 'M17 26c-2-7 2-15 15-15s17 8 15 15c-1-5-4-8-7-8H24c-3 0-6 3-7 8z' },
 };
-export function Portrait({ role }: { role: Role }) {
+function Portrait({ role }: { role: Role }) {
   const l = LOOKS[role];
   return <svg class="portrait" viewBox="0 0 64 64" aria-hidden="true">
     <rect width="64" height="64" rx="32" fill={l.back} /><path d="M10 64c0-16 10-20 22-20s22 4 22 20z" fill={l.shirt} /><path d="M27 38h10v8a5 5 0 0 1-10 0z" fill={l.skin} />

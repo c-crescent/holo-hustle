@@ -1,11 +1,11 @@
 // News about cards, invented like the prices. A story moves the prices of some cards for a while, then they come back.
 import { BY_ID, LOVED, out, PRODUCTS, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
-import { note, type Game } from './game';
+import { hourOf, note, type Game } from './game';
 import { pick, rand } from './rng';
 
 const N = C.news;
-export type About = keyof typeof N.kinds;
+type About = keyof typeof N.kinds;
 const KINDS = Object.keys(N.kinds) as About[];
 /** What a story is about: a Pokémon, a set's id, a type, or everything. */
 export interface Topic { about: About; key: string }
@@ -70,7 +70,7 @@ export function wanted(g: Game, set: string): number {
 
 /** News comes in the morning, but never while enough is going on already. A big tournament counts too. */
 export function runNews(g: Game): void {
-  if (((g.hour % 24) + 24) % 24 !== N.hour) return;
+  if (hourOf(g.hour) !== N.hour) return;
   const day = dayOf(g);
   for (const s of g.news ?? []) if (s.rumour && day === shows(s)) note(g, 'news', `${s.true ? 'It was true' : 'It wasn’t true'}: ${headline(s)}`, 0);
   if (day < N.from || busy(g) || rand(g) >= 1 / N.every) return;

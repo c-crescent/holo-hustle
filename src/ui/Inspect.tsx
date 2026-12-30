@@ -59,13 +59,13 @@ export function Inspect({ g, x, photos = false, item }: {
   </section>;
 }
 
-/** A fake the player owns. It is worth nothing, but they may like it as a curiosity. */
 /** A reminder that this one is a copy the player ordered. */
 export const Copy = ({ g, item, onGone }: { g: Game; item: Item; onGone: () => void }) => <div class="action">
   <p><b>This is a copy you ordered.</b> About 1 in {Math.round(1 / CONFIG.copies.qualities[item.copy!].noticed)} buyers will notice, and it can’t be graded.</p>
   <button class="secondary" onClick={() => { if (act(throwAway(g, item.id), 'Thrown away.')) onGone(); }}>Throw it away</button>
 </div>;
 
+/** A fake the player owns. It is worth nothing, but they may like it as a curiosity. */
 export const Fake = ({ g, item, onGone }: { g: Game; item: Item; onGone: () => void }) => <div class="action">
   <p><b>This is a fake.</b> Nobody will buy it, trade for it or grade it. You paid {money(item.cost)}.</p>
   {signs(item, false).length > 0 && <Signs x={item} photos={false} known />}

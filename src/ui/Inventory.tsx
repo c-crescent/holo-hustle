@@ -14,9 +14,9 @@ import { act, COLLECTED } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, SET_IDS, Tile } from './Tile';
 import { useKept } from './view';
 
-export interface Stack extends Priced { key: string; items: Item[]; waiting: boolean }
+interface Stack extends Priced { key: string; items: Item[]; waiting: boolean }
 /** Everything owned, with copies of the same card together. Copies still in the post stay apart. */
-export function stacks(g: Game, items = g.items): Stack[] {
+function stacks(g: Game, items = g.items): Stack[] {
   const all = new Map<string, Stack>();
   for (const it of items) {
     const waiting = it.arrives > g.hour, key = `${it.product} ${it.grade ?? ''} ${it.by ?? ''} ${it.exposed ? 'fake' : it.copy !== undefined ? `copy${it.copy}` : ''} ${waiting ? it.id : ''}`;

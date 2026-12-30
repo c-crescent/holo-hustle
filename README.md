@@ -25,6 +25,7 @@ npm test          # check the rules
 npm run balance   # let automated players show how hard the game is
 npm run packs     # show what opening packs earns
 npm run shop      # show what running a shop earns
+npm run staff     # show what each person in the shop earns
 npm run news      # show whether following the news pays
 npm run fuzz      # play random moves and look for broken games
 npm run build     # make dist/index.html, one file that runs anywhere

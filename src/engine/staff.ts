@@ -6,6 +6,7 @@ import { signs, type Traits } from './fakes';
 import { atShare, guidePrice, myListings, note, sell, sellBulk, bulkPrice, slots, slotsUsed, spares, type Game, type Refusal } from './game';
 import { worth } from './grading';
 import { bills } from './offers';
+import { isObject, list, whole } from './read';
 import { acceptAsk, counterAsk, guideFor, isOpen, order, wholesale, type Shop } from './shop';
 import { acceptSeller, caseRoom, counterSeller, fitsCase, putInCase } from './singles';
 
@@ -33,7 +34,7 @@ export type Staff = Partial<Record<Role, Worker>>;
 export type Names = Partial<Record<Role, string>>;
 
 /** Whether somebody is working this week, so their bonus counts. */
-export const works = (g: Game, role: Role) => !!g.shop?.staff[role]?.here;
+const works = (g: Game, role: Role) => !!g.shop?.staff[role]?.here;
 /** What a bonus is worth now, or what counts without it. */
 export const bonus = <T,>(g: Game, role: Role, on: T, off: T) => works(g, role) ? on : off;
 /** Staff never take the player's cash below this. */
@@ -183,7 +184,6 @@ const JOBS: Record<Role, (g: Game, s: Shop, w: Worker, opening: boolean) => void
 
 /** Reads the staff from a save. Shops from before there were any have nobody. */
 export function readStaff(x: unknown): Staff {
-  const isObject = (o: unknown): o is Record<string, any> => typeof o === 'object' && o !== null && !Array.isArray(o), whole = (o: unknown): o is number => Number.isInteger(o) && (o as number) >= 0;
   const staff: Staff = {};
   if (isObject(x)) for (const role of ROLES) {
     const w = x[role], p = S.people[role];
@@ -191,7 +191,7 @@ export function readStaff(x: unknown): Staff {
     staff[role] = {
       due: w.due, here: w.here === true, percent: whole(w.percent) ? w.percent : p.percent, most: whole(w.most) ? w.most : p.most,
       events: EVENT_KINDS.filter(k => Array.isArray(w.events) && w.events.includes(k)),
-      days: (Array.isArray(w.days) ? w.days : []).filter((d): d is Work => isObject(d) && whole(d.day) && Number.isInteger(d.cents) && isObject(d.did) && Object.values(d.did).every(whole)).slice(-7),
+      days: list(w.days).filter((d): d is Work => isObject(d) && whole(d.day) && Number.isInteger(d.cents) && isObject(d.did) && Object.values(d.did).every(whole)).slice(-7),
     };
   }
   return staff;

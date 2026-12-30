@@ -60,7 +60,7 @@ export function useBackup(text: string): boolean {
 }
 
 const listeners = new Set<() => void>();
-export const changed = () => listeners.forEach(f => f());
+const changed = () => listeners.forEach(f => f());
 
 /** Re-renders the component whenever the game changes. */
 export function useStore() {

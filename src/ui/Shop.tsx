@@ -10,7 +10,7 @@ import {
 } from '../engine/shop';
 import { Art } from './Art';
 import { Bank } from './Bank';
-import { Case, SellerCard } from './Case';
+import { Case, PERCENTS, SellerCard } from './Case';
 import type { Selection } from './Detail';
 import { Events } from './Events';
 import { Floor } from './Floor';
@@ -21,7 +21,6 @@ import { Heading } from './Tile';
 import { useKept } from './view';
 
 const S = CONFIG.shop;
-const PERCENTS = [80, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150];
 const PARTS = { shelves: 'Shelves', stock: 'Stock', case: 'Case', offers: 'Offers', events: 'Events', results: 'Results', lease: 'Manage' } as const;
 type Part = keyof typeof PARTS;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

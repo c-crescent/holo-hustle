@@ -77,7 +77,7 @@ export function App() {
           <h2>Shipping</h2>
           {posted.length ? <ul>{posted.map(it => <li key={it.id}>
             <button aria-pressed={sel?.kind === 'item' && sel.id === it.id} onClick={() => setSel({ kind: 'item', id: it.id, product: it.product })}>
-              <span class="mini"><Card p={BY_ID.get(it.product)!} x={it} /></span>
+              <span><Card p={BY_ID.get(it.product)!} x={it} /></span>
               <span><b>{BY_ID.get(it.product)!.name}</b><small>{it.grading ? 'Being graded, ' : ''}{inDays(it.arrives - g.hour)} left</small></span>
             </button></li>)}</ul> : <p>Nothing on its way. What you buy online shows here until it arrives.</p>}
         </section>

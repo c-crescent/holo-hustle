@@ -3,7 +3,7 @@ import { debt, runBank, type Loan } from './bank';
 import { checkGoals } from './goals';
 import { banned, BANNED, isOver, runShady, type Shady } from './copies';
 import { pull, runCommunity, type Cup } from './community';
-import { auctions, held, myAuctions, openAuctions, type Auction } from './auctions';
+import { auctions, held, myAuctions, openAuctions, YOU, type Auction } from './auctions';
 import { BY_ID, out, pool, PRODUCTS, SETS, type CardSet, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
@@ -102,14 +102,14 @@ export interface Game extends HasRng {
   autoSell: number;
 }
 
-const PLAYER = 'You';
 const WARMUP_WEEKS = 26;
 /** Older guide prices are dropped, so a long game still fits in the browser's storage. The chart shows half of this. */
 const HISTORY_WEEKS = 104;
 const NAMES_A = ['holo', 'mint', 'binder', 'pixel', 'dial_up', 'cardboard', 'sleeve', 'lucky', 'attic', 'mall', 'recess', 'garage'];
 const NAMES_B = ['hunter', 'king', 'kid', 'mom', 'trader', 'fan', 'dealer', 'wizard', 'cat', 'collector'];
 
-
+/** The hour of the day. Hours before the game starts are negative. */
+export const hourOf = (hour: number) => ((hour % 24) + 24) % 24;
 export const truePrice = (m: Market) => m.base * Math.exp(m.move);
 /** A card that isn't out yet has no market, so it counts at its first price. */
 export const guidePrice = (g: Game, product: string) => Math.max(1, Math.round(g.markets[product]?.guide ?? BY_ID.get(product)!.cents));
@@ -218,7 +218,7 @@ export function step(g: Game): void {
 const inSet = Object.groupBy(PRODUCTS, p => `${p.set} ${p.rarity}`);
 
 /** What a pack should cost, given what its cards sell for after fees. See packPriceShare. */
-export function packPrice(g: Game, set: string): number {
+function packPrice(g: Game, set: string): number {
   const average = (r: Rarity) => {
     const cards = inSet[`${set} ${r}`]!;
     return cards.reduce((sum, c) => sum + g.markets[c.id].base, 0) / cards.length;
@@ -298,10 +298,11 @@ function trade(g: Game): void {
     return l.item !== undefined || g.hour < l.ends;
   }).filter(l => !l.item || l.listed >= 0);
 
-  if (((g.hour % 24) + 24) % 24 === C.arrivalHour)
+  if (hourOf(g.hour) === C.arrivalHour) {
     for (let n = Math.round(C.arrivalsPerDay * between(g, 0.8, 1.2)); n > 0; n--) g.listings.push(sellerListing(g));
-  if (((g.hour % 24) + 24) % 24 === C.arrivalHour) for (const id of inDemand(g)) g.listings.push(sellerListing(g, id));
-  if (((g.hour % 24) + 24) % 24 === C.arrivalHour) for (const s of out(g).retired) if (rand(g) < C.retiredListings) g.listings.push(sellerListing(g, `${s.id}-pack`));
+    for (const id of inDemand(g)) g.listings.push(sellerListing(g, id));
+    for (const s of out(g).retired) if (rand(g) < C.retiredListings) g.listings.push(sellerListing(g, `${s.id}-pack`));
+  }
 }
 
 export const stranger = (g: Game) => `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${Math.floor(between(g, 1, 99))}`;
@@ -416,7 +417,7 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
   if (slotsUsed(g) >= slots(g)) return `You can sell ${slots(g)} things at a time.`;
   g.items = g.items.filter(x => x !== item);
   g.listings.push({
-    id: g.nextId++, product: item.product, ...traits(item), cents, seller: PLAYER,
+    id: g.nextId++, product: item.product, ...traits(item), cents, seller: YOU,
     listed: g.hour, ends: Infinity, item,
   });
   return null;

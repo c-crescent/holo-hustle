@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { bills } from '../src/engine/shop';
 import { borrow, debt, graceLeft, loanLimit, nextPayment, overdue, payOverdue, repay } from '../src/engine/bank';
 import { PRODUCTS } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import { netWorth, newGame, spares, step, type Game } from '../src/engine/game';
 import { cardsIn, GOALS, setProgress } from '../src/engine/goals';
 import { restore, serialize } from '../src/engine/save';
-import { advertise, shelfPrice, signLease, traffic } from '../src/engine/shop';
+import { advertise, bills, shelfPrice, signLease, traffic } from '../src/engine/shop';
 
 const S = CONFIG.shop, L = CONFIG.loans, start = newGame(77);
 const at = (lv: number, cash = 100_000): Game => { const g = structuredClone(start); g.sold = CONFIG.reputation[lv].sold; g.cash = cash; return g; };

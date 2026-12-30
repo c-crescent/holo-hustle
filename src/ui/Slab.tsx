@@ -41,11 +41,11 @@ export function Badge({ x }: { x: Graded }) {
 }
 
 /** A card, in a sealed plastic case with a label once a company has graded it. Both take up the same space. */
-export function Card({ p, x, big = false, class: name = '', children }: { p: Product; x?: Graded; big?: boolean; class?: string; children?: ComponentChildren }) {
+export function Card({ p, x, big = false, children }: { p: Product; x?: Graded; big?: boolean; children?: ComponentChildren }) {
   const id = useId();
-  if (!x?.grade) return <span class={`frame ${p.rarity} ${name}`}><Art p={p} big={big} />{children}</span>;
+  if (!x?.grade) return <span class={`frame ${p.rarity}`}><Art p={p} big={big} />{children}</span>;
   const by = companyOf(x), { name: brand, from, to, ink } = LABELS[by.id], fill = (end: string) => <linearGradient id={id + end} x2="1" y2=".4"><stop stop-color={from} /><stop offset="1" stop-color={to} /></linearGradient>;
-  return <span class={`frame slab ${name}`} data-by={by.id}>
+  return <span class="frame slab" data-by={by.id}>
     <span class="well"><span class={`shine ${p.rarity}`}><Art p={p} big={big} /></span></span>
     <svg class="label" viewBox="0 0 225 44" aria-hidden="true">{fill('l')}
       <rect width="225" height="44" rx="6" fill={`url(#${id}l)`} />

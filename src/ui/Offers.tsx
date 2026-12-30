@@ -12,6 +12,7 @@ import { inDays, money, parseMoney } from './format';
 import { canCopy } from '../engine/copies';
 import { Copies } from './Copies';
 import { Signs } from './Inspect';
+import { Heading } from './Tile';
 import { useKept } from './view';
 import { act, say } from './store';
 
@@ -26,10 +27,9 @@ const BUY_AT = [75, 80, 85, 90, 95, 100], SELL_AT = [80, 90, 95, 100, 105, 110, 
 export function Offers({ g }: { g: Game }) {
   const [part, setPart] = useKept<string>('offers.part', 'deals', ['deals', 'copies']), open = canCopy(g) || !!g.shady, copies = open && part === 'copies';
   const parts = open && <div class="seg two" role="group" aria-label="Kinds of deals"><button aria-pressed={!copies} onClick={() => setPart('deals')}>Offers</button><button aria-pressed={copies} onClick={() => setPart('copies')}>Copies</button></div>;
-  if (copies) return <><div class="heading"><h2>Copies</h2></div>{parts}<Copies g={g} /></>;
+  if (copies) return <><Heading title="Copies" />{parts}<Copies g={g} /></>;
   return <>
-    <div class="heading"><h2>Offers</h2>
-    </div>
+    <Heading title="Offers" />
     {parts}
     <div class="autos">
       <label class="auto">Auto-buy at<select data-on={g.autoBuy ? '' : undefined} value={g.autoBuy} onChange={e => { g.autoBuy = Number(e.currentTarget.value); act(null); }}>

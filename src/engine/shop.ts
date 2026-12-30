@@ -4,10 +4,11 @@ import { nextPayment, overdue } from './bank';
 import { CONFIG as C } from './config';
 import { eventCrowd, forWish, newClub, planned, prizes, readClub, spare, today, turnout, type Club } from './community';
 import { caught } from './fakes';
-import { asset, credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
+import { asset, credit, delivery, guidePrice, hourOf, level, note, stranger, type Game, type Refusal } from './game';
 import { newCounter, sellSingle, runCounter, type Counter } from './singles';
 import { wanted } from './news';
 import { bonus, readNames, readStaff, type Names, type Staff } from './staff';
+import { isObject, list, whole } from './read';
 import { between, normal, rand } from './rng';
 
 export type Kind = 'pack' | 'box';
@@ -52,7 +53,7 @@ export interface Shop {
 
 const S = C.shop;
 export const PER_BOX = S.packsPerBox;
-export const emptyTally = (): Tally => ({ visitors: 0, buyers: 0, dear: 0, empty: 0, sales: 0, costs: 0, goods: 0, rent: 0, ads: 0, wages: 0, by: {} });
+const emptyTally = (): Tally => ({ visitors: 0, buyers: 0, dear: 0, empty: 0, sales: 0, costs: 0, goods: 0, rent: 0, ads: 0, wages: 0, by: {} });
 export const profit = (t: Tally) => t.sales - t.goods - t.costs - t.rent - t.ads - t.wages;
 const DAYS_KEPT = 14;
 /** Several days added up. */
@@ -116,7 +117,6 @@ export function advertise(g: Game, kind: AdKind): Refusal {
   return null;
 }
 export const room = (kind: Kind) => kind === 'pack' ? S.packsPerShelf : S.boxesPerShelf;
-const hourOf = (hour: number) => ((hour % 24) + 24) % 24;
 export const isOpen = (g: Game) => !!g.shop && !g.shop.owes && hourOf(g.hour) >= g.shop.opens && hourOf(g.hour) < g.shop.closes;
 
 /** Stock at what it cost, cards in the case at the guide price, and the deposit. */
@@ -442,7 +442,7 @@ export function counterAsk(g: Game, id: number, cents: number): { done: boolean;
 }
 
 function readCounter(x: unknown): Counter {
-  const c = newCounter(), o = (typeof x === 'object' && x !== null ? x : {}) as Partial<Counter>, whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  const c = newCounter(), o = (typeof x === 'object' && x !== null ? x : {}) as Partial<Counter>;
   const card = (i: { product: string; condition: number }) => BY_ID.has(i?.product) && typeof i.condition === 'number';
   if (whole(o.places)) c.places = Math.min(C.singles.mostPlaces, o.places);
   if (Array.isArray(o.prices) && o.prices.length === c.prices.length && o.prices.every(whole)) c.prices = o.prices;
@@ -455,10 +455,8 @@ function readCounter(x: unknown): Counter {
 
 /** Reads the shop from a save. Returns undefined if there isn't one that can be used. */
 export function readShop(x: unknown, hour: number): Shop | undefined {
-  const isObject = (o: unknown): o is Record<string, any> => typeof o === 'object' && o !== null && !Array.isArray(o);
-  const whole = (o: unknown): o is number => Number.isInteger(o) && (o as number) >= 0;
   if (!isObject(x)) return undefined;
-  const known = (set: unknown) => SETS.some(s => s.id === set), list = (o: unknown): unknown[] => (Array.isArray(o) ? o : []);
+  const known = (set: unknown) => SETS.some(s => s.id === set);
   const counts = (o: unknown, start: number) => Object.fromEntries(SETS.map(s => [s.id, isObject(o) && whole(o[s.id]) ? o[s.id] : start]));
   const tally = (o: unknown): Tally | null => {
     if (!isObject(o)) return null;
