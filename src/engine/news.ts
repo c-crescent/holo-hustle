@@ -48,16 +48,14 @@ function share(s: Story, age: number): number {
   if (!s.true) return Math.max(0, Math.min(age, 2 * N.shows - age) / (2 * N.shows));
   return Math.min(1, age / full, Math.max(0, (over - age) / (over - until)));
 }
-/** The push on a price tonight. Part of every move is gone a day later, so this makes up for that. */
-export function newsPull(g: Game, p: Product): number {
-  let sum = 0;
-  for (const s of g.news ?? []) {
-    const age = dayOf(g) - s.day;
-    if (age > N.days[2] + 1 || !isAbout(s, p)) continue;
-    sum += Math.log(1 + N.kinds[s.about].size) * (s.up ? 1 : -1) * (share(s, age) - C.moveMemory * share(s, age - 1));
-  }
-  return sum;
+/** What each story does to its prices tonight. Part of every move is gone a day later, so this makes up for that. */
+export function newsPulls(g: Game): [Story, number][] {
+  return (g.news ?? []).flatMap((s): [Story, number][] => {
+    const age = dayOf(g) - s.day, change = share(s, age) - C.moveMemory * share(s, age - 1);
+    return change ? [[s, Math.log(1 + N.kinds[s.about].size) * (s.up ? 1 : -1) * change]] : [];
+  });
 }
+export const newsPull = (pulls: [Story, number][], p: Product) => pulls.reduce((sum, [s, push]) => sum + (isAbout(s, p) ? push : 0), 0);
 
 /** Rares and holos that more people than usual list this morning, because they are in the news. */
 export const inDemand = (g: Game): string[] => (g.news ?? []).filter(s => dayOf(g) - s.day < N.days[0] && (s.true || dayOf(g) < shows(s))).flatMap(s => {

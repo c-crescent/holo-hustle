@@ -1,4 +1,4 @@
-import { inDemand, newsPull, runNews, type Story } from './news';
+import { inDemand, newsPull, newsPulls, runNews, type Story } from './news';
 import { debt, runBank, type Loan } from './bank';
 import { checkGoals } from './goals';
 import { banned, BANNED, isOver, runShady, type Shady } from './copies';
@@ -245,7 +245,7 @@ function release(g: Game, s: CardSet): void {
 }
 
 function movePrices(g: Game, weekEnds: boolean): void {
-  const { products, retired } = out(g);
+  const { products, retired } = out(g), news = newsPulls(g);
   for (const p of products) {
     const m = g.markets[p.id];
     m.base *= Math.exp(Math.log(1 + C.growthPerYear[p.rarity]) / 365 + (C.growthSpread / Math.sqrt(365)) * normal(g));
@@ -253,7 +253,7 @@ function movePrices(g: Game, weekEnds: boolean): void {
       if (retired.some(s => s.id === p.set)) m.base *= (1 + C.retiredPerYear) ** (1 / 365);
       else m.base += (packPrice(g, p.set) - m.base) * C.packPricePull;
     }
-    m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g) + pull(g, p) + newsPull(g, p);
+    m.move = m.move * C.moveMemory + C.noise.find(([below]) => m.base < below)![1] * normal(g) + pull(g, p) + (news.length ? newsPull(news, p) : 0);
     if (rand(g) < C.spikesPerDay)
       m.move += between(g, C.spikeSize[0], C.spikeSize[1]) * (rand(g) < C.spikeUpShare ? 1 : -1);
     m.guide += (truePrice(m) - m.guide) / C.guideLagDays;

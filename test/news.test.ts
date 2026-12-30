@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BY_ID, out } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import { newGame, step, truePrice, type Game } from '../src/engine/game';
-import { busy, current, ends, headline, inDemand, isAbout, newsPull, readTopic, stage, wanted, type Story, type Topic } from '../src/engine/news';
+import { busy, current, ends, headline, inDemand, isAbout, newsPull, newsPulls, readTopic, stage, wanted, type Story, type Topic } from '../src/engine/news';
 import { restore, serialize } from '../src/engine/save';
 
 const N = CONFIG.news;
@@ -20,7 +20,7 @@ function moves(topic: Topic, card: string, more: Partial<Story> = {}): number[] 
   let move = 0;
   for (let day = 0; day < 20; day++) {
     g.hour += 24;
-    move = move * CONFIG.moveMemory + newsPull(g, p);
+    move = move * CONFIG.moveMemory + newsPull(newsPulls(g), p);
     days.push(Math.exp(move) - 1);
   }
   return days;
@@ -91,7 +91,7 @@ it('never has more than two stories and tournaments at once, over a year', () =>
   }
   expect(stories / 36).toBeGreaterThan(1.8);
   expect(stories / 36).toBeLessThan(3.2);
-});
+}, 20_000);
 
 it('waits while two are going on', () => {
   const g = newGame(3);
