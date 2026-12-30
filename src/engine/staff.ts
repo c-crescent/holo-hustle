@@ -29,6 +29,8 @@ export interface Worker {
   days: Work[];
 }
 export type Staff = Partial<Record<Role, Worker>>;
+/** The names the player gave people. They keep them when they are let go and hired again. */
+export type Names = Partial<Record<Role, string>>;
 
 /** Whether somebody is working this week, so their bonus counts. */
 export const works = (g: Game, role: Role) => !!g.shop?.staff[role]?.here;
@@ -37,8 +39,20 @@ export const bonus = <T,>(g: Game, role: Role, on: T, off: T) => works(g, role) 
 /** Staff never take the player's cash below this. */
 const reserve = (g: Game) => Math.max(S.reserve, bills(g));
 
+export const nameOf = (g: Game, role: Role) => g.shop?.names[role] ?? S.people[role].name;
+const tidy = (name: string) => [...name.replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, S.longest).join('').trim();
+/** Gives somebody another name. Without one they get their first name back. */
+export function rename(g: Game, role: Role, to: string): Refusal {
+  const s = g.shop, name = tidy(to);
+  if (!s) return 'You don’t have a shop.';
+  if (ROLES.some(r => r !== role && nameOf(g, r).toLowerCase() === (name || S.people[role].name).toLowerCase())) return `Someone else is already called ${name || S.people[role].name}.`;
+  if (name && name !== S.people[role].name) s.names[role] = name;
+  else delete s.names[role];
+  return null;
+}
+
 export function hire(g: Game, role: Role): Refusal {
-  const s = g.shop, { wage, name } = S.people[role];
+  const s = g.shop, { wage } = S.people[role], name = nameOf(g, role);
   if (!s) return 'You don’t have a shop.';
   if (s.staff[role]) return `${name} already works for you.`;
   if (g.cash - wage < S.reserve) return `You need $${(wage + S.reserve) / 100}, so there’s money left after the first week’s wage.`;
@@ -47,10 +61,10 @@ export function hire(g: Game, role: Role): Refusal {
   return null;
 }
 function pay(g: Game, s: Shop, role: Role): void {
-  const { wage, name } = S.people[role];
+  const { wage } = S.people[role];
   g.cash -= wage;
   s.today.wages += wage;
-  note(g, 'shop', `Paid ${name} for the week`, -wage);
+  note(g, 'shop', `Paid ${nameOf(g, role)} for the week`, -wage);
 }
 export function dismiss(g: Game, role: Role): Refusal {
   if (!g.shop?.staff[role]) return 'They don’t work for you.';
@@ -93,13 +107,13 @@ export function runStaff(g: Game): void {
   const s = g.shop;
   if (!s) return;
   for (const role of ROLES) {
-    const w = s.staff[role], { name, wage } = S.people[role];
+    const w = s.staff[role], { wage } = S.people[role];
     if (!w || g.hour < w.due) continue;
     w.due += 168;
     const before = w.here;
     w.here = g.cash - wage >= S.reserve;
     if (w.here) pay(g, s, role);
-    else if (before) note(g, 'shop', `There wasn’t enough money for ${name}, who stays home this week`, 0);
+    else if (before) note(g, 'shop', `There wasn’t enough money for ${nameOf(g, role)}, who stays home this week`, 0);
   }
   if (!isOpen(g)) return;
   const opening = g.hour % 24 === s.opens;
@@ -181,4 +195,13 @@ export function readStaff(x: unknown): Staff {
     };
   }
   return staff;
+}
+/** Names from a save. One that is missing or can't be a name is left out. */
+export function readNames(x: unknown): Names {
+  const names: Names = {};
+  for (const role of ROLES) {
+    const name = (x as Record<string, unknown> | null | undefined)?.[role];
+    if (typeof name === 'string' && tidy(name)) names[role] = tidy(name);
+  }
+  return names;
 }

@@ -6,7 +6,7 @@ import { eventCrowd, forWish, newClub, planned, prizes, readClub, spare, today, 
 import { caught } from './fakes';
 import { asset, credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
 import { newCounter, sellSingle, runCounter, type Counter } from './singles';
-import { bonus, readStaff, type Staff } from './staff';
+import { bonus, readNames, readStaff, type Names, type Staff } from './staff';
 import { between, normal, pick, rand } from './rng';
 
 export type Kind = 'pack' | 'box';
@@ -41,6 +41,7 @@ export interface Shop {
   club: Club;
   visits: Visit[];
   staff: Staff;
+  names: Names;
   /** The campaign that is running. */
   ad?: { kind: AdKind; ends: number };
   today: Tally;
@@ -136,7 +137,7 @@ export function signLease(g: Game): Refusal {
   g.shop = {
     rentDue: g.hour + 168, owes: 0, opens: 10, closes: 19, back: perSet(0), loose: perSet(0), taken: 0, orders: [], supply: boxes(g), repeat: perSet(0),
     shelves: out(g).stocked.slice(-S.shelves).map(s => ({ set: s.id, kind: 'pack', left: 0, percent: S.percent })),
-    asks: [], counter: newCounter(), club: newClub(), staff: {}, visits: [], today: emptyTally(), days: [],
+    asks: [], counter: newCounter(), club: newClub(), staff: {}, names: {}, visits: [], today: emptyTally(), days: [],
   };
   note(g, 'shop', 'Signed the lease on your shop', -(S.deposit + S.rent));
   return null;
@@ -467,7 +468,7 @@ export function readShop(x: unknown, hour: number): Shop | undefined {
     back: counts(x.back, 0), loose: counts(x.loose, 0), taken: whole(x.taken) ? x.taken : 0, supply: counts(x.supply, 0), repeat: counts(x.repeat, 0),
     orders: list(x.orders).filter((o): o is Shop['orders'][number] => isObject(o) && known(o.set) && whole(o.arrives)),
     asks: list(x.asks).filter((a): a is Ask => isObject(a) && known(a.set) && [a.id, a.cash, a.limit, a.patience, a.ends].every(whole) && typeof a.from === 'string' && typeof a.said === 'string'),
-    counter: readCounter(x.counter), club: readClub(x.club), staff: readStaff(x.staff),
+    counter: readCounter(x.counter), club: readClub(x.club), staff: readStaff(x.staff), names: readNames(x.names),
     visits: list(x.visits).filter((v): v is Visit => isObject(v) && [v.id, v.hour, v.shelf, v.cents].every(whole) && typeof v.outcome === 'string'),
     ...(isObject(x.ad) && AD_KINDS.includes(x.ad.kind) && whole(x.ad.ends) && { ad: { kind: x.ad.kind, ends: x.ad.ends } }),
     today: tally(x.today) ?? emptyTally(), days: list(x.days).map(tally).filter(d => d !== null).slice(-DAYS_KEPT),

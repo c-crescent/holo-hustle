@@ -1,7 +1,9 @@
+import { useState } from 'preact/hooks';
 import { CONFIG } from '../engine/config';
 import type { Game } from '../engine/game';
-import { dismiss, hire, lately, ROLES, setLimit, type Role, type Work } from '../engine/staff';
+import { dismiss, hire, lately, nameOf, rename, ROLES, setLimit, type Role, type Work } from '../engine/staff';
 import type { Shop } from '../engine/shop';
+import { Icon } from './Icon';
 import { inDays, money } from './format';
 import { act } from './store';
 
@@ -47,16 +49,28 @@ export function Portrait({ role }: { role: Role }) {
   </svg>;
 }
 
+/** Somebody's name, which can be changed where it stands. Enter or leaving it saves, Escape takes it back. */
+function Name({ g, role }: { g: Game; role: Role }) {
+  const name = nameOf(g, role), [text, setText] = useState<string | null>(null);
+  const done = () => {
+    if (text !== null && text.trim() !== name) { const refused = rename(g, role, text); act(refused, refused ?? `The ${S.people[role].title.toLowerCase()} is called ${nameOf(g, role)} now.`); }
+    setText(null);
+  };
+  return <label class="name" title="Change the name"><input aria-label={`Name of the ${S.people[role].title.toLowerCase()}`} maxLength={S.longest} size={Math.max(3, (text ?? name).length)} autocomplete="off" spellcheck={false}
+    value={text ?? name} onInput={e => setText(e.currentTarget.value)} onBlur={done}
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') setText(null); }} /><Icon name="pen" /></label>;
+}
+
 /** The people who can work in the shop, with the limits the player gives them. */
 export function Staff({ g, s }: { g: Game; s: Shop }) {
   return <section class="staff"><h3>Staff</h3>
     <p>Each person takes over some of the work and adds something of their own. They never sell from your collection, and cards that look wrong are left for you.</p>
     <ul>{ROLES.map(role => {
       const p = S.people[role], info = PEOPLE[role], w = s.staff[role], short = p.wage + S.reserve - g.cash, week = w && lately(g, w), what = week && summary(week);
-      return <li key={role} data-on={w ? '' : undefined} aria-label={`${p.name}, ${p.title.toLowerCase()}`}>
+      return <li key={role} data-on={w ? '' : undefined} aria-label={`${nameOf(g, role)}, ${p.title.toLowerCase()}`}>
         <Portrait role={role} />
         <div>
-          <p class="person"><b>{p.name}</b><span>{p.title}, {money(p.wage)} a week</span></p>
+          <div class="person"><Name g={g} role={role} /><span>{p.title}, {money(p.wage)} a week</span></div>
           <p>{info.job} <b>Adds:</b> {info.adds}</p>
           {w && <div class="limits">
             {info.limit && <label>{info.limit[0]}<select value={w.percent} onChange={e => act(setLimit(g, role, { percent: Number(e.currentTarget.value) }))}>
@@ -69,8 +83,8 @@ export function Staff({ g, s }: { g: Game; s: Shop }) {
           {w && <p class="muted">{w.here ? `Paid for ${inDays(w.due - g.hour)} more.` : `At home, because you’d have had less than ${money(S.reserve)} left. Back in ${inDays(w.due - g.hour)} if there’s enough then.`}
             {' '}{what ? `Last 7 days: ${what}${week!.cents > 0 ? `, ${money(week!.cents)} ${info.earned}` : ''}.` : 'Nothing done yet.'}</p>}
         </div>
-        {w ? <button class="chip" onClick={() => act(dismiss(g, role), `${p.name} doesn’t work for you any more.`)}>Let go</button>
-          : <button class="chip" disabled={short > 0} title={short > 0 ? `You need ${money(p.wage + S.reserve)}, so there’s money left after the wage` : undefined} onClick={() => act(hire(g, role), `${p.name} starts right away.`)}>Hire</button>}
+        {w ? <button class="chip" onClick={() => act(dismiss(g, role), `${nameOf(g, role)} doesn’t work for you any more.`)}>Let go</button>
+          : <button class="chip" disabled={short > 0} title={short > 0 ? `You need ${money(p.wage + S.reserve)}, so there’s money left after the wage` : undefined} onClick={() => act(hire(g, role), `${nameOf(g, role)} starts right away.`)}>Hire</button>}
       </li>;
     })}</ul>
     <p>Wages are paid each week. Anyone who would leave you with less than {money(S.reserve)} stays home that week and costs nothing.</p>
@@ -82,6 +96,6 @@ export function StaffToday({ g }: { g: Game }) {
   const here = ROLES.filter(role => g.shop?.staff[role]);
   return here.length ? <section><h3>Your staff today</h3><ul class="todo crew">{here.map(role => {
     const w = g.shop!.staff[role]!;
-    return <li key={role}><Portrait role={role} /><span>{S.people[role].name}<small>{w.here ? summary(lately(g, w, 1)) || 'Nothing yet' : 'At home this week'}</small></span></li>;
+    return <li key={role}><Portrait role={role} /><span>{nameOf(g, role)}<small>{w.here ? summary(lately(g, w, 1)) || 'Nothing yet' : 'At home this week'}</small></span></li>;
   })}</ul></section> : null;
 }

@@ -643,6 +643,18 @@ test('move between cards with the arrow keys', async ({ page }) => {
   await expect(page.getByRole('searchbox')).toBeFocused();
 });
 
+test('a reload is not mistaken for another tab', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  await page.reload();
+  const hear = (change: string) => page.evaluate(([key, more]) => { dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) + more })); }, [KEY, change]);
+  await hear('');
+  await tab(page, 'Offers').click();
+  await expect(page.getByText('Playing in another tab')).toHaveCount(0);
+  await hear(' ');
+  await expect(page.getByText('Playing in another tab')).toBeVisible();
+});
+
 test('sound can be turned off and stays off', async ({ page }) => {
   await page.addInitScript(() => {
     const real = AudioContext.prototype.createOscillator;
@@ -987,6 +999,16 @@ test('hire someone for the shop, set their limits, and let them go', async ({ pa
   await page.reload();
   await tab(page, 'Shop').click();
   await expect(seller.getByLabel('Asks at least')).toHaveValue('80');
-  await seller.getByRole('button', { name: 'Let go' }).click();
-  await expect(seller.getByRole('button', { name: 'Hire' })).toBeVisible();
+  const name = page.getByLabel('Name of the seller'), renamed = page.getByRole('listitem', { name: 'Ash K, seller' });
+  await name.fill('Nobody');
+  await name.press('Escape');
+  await expect(name).toHaveValue('Theo');
+  await name.fill('');
+  await name.pressSequentially('Ash K');
+  await name.press('Enter');
+  await expect(renamed).toBeVisible();
+  await page.reload();
+  await tab(page, 'Shop').click();
+  await renamed.getByRole('button', { name: 'Let go' }).click();
+  await expect(renamed.getByRole('button', { name: 'Hire' })).toBeVisible();
 });

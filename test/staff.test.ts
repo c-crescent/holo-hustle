@@ -4,7 +4,7 @@ import { bulkPrice, collect, fee, guidePrice, myListings, newGame, slots, step, 
 import { worth } from '../src/engine/grading';
 import { restore, serialize } from '../src/engine/save';
 import { guideFor, signLease, traffic } from '../src/engine/shop';
-import { dismiss, hire, lately, ROLES, runStaff, setLimit, type Role } from '../src/engine/staff';
+import { dismiss, hire, lately, nameOf, rename, ROLES, runStaff, setLimit, type Role } from '../src/engine/staff';
 
 const S = CONFIG.staff;
 /** A shop that has just opened for the day, with these people working in it. */
@@ -181,4 +181,34 @@ it('is saved, and a shop from an older save has nobody', () => {
   const s = JSON.parse(serialize(g));
   delete s.shop.staff;
   expect(restore(JSON.stringify(s))!.shop!.staff).toEqual({});
+});
+
+describe('names', () => {
+  it('can be changed, and stay when someone is let go and hired again', () => {
+    const g = shop('clerk');
+    expect(rename(g, 'clerk', '  Ash \n Ketchum ')).toBeNull();
+    expect(nameOf(g, 'clerk')).toBe('Ash Ketchum');
+    dismiss(g, 'clerk'); hire(g, 'clerk');
+    expect(g.log[0].text).toContain('Ash Ketchum');
+    expect(nameOf(restore(serialize(g))!, 'clerk')).toBe('Ash Ketchum');
+  });
+
+  it('go back to the first one when left empty, and two people never share one', () => {
+    const g = shop();
+    rename(g, 'clerk', 'Ash');
+    expect(rename(g, 'buyer', 'ash')).not.toBeNull();
+    expect(nameOf(g, 'buyer')).toBe(S.people.buyer.name);
+    rename(g, 'clerk', ' ');
+    expect(nameOf(g, 'clerk')).toBe(S.people.clerk.name);
+    rename(g, 'clerk', 'x'.repeat(50));
+    expect(nameOf(g, 'clerk')).toHaveLength(S.longest);
+  });
+
+  it('are the first ones in a save without any, or with broken ones', () => {
+    const s = JSON.parse(serialize(shop()));
+    for (const names of [undefined, null, 'x', { clerk: 5, buyer: '  ' }]) {
+      s.shop.names = names;
+      expect(restore(JSON.stringify(s))!.shop!.names).toEqual({});
+    }
+  });
 });

@@ -256,6 +256,8 @@ export const CONFIG = {
     reserve: 30_000,
     /** Days ahead the host plans, days before the seller lowers a price, and what is left of it then. */
     notice: 5, staleDays: 10, cut: 0.92,
+    /** The most letters in a name. */
+    longest: 16,
     people: {
       clerk: { name: 'Robin', title: 'Clerk', wage: 2_000, percent: 95, most: 20_000 },
       buyer: { name: 'Marty', title: 'Buyer', wage: 1_000, percent: 70, most: 6_000 },
