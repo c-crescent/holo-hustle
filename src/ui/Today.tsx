@@ -6,7 +6,7 @@ import { BY_ID, out } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../engine/game';
 import { Coming } from './Events';
-import { ago, inDays, money } from './format';
+import { ago, inDays, money, packCount } from './format';
 import { GoalRow, nextGoals } from './Progress';
 import { NewsToday } from './News';
 import { StaffToday } from './Staff';
@@ -41,7 +41,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
         <li><span>{bids.length ? `Winning ${bids.filter(leading).length} of ${bids.length} ${bids.length === 1 ? 'auction' : 'auctions'}` : 'No open bids'}</span><button class="chip" onClick={() => onGo('auctions')}>See<span class="hide"> auctions</span></button></li>
         <li><span>{slotsUsed(g)} of {slots(g)} selling places used</span><button class="chip" onClick={() => onGo('selling')}>See<span class="hide"> what you sell</span></button></li>
         {g.shop && <li><span>{overdue(g) ? `Bills unpaid, ${inDays(graceLeft(g) ?? 0)} until you go bankrupt` : `${g.shop.today.buyers} of ${g.shop.today.visitors} customers bought today`}<small>Rent in {inDays(g.shop.rentDue - g.hour)}</small></span><button class="chip" onClick={() => onGo('shop')}>See<span class="hide"> your shop</span></button></li>}
-        <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
+        <li><span>{packCount(rank(g).now.packs, 'new ')} of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
     <StaffToday g={g} />
     {nextGoals(g, 2).length > 0 && <section><h3>Next milestones</h3><ul class="goals">{nextGoals(g, 2).map(goal => <GoalRow key={goal.id} g={g} goal={goal} />)}</ul></section>}
@@ -61,7 +61,7 @@ const HINTS: Hint[] = [
   { id: 'start', when: g => g.log.length === 0, title: 'Turn $100 into $1,000',
     text: 'Buy a pack from the local game shop and open it. Packs pay off on average, though not every time. You can also buy cards priced below their market price and sell them for more.', go: ['See the shop', 'market'] },
   { id: 'open', when: g => g.packsOpened === 0 && ready(g).length > 0, title: 'Your first pack is ready',
-    text: 'It holds 11 cards. The last one is the rare, and about 1 in 3 is a holo.', go: ['Go to your inventory', 'cards'] },
+    text: 'The last card is the rare one. In about 1 pack in 3 it’s a holo, or something even better.', go: ['Go to your inventory', 'cards'] },
   { id: 'level', when: g => level(g) > 0, title: 'Your reputation went up',
     text: 'Everything you sell counts. Each level brings more packs of every set and more selling places. Point at your level in the bottom bar, or tap it, to see what comes next.' },
   { id: 'auction', when: g => level(g) >= CONFIG.auctions.level, title: 'You can sell by auction now',
@@ -70,10 +70,10 @@ const HINTS: Hint[] = [
     text: 'Open a card to see its condition, pick a company, and compare what each grade would make it worth. A top grade can triple the price of a holo. A low one isn’t worth the fee.', go: ['Go to your inventory', 'cards'] },
   { id: 'fakes', when: g => g.log.some(e => e.kind === 'fake') || g.auctions.some(a => a.fake !== undefined), title: 'Watch out for fakes',
     text: 'Some strangers pass on fakes in auctions and trades. Look at the condition of a card before you pay, and be careful when the price is too good. Packs and ordinary listings are always real.', go: ['See the auctions', 'auctions'] },
-  { id: 'newset', when: g => out(g).sets.length > 3 && !out(g).retired.length, title: 'A new set is out',
-    text: 'New cards start expensive and settle within a few weeks, so pull them early and sell them early. Shops only stock the four newest sets.', go: ['See the shop', 'market'] },
-  { id: 'retired', when: g => out(g).retired.length > 0, title: 'A set is out of print',
-    text: 'Shops no longer have packs of the oldest set. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
+  { id: 'newset', when: g => g.log.some(e => e.kind === 'set'), title: 'A new set is out',
+    text: 'New cards start expensive and settle within a few weeks, so pull them early and sell them early. Old and recent sets come out side by side, and shops only stock the three newest of each.', go: ['See the shop', 'market'] },
+  { id: 'retired', when: g => out(g).retired.length > 0 && g.log.some(e => e.kind === 'set'), title: 'A set is out of print',
+    text: 'Shops no longer have packs of the oldest sets. Sealed ones only turn up in online listings now, and they slowly become more valuable.', go: ['See the listings', 'market'] },
   { id: 'copies', when: g => canCopy(g), title: 'Someone offers you copies',
     text: 'A stranger can make copies of valuable cards, to pass off as real. You never need them to do well, and getting caught can cost you everything. They’re under Offers if you’re curious.' },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',

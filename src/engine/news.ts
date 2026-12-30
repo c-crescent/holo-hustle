@@ -1,5 +1,5 @@
 // News about cards, invented like the prices. A story moves the prices of some cards for a while, then they come back.
-import { BY_ID, LOVED, out, PRODUCTS, SETS, type Product } from './catalog';
+import { BY_ID, isHolo, LOVED, out, PRODUCTS, SETS, type Product } from './catalog';
 import { CONFIG as C } from './config';
 import { hourOf, note, type Game } from './game';
 import { pick, rand } from './rng';
@@ -23,7 +23,7 @@ export interface Story extends Topic {
 
 /** The Pokémon on a card, whoever owns it and whatever form it is in. */
 const species = new Map(PRODUCTS.filter(p => p.rarity !== 'pack' && p.type !== 'Trainer' && p.type !== 'Energy')
-  .map(p => [p.id, p.name.replace(/^(Dark|Light|Shining|.+['’]s) /, '').replace(/ \[.\]$| ?[♀♂]$/, '')]));
+  .map(p => [p.id, p.name.replace(/^(Dark|Light|Shining|Radiant|Hisuian|Galarian|Alolan|Paldean|Origin Forme|Single Strike|Rapid Strike|.+['’]s) /, '').replace(/ (V|VMAX|VSTAR|ex|\[.\])$| ?[♀♂]$/, '')]));
 export const isAbout = (t: Topic, p: Product): boolean =>
   t.about === 'all' || (t.about === 'set' ? p.set === t.key : t.about === 'type' ? p.type === t.key : species.get(p.id) === t.key);
 
@@ -59,7 +59,7 @@ export const newsPull = (pulls: [Story, number][], p: Product) => pulls.reduce((
 
 /** Rares and holos that more people than usual list this morning, because they are in the news. */
 export const inDemand = (g: Game): string[] => (g.news ?? []).filter(s => dayOf(g) - s.day < N.days[0] && (s.true || dayOf(g) < shows(s))).flatMap(s => {
-  const cards = out(g).products.filter(p => (p.rarity === 'rare' || p.rarity === 'holo') && isAbout(s, p));
+  const cards = out(g).products.filter(p => (p.rarity === 'rare' || isHolo(p.rarity)) && isAbout(s, p));
   return cards.length ? Array.from({ length: N.listings }, () => pick(g, cards).id) : [];
 });
 /** How many times as likely a customer is to ask for this set. */
@@ -86,7 +86,7 @@ function write(g: Game, day: number): Story {
   do {
     let r = rand(g);
     about = KINDS.find(k => (r -= N.kinds[k].share) < 0) ?? 'set';
-    key = about === 'pokemon' ? species.get(pick(g, o.products.filter(p => (p.rarity === 'rare' || p.rarity === 'holo') && species.has(p.id))).id)!
+    key = about === 'pokemon' ? species.get(pick(g, o.products.filter(p => (p.rarity === 'rare' || isHolo(p.rarity)) && species.has(p.id))).id)!
       : about === 'set' ? pick(g, o.sets).id : about === 'type' ? pick(g, LOVED) : '';
   } while (current(g).some(s => s.about === about && s.key === key) || (about === 'type' && g.cup?.type === key));
   const up = rand(g) < 0.5, rumour = rand(g) < N.rumours;

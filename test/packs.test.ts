@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { out, BY_ID, SETS, type Rarity } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
-import { bulkPrice, buyPacks, fee, guidePrice, level, newGame, openPack, sell, sellBulk, slots, spares, step, type Game, type Item, weekly } from '../src/engine/game';
+import { bulkPrice, buyPacks, fee, guidePrice, level, newGame, openPack, PACKS, sell, sellBulk, slots, spares, step, type Game, type Item, weekly } from '../src/engine/game';
 import { restore, serialize } from '../src/engine/save';
 
 const start = newGame(5);
@@ -15,13 +15,13 @@ function open(g: Game, set = 'base1', cost = 499): Item[] {
 }
 const rarities = (cards: Item[]) => cards.map(c => BY_ID.get(c.product)!.rarity);
 
-it('holds 7 commons, 3 uncommons and a rare from its own set, with no repeats', () => {
+it('holds commons, uncommons and one better card from its own set, with no repeats', () => {
   for (const { id } of SETS) for (let i = 0; i < 50; i++) {
-    const cards = open(fresh(i), id), got = rarities(cards);
-    expect(got.slice(0, 10)).toEqual([...Array<Rarity>(7).fill('common'), ...Array<Rarity>(3).fill('uncommon')]);
-    expect(['rare', 'holo', 'shining']).toContain(got[10]);
+    const cards = open(fresh(i), id), got = rarities(cards), { common, uncommon, last } = PACKS[id];
+    expect(got.slice(0, -1)).toEqual([...Array<Rarity>(common).fill('common'), ...Array<Rarity>(uncommon).fill('uncommon')]);
+    expect(last.map(([r]) => r)).toContain(got.at(-1));
     expect(cards.every(c => BY_ID.get(c.product)!.set === id)).toBe(true);
-    expect(new Set(cards.map(c => c.product)).size).toBe(11);
+    expect(new Set(cards.map(c => c.product)).size).toBe(cards.length);
   }
 });
 
@@ -68,9 +68,9 @@ it('keeps the pack count in saves, and starts it at zero for older saves', () =>
 
 /** What a pack bought at guide price earns after fees, as a share of its price. */
 function profit(g: Game, set: string): number {
-  const price = guidePrice(g, `${set}-pack`), cards = open(g, set, price), top = guidePrice(g, cards[10].product);
+  const price = guidePrice(g, `${set}-pack`), cards = open(g, set, price), top = guidePrice(g, cards.at(-1)!.product);
   g.items = [];
-  return (bulkPrice(g, cards.slice(0, 10)) + top - fee(g, top)) / price - 1;
+  return (bulkPrice(g, cards.slice(0, -1)) + top - fee(g, top)) / price - 1;
 }
 
 it('pays off to open packs from every set, now and after two years', () => {
@@ -85,7 +85,7 @@ it('pays off to open packs from every set, now and after two years', () => {
       expect(days[Math.floor(days.length / 10)]).toBeGreaterThan(-0.2);
     }
   }
-}, 90_000);   // plays 32 years, about 15 seconds here and twice that on a busy server
+}, 180_000);   // plays 32 years, about 25 seconds here and twice that on a busy server
 
 it('sells commons and uncommons in one go, and nothing else', () => {
   const g = fresh(), cards = open(g), extra = spares(g), price = bulkPrice(g, extra);
@@ -108,9 +108,8 @@ it('moves older saves to the new prices once', () => {
 
 it('sells packs from the store until they run out, and restocks every week', () => {
   const g = fresh();
-  g.cash = 10_000;
+  g.cash = 10_000; g.store.base2 = 2;
   const price = guidePrice(g, 'base2-pack');
-  expect(g.store).toEqual({ base1: 2, base2: 2, base3: 2 });
   expect(buyPacks(g, 'base2', 2)).toBeNull();
   expect(g.cash).toBe(10_000 - 2 * price);
   expect(g.items).toHaveLength(2);
@@ -118,14 +117,15 @@ it('sells packs from the store until they run out, and restocks every week', () 
   for (const [set, n] of [['base2', 1], ['base1', 3], ['base1', 0], ['base1', -1], ['nope', 1]] as [string, number][])
     expect(buyPacks(g, set, n)).not.toBeNull();
   for (let h = 0; h < 168; h++) step(g);
-  expect(g.store).toEqual({ base1: 2, base2: 2, base3: 2 });
+  expect(Object.keys(g.store).sort()).toEqual(['base1', 'base2', 'base3', 'swsh10', 'swsh10.5', 'swsh11']);
+  expect(g.store).toEqual(weekly(g));
   g.cash = 1;
   expect(buyPacks(g, 'base1', 1)).not.toBeNull();
 });
 
 it('earns reputation by the value of what is sold, which unlocks more', () => {
   const g = fresh(), [, second] = CONFIG.reputation;
-  buyPacks(g, 'base1', 2);
+  buyPacks(g, 'base1', 1);
   g.items = [];
   g.sold = second.sold - 100;
   const cards = open(g);
@@ -133,7 +133,7 @@ it('earns reputation by the value of what is sold, which unlocks more', () => {
   expect(sellBulk(g, cards.map(c => c.id))).toBeNull();
   expect(level(g)).toBe(1);
   expect(slots(g)).toBe(second.slots);
-  expect(g.store).toEqual({ base1: second.packs - 2, base2: second.packs, base3: second.packs });
+  expect(g.store).toEqual({ ...weekly(g), base1: second.packs - 1 });
   for (let h = 0; h < 168; h++) step(g);
   expect(g.store).toEqual(weekly(g));
   expect(restore(serialize(g))).toEqual(g);
@@ -149,7 +149,7 @@ it('gives older saves the reputation their history shows', () => {
 it('stocks a set that came out after the save', () => {
   const g = fresh(), old = JSON.parse(serialize(g));
   old.store = { base1: 0, base2: 1 };
-  expect(restore(JSON.stringify(old))!.store).toEqual({ base1: 0, base2: 1, base3: CONFIG.reputation[0].packs });
+  expect(restore(JSON.stringify(old))!.store).toEqual({ ...weekly(g), base1: 0, base2: 1 });
 });
 
 it('counts sales to the marketplace at their price', () => {

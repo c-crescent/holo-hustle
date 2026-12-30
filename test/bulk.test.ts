@@ -3,7 +3,7 @@ import { buyPacks, guidePrice, myListings, newGame, openPack, repriceMany, sellM
 
 function opened(packs = 2) {
   const g = newGame(8);
-  g.cash = 100_000;
+  g.cash = 100_000; g.store.base1 = packs;
   buyPacks(g, 'base1', packs);
   for (const x of [...g.items]) openPack(g, x.id);
   return g;

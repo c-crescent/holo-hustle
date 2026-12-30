@@ -4,7 +4,7 @@ import { checkGoals } from './goals';
 import { banned, BANNED, isOver, runShady, type Shady } from './copies';
 import { pull, runCommunity, type Cup } from './community';
 import { auctions, held, myAuctions, openAuctions, YOU, type Auction } from './auctions';
-import { BY_ID, out, pool, PRODUCTS, SETS, type CardSet, type Rarity } from './catalog';
+import { BY_ID, isHolo, out, pool, PRODUCTS, replaced, SETS, type CardSet, type Product, type Rarity } from './catalog';
 // Money is always whole cents and time is always whole in-game hours.
 import { CONFIG as C } from './config';
 import { FAKE, receive, sentBack, traits, type Traits } from './fakes';
@@ -103,8 +103,8 @@ export interface Game extends HasRng {
 }
 
 const WARMUP_WEEKS = 26;
-/** Older guide prices are dropped, so a long game still fits in the browser's storage. The chart shows half of this. */
-const HISTORY_WEEKS = 104;
+/** Older guide prices are dropped, so a long game still fits in the browser's storage. The chart shows all of this. */
+export const HISTORY_WEEKS = 52;
 const NAMES_A = ['holo', 'mint', 'binder', 'pixel', 'dial_up', 'cardboard', 'sleeve', 'lucky', 'attic', 'mall', 'recess', 'garage'];
 const NAMES_B = ['hunter', 'king', 'kid', 'mom', 'trader', 'fan', 'dealer', 'wizard', 'cat', 'collector'];
 
@@ -216,6 +216,15 @@ export function step(g: Game): void {
 }
 
 const inSet = Object.groupBy(PRODUCTS, p => `${p.set} ${p.rarity}`);
+/** What a pack of a set holds, and the chances for its last card, rarest first and adding up to 1. */
+export const PACKS = Object.fromEntries(SETS.map(s => {
+  const { common, uncommon, best } = C.lines[s.line].pack, last: [Rarity, number][] = [];
+  let left = 0;   // what the rarities this set doesn't have pass on
+  for (const [r, chance] of best) if (inSet[`${s.id} ${r}`]) { last.push([r, chance + left]); left = 0; } else left += chance;
+  const rest = 1 - last.reduce((sum, [, chance]) => sum + chance, 0);
+  if (inSet[`${s.id} rare`]) last.push(['rare', rest]); else last.at(-1)![1] += rest;
+  return [s.id, { common, uncommon, last }];
+}));
 
 /** What a pack should cost, given what its cards sell for after fees. See packPriceShare. */
 function packPrice(g: Game, set: string): number {
@@ -223,9 +232,10 @@ function packPrice(g: Game, set: string): number {
     const cards = inSet[`${set} ${r}`]!;
     return cards.reduce((sum, c) => sum + g.markets[c.id].base, 0) / cards.length;
   };
-  const bulk = C.bulkRate * (C.pack.common * average('common') + C.pack.uncommon * average('uncommon'));
-  const kept = 1 - C.feeRate, plain = bulk + kept * average('rare'), lucky = bulk + kept * average('holo');
-  return plain + C.packPriceShare * C.pack.holoChance * (lucky - plain);
+  const { common, uncommon, last } = PACKS[set], kept = 1 - C.feeRate, usual = average(last.at(-1)![0]);
+  // Nobody counts on a shining card, so the price treats it as a holo.
+  const lucky = last.reduce((sum, [r, chance]) => sum + chance * (average(r === 'shining' ? 'holo' : r) - usual), 0);
+  return C.bulkRate * (common * average('common') + uncommon * average('uncommon')) + kept * (usual + C.packPriceShare * lucky);
 }
 
 /** Gives a new set's cards and packs a market. Everyone wants them at first, so they start above their usual level. */
@@ -237,7 +247,7 @@ export function launch(g: Game, set: string): void {
 /** A set comes out. Shops make room for it by dropping the oldest one they have. */
 function release(g: Game, s: CardSet): void {
   launch(g, s.id);
-  const { packs } = C.reputation[level(g)], gone = out(g).retired.at(-1);
+  const { packs } = C.reputation[level(g)], gone = replaced(s);
   g.store[s.id] = packs;
   if (gone) delete g.store[gone.id];
   newInShop(g, s, gone);
@@ -309,10 +319,14 @@ export const stranger = (g: Game) => `${pick(g, NAMES_A)}_${pick(g, NAMES_B)}${M
 /** The hour something sent now will arrive. */
 export const delivery = (g: Game) => g.hour + Math.round(24 * between(g, C.deliveryDays[0], C.deliveryDays[1]));
 
+const choose = (g: Game, mix: Partial<Record<Rarity, number>>) => { let r = rand(g); return (Object.keys(mix) as Rarity[]).find(k => (r -= mix[k]!) < 0); };
+/** Any card that is out, by how often strangers have each rarity. Some of the holos are something better. */
+export function anyCard(g: Game, mix: Partial<Record<Rarity, number>>, otherwise: Rarity): Product {
+  const r = choose(g, mix) ?? otherwise;
+  return pick(g, pool(g, r === 'holo' ? choose(g, C.better) ?? r : r));
+}
 function sellerListing(g: Game, only?: string): Listing {
-  let r = rand(g);
-  const rarity = (Object.keys(C.supply) as Rarity[]).find(k => (r -= C.supply[k]) < 0) ?? 'rare';
-  const product = only ?? pick(g, pool(g, rarity)).id;
+  const product = only ?? anyCard(g, C.supply, 'rare').id;
   let q = rand(g);
   const [, lo, hi] = C.sellers.find(([share]) => (q -= share) < 0) ?? C.sellers[0];
   return {
@@ -374,14 +388,17 @@ export function openPack(g: Game, itemId: number): Item[] | string {
   if (pack.arrives > g.hour) return 'It hasn’t arrived yet.';
   g.packsOpened++;
   const due = g.packsOpened === C.protectedPacks && g.holosPulled === 0;
-  const roll = rand(g), holo = roll < C.pack.holoChance || due, shining = roll < C.pack.shiningChance && !!inSet[`${p.set} shining`];
-  if (holo) g.holosPulled++;
+  const { common, uncommon, last } = PACKS[p.set];
+  let roll = rand(g);
+  const found = last.find(([, chance]) => (roll -= chance) < 0)?.[0] ?? last.at(-1)![0];
+  const best = due && !isHolo(found) ? last.findLast(([r]) => isHolo(r))![0] : found;
+  if (isHolo(best)) g.holosPulled++;
 
   const draw = (rarity: Rarity, count: number) => {
     const left = [...inSet[`${p.set} ${rarity}`]!];
     return Array.from({ length: count }, () => left.splice(Math.floor(rand(g) * left.length), 1)[0]);
   };
-  const cards = [...draw('common', C.pack.common), ...draw('uncommon', C.pack.uncommon), ...draw(shining ? 'shining' : holo ? 'holo' : 'rare', 1)];
+  const cards = [...draw('common', common), ...draw('uncommon', uncommon), ...draw(best, 1)];
 
   // Split what the pack cost by what each card is worth, so profit on every card stays honest.
   let cost = pack.cost, worth = cards.reduce((sum, c) => sum + guidePrice(g, c.id), 0);

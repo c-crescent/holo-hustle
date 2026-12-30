@@ -1,10 +1,10 @@
 import { openAuctions, YOU, type Auction } from './auctions';
-import { BY_ID, out } from './catalog';
+import { BY_ID, out, replaced } from './catalog';
 import { readCup } from './community';
 import { readShady } from './copies';
 import { companyOf } from './grading';
 import { CONFIG } from './config';
-import { launch, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
+import { HISTORY_WEEKS, launch, newMarket, weekly, type Game, type Item, type Listing, type Market } from './game';
 import { GOALS } from './goals';
 import { readNews } from './news';
 import type { Offer } from './offers';
@@ -111,7 +111,7 @@ export function restore(text: string): Game | null {
     && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)) && (o.looks === undefined || (Array.isArray(o.looks) && o.looks.length === o.cards.length && o.looks.every(l => isObject(l) && isNumber(l.condition)))));
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
   const shop = readShop(s.shop, g.hour);
-  if (shop) { g.shop = shop; for (const o of missed) newInShop(g, o, now.sets[now.sets.indexOf(o) - CONFIG.stockedSets]); }
+  if (shop) { g.shop = shop; for (const o of missed) newInShop(g, o, replaced(o)); }
   const cup = readCup(s.cup);
   if (cup) g.cup = cup;
   const news = readNews(s.news);
@@ -135,5 +135,5 @@ function readMarket(x: unknown): Market | null {
   if (!isObject(x) || !positive(x.base) || !isNumber(x.move) || !positive(x.guide)) return null;
   if (!Array.isArray(x.history) || x.history.length < 2 || !x.history.every(positive)) return null;
   const sales = Array.isArray(x.sales) ? x.sales.filter(e => Array.isArray(e) && isNumber(e[0]) && isNumber(e[1])) : [];
-  return { base: x.base, move: x.move, guide: x.guide, history: x.history, sales };
+  return { base: x.base, move: x.move, guide: x.guide, history: x.history.slice(-HISTORY_WEEKS), sales };
 }

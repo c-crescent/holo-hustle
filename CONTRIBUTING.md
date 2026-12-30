@@ -38,6 +38,7 @@ The whole game reads its cards from one file, `src/data/cards.json`. Replace it 
 | --- | --- |
 | `id`, `name` | A short id without spaces, and the name on screen |
 | `released` | The date, like `1999-06-16`. Sets from before the game starts are there from the first day. At least one must be |
+| `line` | Which line the set belongs to: `2022` for recent sets, or leave it out for the classic ones. A set of the 2022 line comes out 23 years earlier in the game than its date, so 2023 stands next to 2000 |
 | `packCents` | What a booster pack costs, in cents |
 | `color`, `logo`, `cover` | The wrapper: its colour, a link to a logo, and the id of the card shown on it |
 
@@ -47,12 +48,12 @@ The whole game reads its cards from one file, `src/data/cards.json`. Replace it 
 
 | Field | What it is |
 | --- | --- |
-| `id`, `set`, `num`, `name` | The card, its set and its number |
-| `rarity` | `common`, `uncommon`, `rare`, `holo` or `shining` |
+| `id`, `set`, `num`, `name` | The card, its set and its number. The number can be text, like `TG05` |
+| `rarity` | `common`, `uncommon`, `rare`, `holo`, `shining`, `double`, `illustration`, `ultra` or `secret` |
 | `type` | One of the types |
 | `art` | A link to a picture (`.webp`, `.png`, `.jpg` or `.svg`), a TCGdex card link without an ending, or `null` for a drawn card |
 | `cents` | The starting price in cents |
 
-A pack holds 7 commons, 3 uncommons and 1 rare, and one rare in three is a holo. Each set needs at least that many different cards. A set can also have `shining` cards, which take the place of the holo in 1 pack in 72 and don't count toward completing the set.
+A classic pack holds 7 commons, 3 uncommons and 1 rare, and one rare in three is a holo. A recent one holds 5 commons, 4 uncommons and 1 rare or better. The chances are under `lines` in `src/engine/config.ts`. Each set needs at least that many different cards. Rarities a set doesn't have pass their chance on to the next one. `shining`, `illustration`, `ultra` and `secret` cards don't count toward completing a set.
 
 Saves only make sense with the sets they were played with, so start a new game after a swap. Please don't add card pictures to this repository. Link to them instead.

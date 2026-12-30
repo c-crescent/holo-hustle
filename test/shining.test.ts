@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 import { BY_ID, PRODUCTS, SETS } from '../src/engine/catalog';
-import { CONFIG } from '../src/engine/config';
 import { newGame, openPack, step } from '../src/engine/game';
-import { cardsIn, setProgress, shiningIn } from '../src/engine/goals';
+import { cardsIn, extrasIn, setProgress } from '../src/engine/goals';
 import { restore, serialize } from '../src/engine/save';
 
 const g = newGame(3), neo4 = SETS.find(s => s.id === 'neo4')!;
@@ -14,14 +13,14 @@ const pull = (set: string, n: number) => Array.from({ length: n }, (_, i) => {
 
 it('puts a shining card in about 1 pack in 72, in place of a holo, and only in sets that have them', () => {
   const all = pull('neo4', 20_000), share = (r: string) => all.filter(x => x === r).length / all.length;
-  expect(share('shining')).toBeCloseTo(CONFIG.pack.shiningChance, 2);
+  expect(share('shining')).toBeCloseTo(1 / 72, 2);
   expect(share('shining')).toBeGreaterThan(0.01);
-  expect(share('holo') + share('shining')).toBeCloseTo(CONFIG.pack.holoChance, 1);
+  expect(share('holo') + share('shining')).toBeCloseTo(1 / 3, 1);
   expect(pull('neo1', 2_000)).not.toContain('shining');
 });
 
 it('counts a set as complete without its shining cards', () => {
-  expect([shiningIn('neo3').length, shiningIn('neo4').length, shiningIn('base1').length]).toEqual([2, 8, 0]);
+  expect([extrasIn('neo3').length, extrasIn('neo4').length, extrasIn('base1').length]).toEqual([2, 8, 0]);
   g.items = cardsIn('neo4').map((p, i) => ({ id: 2e6 + i, product: p.id, condition: 1, cost: 1, arrives: 0 }));
   expect(setProgress(g, 'neo4')).toMatchObject({ all: 105, have: 105, cost: 0 });
 });

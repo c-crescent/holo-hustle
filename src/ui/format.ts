@@ -1,4 +1,5 @@
 import { CONFIG } from '../engine/config';
+import { PACKS } from '../engine/game';
 
 export const money = (cents: number) =>
   (cents < 0 ? '−$' : '$') + (Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -24,4 +25,12 @@ export function parseMoney(text: string): number | null {
   const clean = text.replace(/[$,\s]/g, '');
   return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) : null;
 }
-export const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', holo: 'Holo rare', shining: 'Shining', pack: 'Sealed pack' };
+export const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', holo: 'Holo rare', shining: 'Shining', double: 'Double rare', illustration: 'Illustration rare', ultra: 'Ultra rare', secret: 'Secret rare', pack: 'Sealed pack' };
+/** What a pack of a set holds, in words. */
+export function inside(set: string): string {
+  const { common, uncommon, last } = PACKS[set], better = last.filter(([r]) => r !== 'rare'), one = (chance: number) => `1 pack in ${Math.max(2, Math.round(1 / chance))}`;
+  const all = better.reduce((sum, [, chance]) => sum + chance, 0), [top, chance] = better[0], what = better.length > 1 ? 'a holo or better' : 'a holo';
+  return `${common + uncommon + 1} cards: ${common} common, ${uncommon} uncommon and 1 rare. ${all > 0.99 ? `The last one is always ${what}` : `About ${one(all)} has ${what}`}${better.length > 1 ? `, and about ${one(chance)} has a ${RARITY[top].toLowerCase()} card` : ''}.`;
+}
+
+export const packCount = (n: number, kind = '') => `${n} ${kind}pack${n === 1 ? '' : 's'}`;

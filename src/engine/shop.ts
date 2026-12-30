@@ -92,6 +92,21 @@ function replace(g: Game, s: Shop): void {
     note(g, 'shop', `Shelf ${i + 1} now holds ${next.name}, since ${old.name} is out of print`, 0);
   }
 }
+/** All sets, with the ones on show in front. Orders go in this order, in case the cash doesn't reach. */
+function shownFirst(s: Shop): CardSet[] {
+  const shown = (o: CardSet) => Number(s.shelves.some(x => x.set === o.id));
+  return [...SETS].sort((a, b) => shown(b) - shown(a));
+}
+/** An empty shelf with nothing on the way for it takes a set that is waiting in the stock room and isn't on show. */
+function useSpare(g: Game, s: Shop): void {
+  for (const [i, x] of s.shelves.entries()) {
+    if (x.left || inHand(s, x.set)) continue;
+    const next = SETS.find(o => (s.back[o.id] || (x.kind === 'pack' && s.loose[o.id])) && !s.shelves.some(y => y.set === o.id));
+    if (!next) continue;
+    x.set = next.id;
+    note(g, 'shop', `Shelf ${i + 1} was empty, so it now holds ${next.name} from the stock room`, 0);
+  }
+}
 export const canLease = (g: Game) => level(g) >= S.level;
 export const boxesAWeek = (g: Game) => S.boxes[level(g)];
 /** What one pack or box is worth by the guide. A box costs less than its packs one by one. */
@@ -213,8 +228,9 @@ export function addShelf(g: Game): Refusal {
   if (s.shelves.length >= S.mostShelves) return 'There’s no room for more shelves.';
   if (g.cash < S.shelfCost) return 'You don’t have enough cash.';
   g.cash -= S.shelfCost;
-  // A new shelf starts with whatever isn't on show yet.
-  const free = (['pack', 'box'] as Kind[]).flatMap(kind => out(g).stocked.map(o => ({ set: o.id, kind }))).find(o => !s.shelves.some(x => x.set === o.set && x.kind === o.kind));
+  // A new shelf starts with whatever isn't on show yet: packs on the first four, then boxes.
+  const kinds: Kind[] = s.shelves.filter(x => x.kind === 'pack').length < 4 ? ['pack', 'box'] : ['box', 'pack'];
+  const free = kinds.flatMap(kind => out(g).stocked.map(o => ({ set: o.id, kind }))).find(o => !s.shelves.some(x => x.set === o.set && x.kind === o.kind));
   s.shelves.push({ ...(free ?? { set: out(g).stocked[0].id, kind: 'pack' }), left: 0, percent: S.percent });
   fill(s);
   note(g, 'shop', 'Bought a shelf', -S.shelfCost);
@@ -336,13 +352,13 @@ export function runShop(g: Game): void {
   if (g.hour % 168 === 0) {
     s.supply = boxes(g);
     s.taken = 0;
-    for (const { id } of SETS) {
+    for (const { id } of shownFirst(s)) {
       const afford = Math.floor(Math.max(0, g.cash - S.rent) / wholesale(g, id)), space = S.mostStored - s.back[id] - s.orders.filter(o => o.set === id).length;
       const count = Math.min(s.repeat[id] ?? 0, s.supply[id], afford, space);
       if (count > 0) order(g, id, count);
     }
   }
-  if (hourOf(g.hour) === s.opens) { replace(g, s); fill(s); }
+  if (hourOf(g.hour) === s.opens) { replace(g, s); useSpare(g, s); fill(s); }
   if (isOpen(g)) {
     s.today.costs += S.hourCost;
     const n = traffic(g, s);
@@ -389,7 +405,7 @@ export function setAllPercents(g: Game, percent: number): Refusal {
 export function orderAll(g: Game): Refusal {
   if (!g.shop) return 'You don’t have a shop.';
   let any = false, more = true;
-  while (more) { more = false; for (const { id } of SETS) if (order(g, id) === null) any = more = true; }
+  while (more) { more = false; for (const { id } of shownFirst(g.shop)) if (order(g, id) === null) any = more = true; }
   return any ? null : 'There’s nothing you can order right now.';
 }
 

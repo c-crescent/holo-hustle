@@ -2,11 +2,11 @@ import { expect, test as base, type Page } from '@playwright/test';
 
 const KEY = 'holo-hustle:save';
 
-// Every test runs without the art server and fails on any page error.
+// Every test runs without the art servers and fails on any page error.
 const test = base.extend<{ errors: string[] }>({
   errors: [async ({ page, context }, use) => {
     const errors: string[] = [];
-    await context.route('**/assets.tcgdex.net/**', r => r.abort());
+    await context.route(/assets\.tcgdex\.net|images\.pokemontcg\.io/, r => r.abort());
     page.on('pageerror', e => errors.push(e.message));
     await use(errors);
     expect(errors).toEqual([]);
@@ -214,12 +214,13 @@ test('answer offers from strangers', async ({ page }) => {
 test('buy packs from the store and open them all', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Buy 1 Base Set pack' }).click();
-  await page.getByRole('button', { name: 'Buy 2 Jungle packs' }).click();
-  await expect(page.locator('.store li').nth(1)).toContainText('Sold out');
+  await page.getByRole('button', { name: 'Buy 1 Lost Origin pack' }).click();
+  await page.getByRole('button', { name: 'Buy 1 Fossil pack' }).click();
+  await expect(page.locator('.store li').nth(0)).toContainText('Sold out');
   await page.getByRole('button', { name: 'Open all 3' }).click();
   await expect(page.getByRole('heading', { name: /^Your 3 packs are worth/ })).toBeVisible();
   await expect(page.locator('.pulls li')).toHaveCount(3);
-  await page.getByRole('button', { name: /^Sell the 30 commons and uncommons for/ }).click();
+  await page.getByRole('button', { name: /^Sell the 29 commons and uncommons for/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   // The three rares, a pack for the first sale, and another if there was a holo.
   await expect(tab(page, /^Inventory [45]$/)).toBeVisible();
@@ -241,12 +242,12 @@ test('cards keep their size when details open, and the chosen one stays in view'
 test('the bottom bar shows cash, inventory, the goal and the reputation level', async ({ page }) => {
   await page.goto('/');
   const bar = page.getByRole('contentinfo');
-  await expect(bar.getByLabel('Reputation')).toHaveText('NewcomerSell $250.00 more for Regular');
+  await expect(bar.getByLabel('Reputation')).toHaveText('NewcomerSell $400.00 more for Regular');
   // Pointing at the level explains it, and so does a tap.
   const level = bar.getByLabel('Reputation'), about = level.getByRole('status');
   await expect(about).toHaveCount(0);
   await level.hover();
-  await expect(about).toContainText('more to become Regular, with 3 packs of each set a week');
+  await expect(about).toContainText('more to become Regular, with 2 packs of each set a week');
   await page.locator('#search').hover();
   await expect(about).toHaveCount(0);
   await level.getByRole('button').dispatchEvent('click', { pointerType: 'touch' });
@@ -347,9 +348,9 @@ test('listings can be limited to a price range', async ({ page }) => {
 
 test('the hour moves on while the clock runs', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('contentinfo')).toContainText('Mon, Nov 1, 1999 12 AM');
+  await expect(page.getByRole('contentinfo')).toContainText('Mon, Nov 1, 1999 / 2022 12 AM');
   await page.getByRole('button', { name: '1×' }).click();
-  await expect(page.getByRole('contentinfo')).toContainText('Nov 1, 1999 3 AM');
+  await expect(page.getByRole('contentinfo')).toContainText('Nov 1, 1999 / 2022 3 AM');
   // The date never runs into the money, at any width.
   for (const width of [320, 390, 760, 900, 1181, 1440]) {
     await page.setViewportSize({ width, height: 800 });
@@ -402,7 +403,7 @@ test('an offer for a card also shows in its details', async ({ page }) => {
 for (const height of [720, 900]) test(`filters stay in place while the lists scroll, ${height} high`, async ({ page }) => {
   await page.setViewportSize({ width: page.viewportSize()!.width, height });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Buy 2 Jungle packs' }).click();
+  for (const set of ['Jungle', 'Fossil']) await page.getByRole('button', { name: `Buy 1 ${set} pack` }).click();
   await page.getByRole('button', { name: 'Open all 2' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   for (const name of ['Inventory', 'Market']) {
@@ -486,7 +487,7 @@ async function dealer(page: Page) {
   await page.goto('/');
   await buyFirst(page);
   const save = JSON.parse(await stored(page)), id = save.nextId + 10;
-  save.sold = 90000; save.cash = 20000;
+  save.sold = 130_000; save.cash = 20000;
   save.items = [{ id, product: 'base1-4', condition: 0.97, cost: 400, arrives: 0 }];
   save.offers = [];
   await openWith(page, JSON.stringify(save));
@@ -584,13 +585,14 @@ test('a new set comes out, and the shop says which one leaves next', async ({ pa
   // The morning before Base Set 2, with nothing else going on.
   const save = JSON.parse(await stored(page)), day = 86_400_000, hour = (Date.UTC(2000, 1, 24) - Date.UTC(1999, 10, 1)) / day * 24 - 1;
   await openWith(page, JSON.stringify({ ...save, hour, listings: [], items: [], auctions: [], offers: [] }));
-  await expect(page.locator('.store li')).toHaveCount(3);
+  await expect(page.locator('.store li')).toHaveCount(6);
   await expect(page.locator('.store-foot')).toContainText('Base Set 2 comes out in');
   await page.getByRole('button', { name: '1×' }).click();
   await expect(page.getByRole('button', { name: 'Buy 1 Base Set 2 pack' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('.store li')).toHaveCount(4);
+  await expect(page.locator('.store li')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Buy 1 Base Set pack' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Pause' }).click();
-  await expect(page.getByLabel('Set', { exact: true }).locator('optgroup')).toHaveCount(2);
+  await expect(page.getByLabel('Set', { exact: true }).locator('optgroup')).toHaveCount(4);   // 1999, 2000, 2022 and 2023
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -807,8 +809,8 @@ test('the shop says what needs doing and explains the week', async ({ page }) =>
   await expect(page.getByText(/^Shelf 2 is empty/)).toBeVisible();
   await page.getByRole('button', { name: /^Order everything left for/ }).click();
   await expect(page.getByText('Nothing needs your attention.')).toBeVisible();
-  await page.getByRole('button', { name: /^Shelf 2, Jungle packs/ }).click();
-  await expect(page.locator('.racks li[data-on]')).toContainText('Jungle packs');
+  await page.getByRole('button', { name: /^Shelf 2, Lost Origin packs/ }).click();
+  await expect(page.locator('.racks li[data-on]')).toContainText('Lost Origin packs');
   await page.getByLabel('Price every shelf').selectOption('110');
   await expect(page.getByLabel('Price on shelf 3')).toHaveValue('110');
   const save = JSON.parse(await stored(page));

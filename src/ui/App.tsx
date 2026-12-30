@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { myBids } from '../engine/auctions';
-import { BY_ID, nextSet, out, type Rarity } from '../engine/catalog';
+import { BY_ID, nextSet, out, replaced, type Rarity } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
 import { buyPacks, guidePrice, isMine, openPack, rank, slotsUsed, type Game, type Item, type Listing } from '../engine/game';
 import { owned } from '../engine/goals';
@@ -12,7 +12,7 @@ import { Bankrupt, Fortune, ThrownOut } from './Bank';
 import { isOver } from '../engine/copies';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
-import { day, fullDay, inDays, money, parseMoney, RARITY } from './format';
+import { day, fullDay, inDays, money, packCount, parseMoney, RARITY } from './format';
 import { canLease } from '../engine/shop';
 import { Icon, type IconName } from './Icon';
 import { Offers } from './Offers';
@@ -203,7 +203,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
 }
 
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
-  const soon = nextSet(g), leaves = out(g).stocked.length >= CONFIG.stockedSets && out(g).stocked[0];
+  const soon = nextSet(g), leaves = soon && replaced(soon);
   const sets = out(g).stocked.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
@@ -213,12 +213,12 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
       const buy = (n: number) => act(buyPacks(g, s.id, n), n > 1 ? `Bought ${n} packs.` : 'Bought 1 pack.');
       return <li key={s.id} data-out={left ? undefined : ''}>
         <div class="frame"><Art p={BY_ID.get(product)!} /></div>
-        <div><h3>{s.name}</h3><p><b>{money(each)}</b> <span class="muted">{left ? `${left} left` : 'Sold out'}</span></p>
+        <div><h3>{s.name}</h3><p class="muted year">{s.year}</p><p><b>{money(each)}</b> <span class="muted">{left ? `${left} left` : 'Sold out'}</span></p>
           <p class="buttons"><button class="chip" disabled={can < 1} aria-label={`Buy 1 ${s.name} pack`} onClick={() => buy(1)}>Buy 1</button>
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{rank(g).now.packs} packs of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {soon.name} comes out in {inDays(soon.from - g.hour)}{leaves && `, and ${leaves.name} leaves the shop then`}.</>}</span>
+    <p class="store-foot"><span class="muted">{packCount(rank(g).now.packs)} of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {soon.name} comes out in {inDays(soon.from - g.hour)}{leaves && `, and ${leaves.name} leaves the shop then`}.</>}</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }
@@ -250,7 +250,7 @@ function Settings({ onReset, onBack }: { onReset: (won: boolean) => void; onBack
     <section>
       <h3>About</h3>
       <p>Holo Hustle is free and <a href="https://github.com/c-crescent/holo-hustle">open source</a>. It is an unofficial fan game, not affiliated with Nintendo, The Pokémon Company or Wizards of the Coast.</p>
-      <p>Card art loads from <a href="https://tcgdex.dev">TCGdex</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>
+      <p>Card art loads from <a href="https://tcgdex.dev">TCGdex</a> and <a href="https://pokemontcg.io">pokemontcg.io</a>. Prices are invented, based on today’s values from <a href="https://tcgcsv.com">TCGCSV</a>.</p>
     </section>
   </div></div>;
 }

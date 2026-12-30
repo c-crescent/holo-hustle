@@ -34,9 +34,14 @@ export function Art({ p, big = false }: { p: Product; big?: boolean }) {
 /** The small sign for how rare a card is. The shapes differ, so nobody has to tell colours apart. */
 export function Mark({ r, alone = false }: { r: Rarity; /** There is no word next to it. */ alone?: boolean }) {
   if (r === 'pack') return null;
-  const star = 'M6 .8l1.6 3.4 3.7.5-2.7 2.6.7 3.7L6 9.2 2.7 11l.7-3.7L.7 4.7l3.7-.5z';
-  return <svg class="mark" viewBox="0 0 12 12" width="12" height="12" role="img" aria-label={RARITY[r]} aria-hidden={!alone} fill={r === 'rare' ? 'none' : 'currentColor'} stroke="currentColor" stroke-width={r === 'rare' ? 1.3 : 0} stroke-linejoin="round">
-    <title>{RARITY[r]}</title>{r === 'common' ? <circle cx="6" cy="6" r="3.6" /> : <path d={r === 'uncommon' ? 'M6 .8L11.2 6 6 11.2.8 6z' : r === 'shining' ? 'M6 0L7 4.2 10.2 1.8 7.8 5 12 6 7.8 7 10.2 10.2 7 7.8 6 12 5 7.8 1.8 10.2 4.2 7 0 6 4.2 5 1.8 1.8 5 4.2z' : star} />}</svg>;
+  const star = 'M6 .8l1.6 3.4 3.7.5-2.7 2.6.7 3.7L6 9.2 2.7 11l.7-3.7L.7 4.7l3.7-.5z', outline = r === 'rare' || r === 'illustration';
+  const small = (at: string) => <path d={star} transform={`translate(${at}) scale(.52)`} />;
+  return <svg class="mark" viewBox="0 0 12 12" width="12" height="12" role="img" aria-label={RARITY[r]} aria-hidden={!alone} fill={outline ? 'none' : 'currentColor'} stroke="currentColor" stroke-width={outline ? 1.3 : 0} stroke-linejoin="round">
+    <title>{RARITY[r]}</title>{r === 'common' ? <circle cx="6" cy="6" r="3.6" />
+      : r === 'double' ? <>{small('-.2 3')}{small('6 3')}</>
+      : r === 'ultra' ? <>{small('2.9 -.3')}{small('-.2 5.8')}{small('6 5.8')}</>
+      : r === 'illustration' ? <><rect x="1" y="1" width="10" height="10" rx="1.5" /><path d={star} transform="translate(2.7 2.6) scale(.55)" fill="currentColor" stroke="none" /></>
+      : <path d={r === 'uncommon' ? 'M6 .8L11.2 6 6 11.2.8 6z' : r === 'secret' ? 'M.6 2.6L3.6 5.4 6 1l2.4 4.4 3-2.8L10.3 10.6H1.7z' : r === 'shining' ? 'M6 0L7 4.2 10.2 1.8 7.8 5 12 6 7.8 7 10.2 10.2 7 7.8 6 12 5 7.8 1.8 10.2 4.2 7 0 6 4.2 5 1.8 1.8 5 4.2z' : star} />}</svg>;
 }
 
 /** Each wrapper shows a card from the set, cut to its picture, under the set’s logo. */
