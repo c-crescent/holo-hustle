@@ -16,6 +16,10 @@ export function useKept<T extends string>(key: string, start: T, allowed?: reado
   return [value, next => { view[key] = next; store(); set(next); }];
 }
 
+/** Reads or changes such a choice from another page. */
+export const kept = (key: string) => view[key];
+export function keep(key: string, value: string): void { view[key] = value; store(); }
+
 /** For a new or loaded game, which starts with nothing filtered. */
 export function resetView() {
   view = {};

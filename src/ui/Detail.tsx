@@ -14,6 +14,7 @@ import { offerItem } from '../engine/offers';
 import { Bid, HowToSell, MyAuction } from './Auctions';
 import { InCase, ToCase } from './Case';
 import { Copy, Fake, Inspect } from './Inspect';
+import { InNews } from './News';
 import { Deal, Haggle } from './Offers';
 import { Card } from './Slab';
 import { act, COLLECTED, say, setSpeed, store } from './store';
@@ -44,6 +45,7 @@ export function Detail({ g, sel, onSelect, onOpen }:
         <div>
           <h2>{p.name}</h2>
           <p class="muted">{p.setName}{p.num ? ` ${p.num}` : ''}<br /><Mark r={p.rarity} /> {RARITY[p.rarity]}{copies > 1 && <><br />You have {copies}</>}</p>
+          <InNews g={g} p={p} />
           <p class="guide"><span>{item?.exposed ? 'Worth' : 'Market price'}{x.grade && `, grade ${x.grade}`}</span><b>{money(worth(g, x))}</b></p>
         </div>
       </div>

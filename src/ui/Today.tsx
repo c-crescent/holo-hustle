@@ -8,6 +8,7 @@ import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../e
 import { Coming } from './Events';
 import { ago, inDays, money } from './format';
 import { GoalRow, nextGoals } from './Progress';
+import { NewsToday } from './News';
 import { StaffToday } from './Staff';
 import { isPack } from './Tile';
 
@@ -44,6 +45,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
       </ul></section>
     <StaffToday g={g} />
     {nextGoals(g, 2).length > 0 && <section><h3>Next milestones</h3><ul class="goals">{nextGoals(g, 2).map(goal => <GoalRow key={goal.id} g={g} goal={goal} />)}</ul></section>}
+    <NewsToday g={g} onGo={() => onGo('news')} />
     <section><h3>Coming up</h3><Coming g={g} /></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
     <section><h3>Latest sales</h3>
@@ -52,7 +54,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
   </aside>;
 }
 
-type Go = 'market' | 'auctions' | 'cards' | 'offers' | 'selling' | 'shop';
+type Go = 'market' | 'news' | 'auctions' | 'cards' | 'offers' | 'selling' | 'shop';
 interface Hint { id: string; when: (g: Game, speed: number) => boolean; title: string; text: string; go?: [string, Go] }
 /** Shown one at a time, at the moment each one helps. The first that fits wins. */
 const HINTS: Hint[] = [
@@ -82,6 +84,8 @@ const HINTS: Hint[] = [
     text: 'A trade night brings in cards, buyers and people who become regulars. Plan it for a weekend, a few days ahead. You’ll find the calendar under Events.', go: ['Go to your shop', 'shop'] },
   { id: 'cup', when: g => !!g.cup, title: 'A big tournament is coming',
     text: 'Everyone wants cards of one type before it. Their prices climb for about two weeks, then come down again. Your day and your progress show what’s coming up.' },
+  { id: 'news', when: g => !!g.news?.length, title: 'Cards are in the news',
+    text: 'A story makes people want some cards more or less, and prices follow for about two weeks. Buy early, or sell while everyone wants them.', go: ['Read the news', 'news'] },
   { id: 'stock', when: g => !!g.shop && !g.shop.orders.length && !g.shop.shelves.some(x => x.left) && !Object.values(g.shop.back).some(Boolean), title: 'Your shelves are empty',
     text: 'Order a box of each set under Stock, and choose a weekly order so the shop keeps going by itself.', go: ['Go to your shop', 'shop'] },
   { id: 'offer', when: g => g.offers.length > 0, title: 'Someone made you an offer',

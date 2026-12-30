@@ -643,6 +643,35 @@ test('move between cards with the arrow keys', async ({ page }) => {
   await expect(page.getByRole('searchbox')).toBeFocused();
 });
 
+test('the news lights up, leads to its cards and marks them', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const g = JSON.parse(await stored(page)), day = Math.floor(g.hour / 24);
+  g.news = [
+    { id: g.nextId + 1, about: 'set', key: 'base2', day, up: true, line: 0, rumour: true, true: false },
+    { id: g.nextId, about: 'pokemon', key: 'Gengar', day: day - 40, up: true, line: 0, rumour: false, true: true },
+  ];
+  await openWith(page, JSON.stringify(g));
+  const news = page.locator('.top').getByRole('button', { name: /^News/ });
+  await expect(news).toHaveAccessibleName('News, something new');
+  const listAt = async () => (await page.locator('.tiles').boundingBox())!.y, before = await listAt();
+  await news.click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Collectors rediscover Jungle' }).first()).toContainText('Rumour');
+  await expect(page.locator('.news li').filter({ hasText: 'Gengar' })).toContainText('Prices are back to normal');
+  await tab(page, 'Market').click();
+  await expect(news).toHaveAccessibleName('News');
+  expect(await listAt()).toBe(before);
+  await news.click();
+  await page.getByRole('button', { name: 'Show Jungle cards in the listings' }).click();
+  await expect(rows(page).first()).toBeVisible();
+  for (const text of await rows(page).allTextContents()) expect(text).toContain('Jungle');
+  await rows(page).first().click();
+  await expect(page.locator('.detail')).toContainText('Collectors rediscover Jungle (rumour)');
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.getByRole('button', { name: 'Jungle cards ×' }).click();
+  await expect(page.getByRole('button', { name: 'Buy 1 Fossil pack' })).toBeVisible();
+});
+
 test('a reload is not mistaken for another tab', async ({ page }) => {
   await page.goto('/');
   await buyFirst(page);

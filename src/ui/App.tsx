@@ -25,9 +25,11 @@ import { setSound, soundOn } from './sound';
 import { act, playHere, restart, setSpeed, store, useStore } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today } from './Today';
-import { resetView, useKept } from './view';
+import { isAbout, readTopic, type Topic } from '../engine/news';
+import { cardsOf, News, NewsButton } from './News';
+import { keep, resetView, useKept } from './view';
 
-type Tab = 'market' | 'auctions' | 'offers' | 'cards' | 'selling' | 'shop' | 'progress' | 'settings';
+type Tab = 'market' | 'news' | 'auctions' | 'offers' | 'cards' | 'selling' | 'shop' | 'progress' | 'settings';
 type Pick = (s: Selection | null) => void;
 type Open = (itemIds: number[]) => void;
 
@@ -67,7 +69,7 @@ export function App() {
       <div class="side">
         <h1>Holo Hustle</h1>
         <nav data-shop={shop ? '' : undefined}>{tabs.map(([id, label, icon, count]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} data-tab={id} title={label} onClick={() => setTab(id)}>
+          <button key={id} aria-current={(tab === 'news' ? 'market' : tab) === id ? 'page' : undefined} data-tab={id} title={label} onClick={() => setTab(id)}>
             <Icon name={icon} /><span>{label}</span>{!!count && <> <b>{count}</b></>}
           </button>
         ))}</nav>
@@ -88,10 +90,12 @@ export function App() {
             <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : tab === 'auctions' ? 'Search the auctions' : 'Search for a card'} aria-label={`Search ${where}`} value={search}
               onInput={e => find(e.currentTarget.value)} />
           </label>
+          {(tab === 'market' || tab === 'news') && <NewsButton g={g} on={tab === 'news'} onClick={() => setTab(tab === 'news' ? 'market' : 'news')} />}
         </div>}
         <div class="page list" key={tab}>
           <Hints g={g} speed={speed} tab={tab} onGo={setTab} />
           {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => searchMarket('')} onOpen={open} />}
+          {tab === 'news' && <News g={g} onShow={t => { showInMarket(t); searchMarket(''); setTab('market'); }} />}
           {tab === 'auctions' && <Auctions g={g} sel={sel} onPick={setSel} search={search} clear={() => searchAuctions('')} />}
           {tab === 'offers' && <Offers g={g} />}
           {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
@@ -136,27 +140,35 @@ const SORTS = {
   name: ['Name', () => (a: Listing, b: Listing) => BY_ID.get(a.product)!.name.localeCompare(BY_ID.get(b.product)!.name)],
 } as const;
 
+/** Sets the market's filters to the cards of one story. */
+function showInMarket(t: Topic) {
+  for (const key of ['set', 'rarity', 'low', 'high', 'only']) keep(`market.${key}`, '');
+  keep('market.about', t.about === 'all' ? '' : `${t.about}:${t.key}`);
+}
+
 function Market({ g, sel, onPick, search, clear, onOpen }:
   { g: Game; sel: Selection | null; onPick: Pick; search: string; clear: () => void; onOpen: Open }) {
   const [set, setSet] = useKept<string>('market.set', '', SET_IDS), [rarity, setRarity] = useKept<string>('market.rarity', '', RARITIES);
   const [sort, setSort] = useKept<keyof typeof SORTS>('market.sort', 'new', Object.keys(SORTS));
   const [only, setOnly] = useKept<string>('market.only', '');
   const [low, setLow] = useKept<string>('market.low', ''), [high, setHigh] = useKept<string>('market.high', '');
+  // Cards of one story, chosen on the news page.
+  const [about, setAbout] = useKept<string>('market.about', ''), topic = readTopic(...about.split(':', 2) as [string, string]);
   // An empty or half-typed price is no limit.
   const min = parseMoney(low) ?? 0, max = parseMoney(high) ?? Infinity;
   const [loads, setLoads] = useState(0);
-  const words = search.trim().toLowerCase(), plain = !words && !set && !rarity && !min && max === Infinity && !only;
+  const words = search.trim().toLowerCase(), plain = !words && !set && !rarity && !min && max === Infinity && !only && !topic;
   const have = only ? owned(g) : null;
   const matches = (l: Listing) => {
     const p = BY_ID.get(l.product)!;
-    return !isMine(l) && !have?.has(l.product) && (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set)
+    return !isMine(l) && !have?.has(l.product) && (!topic || isAbout(topic, p)) && (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set)
       && (!rarity || p.rarity === rarity) && l.cents >= min && l.cents <= max;
   };
   // The page holds still while the clock runs, so nothing moves under the pointer.
   // New listings wait behind a button, and ones that are gone stay in place, dimmed.
   const { shown, upTo } = useMemo(
     () => ({ shown: g.listings.filter(matches).sort(SORTS[sort][1](g)), upTo: g.nextId }),
-    [g, words, set, rarity, sort, min, max, only, loads]);
+    [g, words, set, rarity, sort, min, max, only, about, loads]);
   const live = new Set(g.listings), waiting = g.listings.filter(l => l.id >= upTo && matches(l)).length;
   const tile = (l: Listing) => (
     <Tile key={l.id} on={sel?.kind === 'listing' && sel.id === l.id} x={l} gone={!live.has(l)}
@@ -165,7 +177,8 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   );
 
   return <>
-    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={`${min}-${max}-${only}`}>
+    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={`${min}-${max}-${only}-${about}`}>
+      {topic && <button class="chip topic" aria-pressed title="Show all cards again" onClick={() => setAbout('')}>{cardsOf(topic)} ×</button>}
       <span class="range" role="group" aria-label="Price">
         <span>$</span><input id="low" inputMode="decimal" autocomplete="off" placeholder="Min" aria-label="Lowest price" value={low} onInput={e => setLow(e.currentTarget.value)} />
         <span>to $</span><input id="high" inputMode="decimal" autocomplete="off" placeholder="Max" aria-label="Highest price" value={high} onInput={e => setHigh(e.currentTarget.value)} />
@@ -173,13 +186,13 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
       <button class="chip" aria-pressed={!!only} title="Cards you don’t have in your inventory" onClick={() => setOnly(only ? '' : 'missing')}>Missing from my sets</button>
     </Filters></div>
     <div class="scroll">
-    {!words && !rarity && <PackStore g={g} set={set} onOpen={onOpen} />}
+    {!words && !rarity && (!topic || topic.about === 'set') && <PackStore g={g} set={topic?.key ?? set} onOpen={onOpen} />}
     <Heading title={words ? `Results for “${search.trim()}”` : rarity ? `${RARITY[rarity as Rarity]} cards` : 'Online listings'}>
       <Refresh waiting={waiting} what="listings" onClick={() => setLoads(n => n + 1)} />
     </Heading>
     {shown.length ? <ul class="tiles">{shown.map(tile)}</ul>
       : <p class="empty">{min > max ? 'The lowest price is above the highest.' : 'Nothing matches right now.'} New listings come in every morning. {!plain && <button class="link"
-        onClick={() => { clear(); setSet(''); setRarity(''); setLow(''); setHigh(''); setOnly(''); }}>Clear search and filters</button>}</p>}
+        onClick={() => { clear(); setSet(''); setRarity(''); setLow(''); setHigh(''); setOnly(''); setAbout(''); }}>Clear search and filters</button>}</p>}
     </div>
   </>;
 }

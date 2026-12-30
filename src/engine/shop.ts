@@ -6,8 +6,9 @@ import { eventCrowd, forWish, newClub, planned, prizes, readClub, spare, today, 
 import { caught } from './fakes';
 import { asset, credit, delivery, guidePrice, level, note, stranger, type Game, type Refusal } from './game';
 import { newCounter, sellSingle, runCounter, type Counter } from './singles';
+import { wanted } from './news';
 import { bonus, readNames, readStaff, type Names, type Staff } from './staff';
-import { between, normal, pick, rand } from './rng';
+import { between, normal, rand } from './rng';
 
 export type Kind = 'pack' | 'box';
 /** One shelf holds one thing, at a price that follows the guide. */
@@ -265,10 +266,16 @@ export function seen(g: Game, shelf: number, outcome: Outcome, cents = 0): void 
   if (visits.length > 12) visits.shift();
 }
 
+/** The set somebody wants most. News makes some sets more or less likely. */
+function favourite(g: Game, sets: CardSet[]): string {
+  let r = rand(g) * sets.reduce((sum, o) => sum + wanted(g, o.id), 0);
+  return (sets.find(o => (r -= wanted(g, o.id)) < 0) ?? sets[0]).id;
+}
+
 /** Someone who came in. `keen` is how much more than usual they pay, for people at an event. */
 export function customer(g: Game, s: Shop, keen = 0): void {
   s.today.visitors++;
-  const kind: Kind = rand(g) < S.boxBuyers * (ad(g)?.boxes ?? 1) ? 'box' : 'pack', wish = pick(g, setsFor(g, s)).id;
+  const kind: Kind = rand(g) < S.boxBuyers * (ad(g)?.boxes ?? 1) ? 'box' : 'pack', wish = favourite(g, setsFor(g, s));
   const stocked = (x: Shelf) => x.kind === kind && x.left > 0;
   // They look for their favourite set first. Half of them settle for another.
   let at = s.shelves.findIndex(x => stocked(x) && x.set === wish);

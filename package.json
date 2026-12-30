@@ -1,6 +1,6 @@
 {
   "name": "holo-hustle",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,7 @@
     "packs": "vite-node tools/packs.ts",
     "shop": "vite-node tools/shop.ts",
     "staff": "vite-node tools/staff.ts",
+    "news": "vite-node tools/news.ts",
     "fuzz": "vite-node tools/fuzz.ts",
     "test:browser": "playwright test --trace off"
   },
