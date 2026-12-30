@@ -9,7 +9,7 @@ export const CONFIG = {
   goal: 100_000,
   /** The last milestone. The game goes on after it. */
   fortune: 1_000_000,
-  /** The calendar date of hour 0. */
+  /** Where the game starts among the release dates in the card data. Only the order and spacing of the sets come from it. Players never see a date. */
   startDate: Date.UTC(1999, 10, 1),
   /** Real milliseconds per in-game day at normal speed. */
   msPerDay: 10_000,
@@ -20,7 +20,7 @@ export const CONFIG = {
 
   /**
    * Sets come out in two lines side by side. Each starts from its own year, which stands next to the year the game
-   * starts in, so 2023 comes together with 2000. `pack` is what a pack holds: the last card has these chances, rarest
+   * starts in, so 2023 comes together with 2000. After its newest set a line starts over with its oldest. `pack` is what a pack holds: the last card has these chances, rarest
    * first, and is a plain rare otherwise. What a set doesn't have goes to the next in the list.
    * The chances from 2022 on follow counts of about 1,200 opened packs, rounded so that one list fits every set.
    * `packs` has the sets whose packs are clearly different, also by counts of opened packs. `holo` cards are in every pack.
@@ -75,6 +75,9 @@ export const CONFIG = {
   launch: { card: 0.2, pack: 0.12 },
   /** What sealed packs of a set gain each year once shops no longer have it, and how often somebody lists one, per day and set. */
   retiredPerYear: 0.4, retiredListings: 0.6, /** At most this many a day for all sets together, or old packs would fill the market later on. */ retiredPerDay: 8,
+
+  /** For this many days before a set comes back, its cards fall back to their first prices and its packs to what those are worth. */
+  returnDays: 42,
 
   /** New listings by simulated sellers come in one batch a day, at this hour, give or take a fifth. */
   arrivalsPerDay: 22,

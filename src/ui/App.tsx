@@ -12,7 +12,7 @@ import { Bankrupt, Fortune, ThrownOut } from './Bank';
 import { isOver } from '../engine/copies';
 import { Cards, OpenPacks, Selling } from './Inventory';
 import { Detail, type Selection } from './Detail';
-import { day, fullDay, inDays, money, packCount, parseMoney, RARITY } from './format';
+import { comes, inDays, money, packCount, parseMoney, RARITY } from './format';
 import { canLease } from '../engine/shop';
 import { Icon, type IconName } from './Icon';
 import { Offers } from './Offers';
@@ -130,7 +130,7 @@ export function App() {
     {!elsewhere && isOver(g) && <ThrownOut g={g} onNew={anew} />}
     {!elsewhere && !pulled && g.wonAt !== null && !seenWin && <div class="veil"><div class="win" role="dialog" aria-modal="true" aria-label="Goal reached">
       <h2>You made it to $1,000</h2>
-      <p>It took you {inDays(g.wonAt)}, from {day(0)}, 1999 to {fullDay(g.wonAt)}. {g.shop ? 'Your shop is only getting started.' : canLease(g) ? 'You’re well known enough to rent your own shop now.' : `Next, a shop of your own. You can rent one as a ${CONFIG.reputation[CONFIG.shop.level].name}.`}</p>
+      <p>It took you {inDays(g.wonAt)}. {g.shop ? 'Your shop is only getting started.' : canLease(g) ? 'You’re well known enough to rent your own shop now.' : `Next, a shop of your own. You can rent one as a ${CONFIG.reputation[CONFIG.shop.level].name}.`}</p>
       <button class="primary" autofocus onClick={() => setSeenWin(true)}>Keep playing</button>
     </div></div>}
   </>;
@@ -203,7 +203,7 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
 }
 
 function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
-  const next = nextSets(g), soon = next[0], leaves = next.flatMap(s => replaced(s) ?? []), names = (sets: typeof next) => sets.map(s => s.name).join(' and ');
+  const next = nextSets(g), leaves = next.sets.flatMap(s => replaced(s, next.at) ?? []);
   const sets = out(g).stocked.filter(s => !set || s.id === set);
   const ready = g.items.filter(x => isPack(x.product) && x.arrives <= g.hour).map(x => x.id);
   return <>
@@ -218,7 +218,7 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
             {can > 1 && <button class="chip" aria-label={`Buy ${can} ${s.name} packs`} onClick={() => buy(can)}>Buy {can}</button>}</p></div>
       </li>;
     })}</ul>
-    <p class="store-foot"><span class="muted">{packCount(rank(g).now.packs)} of each set a week. Take them home right away. Restocks grow with your reputation.{soon && soon.from - g.hour <= 24 * 45 && <> {names(next)} {next.length > 1 ? 'come' : 'comes'} out in {inDays(soon.from - g.hour)}{leaves.length > 0 && `, and ${names(leaves)} ${leaves.length > 1 ? 'leave' : 'leaves'} the shop then`}.</>}</span>
+    <p class="store-foot"><span class="muted">{packCount(rank(g).now.packs)} of each set a week. Take them home right away. Restocks grow with your reputation.{next.at - g.hour <= 24 * 45 && <> {comes(next.sets, next.at)} in {inDays(next.at - g.hour)}{leaves.length > 0 && `, and ${leaves.map(s => s.name).join(' and ')} ${leaves.length > 1 ? 'leave' : 'leaves'} the shop then`}.</>}</span>
       <OpenPacks ready={ready} onOpen={onOpen} /></p>
   </>;
 }

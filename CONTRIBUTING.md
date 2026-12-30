@@ -37,8 +37,8 @@ The whole game reads its cards from one file, `src/data/cards.json`. Replace it 
 | Field | What it is |
 | --- | --- |
 | `id`, `name` | A short id without spaces, and the name on screen |
-| `released` | The date, like `1999-06-16`. Sets from before the game starts are there from the first day. At least one must be |
-| `line` | Which line the set belongs to: `2022` for recent sets, or leave it out for the classic ones. A set of the 2022 line comes out 23 years earlier in the game than its date, so 2023 stands next to 2000 |
+| `released` | The real date, like `1999-06-16`. The game only uses it for the order of the sets and the time between them, and shows the year next to the set. Sets from before November 1999, or November 2022 in the `2022` line, are there from the first day. At least one must be |
+| `line` | Which line the set belongs to: `2022` for recent sets, or leave it out for the classic ones. Recent sets of 2022 come out next to classic ones of 1999, those of 2023 next to 2000, and so on. After its last set a line starts over with its first, if it has more than three |
 | `packCents` | What a booster pack costs, in cents |
 | `color`, `logo`, `cover` | The wrapper: its colour, a link to a logo, and the id of the card shown on it |
 

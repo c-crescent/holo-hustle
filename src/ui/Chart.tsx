@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { guidePrice, type Game } from '../engine/game';
-import { day, money } from './format';
+import { longAgo, money } from './format';
 
 const W = 320, H = 130, L = 48, R = 8, T = 10, B = 22;
 
@@ -30,15 +30,15 @@ export function Chart({ g, product }: { g: Game; product: string }) {
 
   return (
     <figure class="chart">
-      <figcaption>{shown ? <><b>{money(shown.cents)}</b> on {day(shown.hour)}</> : 'Market price'}</figcaption>
+      <figcaption>{shown ? <><b>{money(shown.cents)}</b> {longAgo(g.hour - shown.hour)}</> : 'Market price'}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={key}
-        aria-label={`Market price from ${money(values[0])} on ${day(h0)} to ${money(values[values.length - 1])} on ${day(h1)}`}>
+        aria-label={`Market price from ${money(values[0])} ${longAgo(g.hour - h0)} to ${money(values[values.length - 1])} ${longAgo(g.hour - h1)}`}>
         {ticks.map(t => <g key={t}>
           <line class="grid" x1={L} x2={W - R} y1={y(t)} y2={y(t)} />
           <text x={L - 6} y={y(t) + 4} text-anchor="end">{money(Math.round(t))}</text>
         </g>)}
-        <text x={L} y={H - 5}>{day(h0)}</text>
-        <text x={W - R} y={H - 5} text-anchor="end">{day(h1)}</text>
+        <text x={L} y={H - 5}>{longAgo(g.hour - h0)}</text>
+        <text x={W - R} y={H - 5} text-anchor="end">{longAgo(g.hour - h1)}</text>
         <polyline class="line" points={points.map(p => `${x(p.hour)},${y(p.cents)}`).join(' ')} />
         {shown && <>
           <line class="cross" x1={x(shown.hour)} x2={x(shown.hour)} y1={T} y2={H - B} />

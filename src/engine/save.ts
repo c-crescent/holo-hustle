@@ -1,5 +1,5 @@
 import { openAuctions, YOU, type Auction } from './auctions';
-import { BY_ID, out, replaced } from './catalog';
+import { BY_ID, out, replaced, SETS } from './catalog';
 import { readCup } from './community';
 import { readShady } from './copies';
 import { companyOf } from './grading';
@@ -63,7 +63,8 @@ export function restore(text: string): Game | null {
     m.base *= factor; m.guide *= factor; m.history = m.history.map(c => Math.round(c * factor));
   }
 
-  const old = (product: string) => now.retired.some(o => o.id === BY_ID.get(product)!.set);
+  // Packs that strangers sell or have sold: those of sets that are out of print, or were before they came back.
+  const old = (product: string) => { const set = SETS.find(o => o.id === BY_ID.get(product)!.set)!; return now.retired.includes(set) || g.hour >= set.from + set.every; };
   const readItem = (x: unknown): Item | null => {
     if (!isObject(x) || !isNumber(x.id) || typeof x.product !== 'string' || !isNumber(x.cost)) return null;
     if (!BY_ID.has(x.product)) { g.cash += Math.max(0, Math.round(x.cost)); return null; }
@@ -116,7 +117,7 @@ export function restore(text: string): Game | null {
     && typeof o.from === 'string' && typeof o.said === 'string' && Array.isArray(o.cards) && o.cards.every(c => BY_ID.has(c)) && (o.looks === undefined || (Array.isArray(o.looks) && o.looks.length === o.cards.length && o.looks.every(l => isObject(l) && isNumber(l.condition)))));
   if (isObject(s.patience)) for (const [id, left] of Object.entries(s.patience)) if (isNumber(left)) g.patience[Number(id)] = left;
   const shop = readShop(s.shop, g.hour);
-  if (shop) { g.shop = shop; for (const o of missed) newInShop(g, o, replaced(o)); }
+  if (shop) { g.shop = shop; for (const o of missed) newInShop(g, o, replaced(o, o.from)); }
   const cup = readCup(s.cup);
   if (cup) g.cup = cup;
   const news = readNews(s.news);

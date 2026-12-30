@@ -33,5 +33,5 @@ it('lists the sets in the order they came out, with at least one from the start'
     const years = SETS.filter(s => s.line === line).map(s => Date.parse(data.sets.find(o => o.id === s.id)!.released));
     expect(years).toEqual([...years].sort((a, b) => a - b));
   }
-  expect(SETS[0].from).toBe(-Infinity);
+  expect(SETS[0].from).toBeLessThanOrEqual(0);
 });

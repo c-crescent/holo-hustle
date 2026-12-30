@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BY_ID, nextSets, out, pool, SETS } from '../src/engine/catalog';
+import { BY_ID, lastPrint, nextPrint, nextSets, out, pool, replaced, SETS } from '../src/engine/catalog';
 import { CONFIG } from '../src/engine/config';
 import { cardsIn, extrasIn } from '../src/engine/goals';
 import { buy, buyPacks, guidePrice, newGame, newMarket, openPack, PACKS, step, weekly, type Game, type Item } from '../src/engine/game';
@@ -19,7 +19,7 @@ function before(set: { from: number }, shop = false): Game {
 it('starts with the sets of 1999 and 2022, and nothing from the future', () => {
   const g = structuredClone(start);
   expect(out(g).sets.map(s => s.name)).toEqual(['Base Set', 'Brilliant Stars', 'Astral Radiance', 'Jungle', 'Pokémon GO', 'Lost Origin', 'Fossil']);
-  expect(nextSets(g).map(s => s.name)).toEqual(['Silver Tempest']);
+  expect(nextSets(g).sets.map(s => s.name)).toEqual(['Silver Tempest']);
   while (g.hour < 24 * 60) {
     step(g);
     for (const x of [...g.listings, ...g.auctions]) expect(out(g).sets.some(s => s.id === BY_ID.get(x.product)!.set)).toBe(true);
@@ -146,13 +146,54 @@ it('gives every pack of 30th Celebration a Pikachu, and hardly any the scarce Me
 });
 
 it('names both sets when two come out on the same day', () => {
-  const g = { hour: of('sv10').from };
-  expect(nextSets(g).map(s => s.name)).toEqual(['Black Bolt', 'White Flare']);
-  expect(nextSets({ hour: of('me06').from })).toEqual([]);
+  const next = nextSets({ hour: of('sv10').from });
+  expect(next.sets.map(s => s.name)).toEqual(['Black Bolt', 'White Flare']);
+  expect(next.at).toBe(of('sv10.5b').from);
 });
 
 it('counts a recent set as complete without its illustration, ultra and secret rares', () => {
   expect(cardsIn('swsh11').some(p => ['illustration', 'ultra', 'secret'].includes(p.rarity))).toBe(false);
   expect(cardsIn('swsh11').length + extrasIn('swsh11').length).toBe(247);
   expect(extrasIn('swsh11').some(p => p.num === 'TG05')).toBe(true);
+});
+
+it('starts each line over with its oldest set after its newest, again and again', () => {
+  for (const line of [1999, 2022]) {
+    const sets = SETS.filter(s => s.line === line), first = sets[0], last = sets.at(-1)!;
+    expect(first.every % 168).toBe(0);
+    expect(new Set(sets.map(s => s.every)).size).toBe(1);
+    // The pause before the first set comes back is an ordinary one.
+    expect((first.from + first.every - last.from) / 24).toBeGreaterThan(40);
+    expect((first.from + first.every - last.from) / 24).toBeLessThan(130);
+    for (const n of [1, 2, 3]) for (const [i, s] of sets.entries()) {
+      const hour = s.from + n * s.every, stocked = out({ hour }).stocked.filter(o => o.line === line);
+      expect([lastPrint(s, hour), nextPrint(s, hour - 1), nextPrint(s, hour)]).toEqual([hour, hour, hour + s.every]);
+      expect(stocked).toHaveLength(3);
+      expect(stocked).toContain(s);
+      expect(replaced(s, hour)).toBe(sets.at(i - 3));
+      expect(stocked).not.toContain(sets.at(i - 3));
+    }
+  }
+});
+
+it('brings a set back at about its first prices, after falling for six weeks', () => {
+  const g = structuredClone(start), set = of('base1'), back = set.from + set.every;
+  const cards = out(g).products.filter(p => p.set === 'base1' && p.rarity !== 'pack'), sum = () => cards.reduce((n, p) => n + g.markets[p.id].base, 0), first = cards.reduce((n, p) => n + p.cents, 0);
+  // Years later, when everything has become dearer.
+  g.hour = back - CONFIG.returnDays * 24 - 1;
+  for (const p of out(g).products) { const m = g.markets[p.id] ??= newMarket(p.cents); m.base *= 2; m.guide *= 2; }
+  step(g);
+  expect(g.log.some(e => e.text.startsWith('Base Set comes back to the shops in 6 weeks'))).toBe(true);
+  const dear = g.markets['base1-pack'].guide;
+  g.items.push({ id: g.nextId++, product: 'base1-pack', condition: 1, cost: 1, arrives: back + 24 });
+  while (g.hour < back - 1) step(g);
+  expect(sum()).toBeLessThan(first * 1.1);
+  expect(buyPacks(g, 'base1', 1)).not.toBeNull();
+  step(g);
+  expect(g.log.some(e => e.text.startsWith('Base Set is back in the shops'))).toBe(true);
+  expect(g.store.base1).toBeGreaterThan(0);
+  expect(g.listings.some(l => l.product === 'base1-pack')).toBe(false);
+  expect(guidePrice(g, 'base1-pack')).toBeLessThan(dear * 0.65);
+  expect(restore(serialize(g))).toEqual(g);   // the pack in the post is still on its way
+  expect(buyPacks(g, 'base1', 1)).toBeNull();
 });

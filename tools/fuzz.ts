@@ -1,5 +1,5 @@
 // A player who does anything at any time. Checks after every hour that nothing impossible has happened.
-// Usage: npm run fuzz -- [games] [days]
+// Usage: npm run fuzz -- [games] [days] [days before the player starts]
 import { writeFileSync } from 'node:fs';
 import * as A from '../src/engine/auctions';
 import * as B from '../src/engine/bank';
@@ -24,10 +24,12 @@ function differs(a: any, b: any, at = ''): string | null {
   return null;
 }
 
-export function fuzz(seed: number, days: number): { game: G.Game; problem?: string; used: Record<string, number> } {
+/** `age` is how many quiet days have passed before the player does anything. */
+export function fuzz(seed: number, days: number, age = 0): { game: G.Game; problem?: string; used: Record<string, number> } {
   let g = G.newGame(seed), r = seed * 7919 + 1, doing = 'start';
   const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) | 0; return ((r >>> 8) & 0xffffff) / 0x1000000; };
   const one = <T,>(xs: readonly T[]): T | undefined => xs[Math.floor(rnd() * xs.length)], int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  for (let h = 0; h < age * 24; h++) G.step(g);
   const used: Record<string, number> = {}, gone = new Set<number>();
   let here = new Set<number>(), held = new Set<number>();
   if (rnd() < 0.7) { g.cash = int(1000, 3_000_000); g.sold = int(0, 900_000); }
@@ -107,10 +109,10 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
 }
 
 if (process.argv[1]?.includes('vite-node') && !process.env.VITEST) {
-  const [games = 40, days = 200] = process.argv.slice(2).filter(a => a !== '--').map(Number), all: Record<string, number> = {};
+  const [games = 40, days = 200, age = 0] = process.argv.slice(2).filter(a => a !== '--').map(Number), all: Record<string, number> = {};
   let bad = 0, over = 0, broke = 0;
   for (let seed = 1; seed <= games; seed++) {
-    const { problem, game, used } = fuzz(seed, days);
+    const { problem, game, used } = fuzz(seed, days, age);
     if (K.isOver(game)) over++;
     if (game.bankruptAt !== undefined) broke++;
     for (const [k, n] of Object.entries(used)) all[k] = (all[k] ?? 0) + n;
