@@ -36,6 +36,8 @@ export interface Item extends Traits {
   grading?: true;
   /** Set once a fake has been found out. */
   exposed?: true;
+  /** In the player's own collection, so nothing sells it. */
+  keep?: true;
 }
 
 export interface Listing extends Traits {
@@ -381,11 +383,22 @@ export function openPack(g: Game, itemId: number): Item[] | string {
   return pulled;
 }
 
+export const KEPT = 'It’s in your collection. Take it out first.';
+/** Puts cards into the player's own collection, or takes them out. Cards on their way can go in too. */
+export function collect(g: Game, itemIds: number[], keep = true): Refusal {
+  const items = g.items.filter(x => itemIds.includes(x.id) && BY_ID.get(x.product)!.rarity !== 'pack');
+  if (!items.length) return 'You don’t have those any more.';
+  for (const x of items) if (keep) x.keep = true; else delete x.keep;
+  if (keep) g.offers = g.offers.filter(o => !items.some(x => x.id === o.item));
+  return null;
+}
+
 export function sell(g: Game, itemId: number, cents: number): Refusal {
   const item = g.items.find(x => x.id === itemId);
   if (!item) return 'You don’t have that any more.';
   if (item.arrives > g.hour) return 'It hasn’t arrived yet.';
   if (item.exposed) return FAKE;
+  if (item.keep) return KEPT;
   if (banned(g)) return BANNED;
   if (!Number.isInteger(cents) || cents < 5) return 'The lowest price is $0.05.';
   if (slotsUsed(g) >= slots(g)) return `You can sell ${slots(g)} things at a time.`;
@@ -400,8 +413,9 @@ export function sell(g: Game, itemId: number, cents: number): Refusal {
 /** Commons and uncommons on hand, which can be sold in one go. */
 export function spares(g: Game, from = g.items): Item[] {
   const kept = new Map<string, Item>();   // the copy that stays, when the player keeps one of each
-  if (g.keepOne) for (const x of g.items) if (x.arrives <= g.hour && !x.exposed && !kept.has(x.product)) kept.set(x.product, x);
-  return from.filter(x => x.arrives <= g.hour && !x.grade && !x.exposed && x.copy === undefined && kept.get(x.product) !== x && ['common', 'uncommon'].includes(BY_ID.get(x.product)!.rarity));
+  // One in the collection counts as the one that stays.
+  if (g.keepOne) for (const x of [...g.items].sort((a, b) => Number(!!b.keep) - Number(!!a.keep))) if (x.arrives <= g.hour && !x.exposed && !kept.has(x.product)) kept.set(x.product, x);
+  return from.filter(x => x.arrives <= g.hour && !x.grade && !x.exposed && !x.keep && x.copy === undefined && kept.get(x.product) !== x && ['common', 'uncommon'].includes(BY_ID.get(x.product)!.rarity));
 }
 export const bulkPrice = (g: Game, items: Item[]) =>
   items.reduce((sum, x) => sum + Math.max(1, Math.round(guidePrice(g, x.product) * C.bulkRate)), 0);
@@ -431,7 +445,7 @@ export const atShare = (g: Game, x: Priced, percent: number) => Math.max(5, Math
 
 /** Puts several cards up for sale, each at the same share of its guide price. All of them or none. */
 export function sellMany(g: Game, itemIds: number[], percent: number): Refusal {
-  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed), free = slots(g) - slotsUsed(g);
+  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed && !x.keep), free = slots(g) - slotsUsed(g);
   if (!items.length) return 'You don’t have those any more.';
   if (banned(g)) return BANNED;
   if (items.length > free) return `You have ${free} selling ${free === 1 ? 'place' : 'places'} left.`;

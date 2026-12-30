@@ -71,7 +71,7 @@ export type Reply = { done: true } | { done: false; said: string; more?: number 
 /** Offers cash, cards or both for a stranger's listing. */
 export function makeOffer(g: Game, listingId: number, cash: number, itemIds: number[]): Reply {
   const l = g.listings.find(x => x.id === listingId);
-  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed);
+  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed && !x.keep);
   const no = (said: string): Reply => ({ done: false, said });
   if (!l || isMine(l)) return no('Someone else bought it first.');
   if (patienceLeft(g, l) <= 0) return no('They’re done haggling.');
@@ -117,7 +117,7 @@ export function strangers(g: Game): void {
   for (const id in g.patience) if (g.hour % 24 === 0 && !g.listings.some(l => l.id === Number(id))) delete g.patience[id];
   if (g.offers.length >= C.offers.mostOpen) return;
 
-  const wanted = [...g.items.filter(x => x.arrives <= g.hour), ...myListings(g).map(l => l.item!)]
+  const wanted = [...g.items.filter(x => x.arrives <= g.hour && !x.keep), ...myListings(g).map(l => l.item!)]
     .filter(x => worth(g, x) >= C.offers.smallest && !g.offers.some(o => o.item === x.id));
   if (happens(g, Math.min(C.offers.perDayMax, C.offers.perItemPerDay * wanted.length))) add(g, wantsYours(g, pick(g, wanted)));
   if (happens(g, C.offers.salesPerDay)) add(g, sellsTheirs(g));

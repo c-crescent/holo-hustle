@@ -99,7 +99,7 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
   const [picked, setPicked] = useState<number[]>([]);
   const [reply, setReply] = useState<{ said: string; more?: number } | null>(null);
   const taste = sellerTaste(g, l), left = patienceLeft(g, l), cents = text.trim() ? parseMoney(text) : 0;
-  const mine = g.items.filter(x => x.arrives <= g.hour && !x.exposed).sort((a, b) => worth(g, b) - worth(g, a)).slice(0, 40);
+  const mine = g.items.filter(x => x.arrives <= g.hour && !x.exposed && !x.keep).sort((a, b) => worth(g, b) - worth(g, a)).slice(0, 40);
   const cards = mine.filter(x => picked.includes(x.id)), total = (cents ?? 0) + cards.reduce((sum, x) => sum + worth(g, x), 0);
   const send = (cash: number) => {
     const r = makeOffer(g, l.id, cash, cards.map(x => x.id));

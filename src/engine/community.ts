@@ -125,7 +125,7 @@ function visit(g: Game, s: Shop, r: Regular): void {
   note(g, 'regular', `${r.name} is looking for ${p.name}`, 0);
 }
 /** The copy that would go to a regular: the cheapest one that isn't up for sale elsewhere. */
-export const forWish = (g: Game, r: Regular): Item | undefined => r.wish && [...g.items.filter(x => x.arrives <= g.hour && !x.exposed && x.copy === undefined), ...(g.shop?.counter.cards ?? []).filter(x => x.copy === undefined)]
+export const forWish = (g: Game, r: Regular): Item | undefined => r.wish && [...g.items.filter(x => x.arrives <= g.hour && !x.exposed && !x.keep && x.copy === undefined), ...(g.shop?.counter.cards ?? []).filter(x => x.copy === undefined)]
   .filter(x => x.product === r.wish!.product).sort((a, b) => worth(g, a) - worth(g, b))[0];
 export function grant(g: Game, id: number): Refusal {
   const s = g.shop, r = s?.club.regulars.find(x => x.id === id), item = r && forWish(g, r);

@@ -1,7 +1,7 @@
 import { useId, useState } from 'preact/hooks';
 import { BY_ID } from '../engine/catalog';
 import { CONFIG } from '../engine/config';
-import type { Game, Item } from '../engine/game';
+import { collect, type Game, type Item } from '../engine/game';
 import { worth } from '../engine/grading';
 import type { Shop } from '../engine/shop';
 import {
@@ -12,7 +12,7 @@ import { Card } from './Slab';
 import { Doubts } from './Offers';
 import type { Selection } from './Detail';
 import { money, parseMoney, timeLeft } from './format';
-import { act } from './store';
+import { act, COLLECTED } from './store';
 import { Guide, Tile } from './Tile';
 
 const S = CONFIG.singles;
@@ -54,6 +54,7 @@ export function InCase({ g, item, onSelect }: { g: Game; item: Item; onSelect: (
     <p class="guide now"><span>In your display case for</span><b>{money(casePrice(g, item))}</b></p>
     <p class="muted">You paid {money(item.cost)}. The price follows your rule for cards worth this much.</p>
     <button class="secondary" onClick={() => { if (act(takeFromCase(g, item.id), 'Back in your inventory.')) onSelect({ kind: 'item', id: item.id, product: item.product }); }}>Take it out of the case</button>
+    <button class="secondary" onClick={() => { if (act(takeFromCase(g, item.id) ?? collect(g, [item.id]), COLLECTED)) onSelect({ kind: 'item', id: item.id, product: item.product }); }}>Keep it in my collection</button>
   </div>;
 }
 

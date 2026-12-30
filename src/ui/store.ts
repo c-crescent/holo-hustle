@@ -154,3 +154,6 @@ setInterval(() => {
   if (!store.speed || now - drawn >= drawing * 3) draw();
 }, 50);
 addEventListener('pagehide', save);
+
+/** What the game says when a card goes into the player's collection. */
+export const COLLECTED = 'It’s in your collection now.';

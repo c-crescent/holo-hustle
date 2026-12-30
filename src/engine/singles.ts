@@ -1,7 +1,7 @@
 // Single cards in the player's shop: a display case with price rules, and people who bring cards to sell.
 import { BY_ID, pool, type Rarity } from './catalog';
 import { CONFIG as C } from './config';
-import { credit, guidePrice, level, note, saleRate, stranger, truePrice, type Game, type Item, type Refusal } from './game';
+import { credit, guidePrice, level, note, saleRate, stranger, truePrice, type Game, type Item, type Refusal, KEPT } from './game';
 import { doubt, FAKE, receive, sentBack, traits, type Traits } from './fakes';
 import { factor, worth, type Priced } from './grading';
 import { between, happens, normal, pick, rand } from './rng';
@@ -39,7 +39,7 @@ export const casePrice = (g: Game, x: Priced) => { const guide = worth(g, x); re
 export function fitsCase(g: Game): Item[] {
   const copies = new Map<string, number>();
   for (const x of g.items) if (!x.exposed && x.copy === undefined) copies.set(x.product, (copies.get(x.product) ?? 0) + 1);
-  return g.items.filter(x => x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack' && !x.exposed && x.copy === undefined && worth(g, x) >= S.least).sort((a, b) => worth(g, b) - worth(g, a)).filter(x => {
+  return g.items.filter(x => x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack' && !x.exposed && !x.keep && x.copy === undefined && worth(g, x) >= S.least).sort((a, b) => worth(g, b) - worth(g, a)).filter(x => {
     if (!g.keepOne) return true;
     const left = copies.get(x.product)! - 1;
     if (left > 0) copies.set(x.product, left);
@@ -52,6 +52,7 @@ export function putInCase(g: Game, ids: number[]): Refusal {
   const items = g.items.filter(x => ids.includes(x.id) && x.arrives <= g.hour && BY_ID.get(x.product)!.rarity !== 'pack');
   if (!items.length) return 'You don’t have those any more.';
   if (items.some(x => x.exposed)) return FAKE;
+  if (items.some(x => x.keep)) return KEPT;
   if (items.length > caseRoom(g)) return `The case has room for ${caseRoom(g)} more.`;
   g.items = g.items.filter(x => !items.includes(x));
   g.offers = g.offers.filter(o => !items.some(x => x.id === o.item));

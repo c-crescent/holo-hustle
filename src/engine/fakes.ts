@@ -3,7 +3,7 @@
 import { BY_ID } from './catalog';
 import { CONFIG as C } from './config';
 import { noticed, punish } from './copies';
-import { guidePrice, level, note, type Game, type Item, type Refusal } from './game';
+import { guidePrice, level, note, type Game, type Item, type Refusal, KEPT } from './game';
 import { rand } from './rng';
 
 /** What stays with a card when it changes hands. */
@@ -79,6 +79,7 @@ export const FAKE = 'It’s a fake, so nobody will take it.';
 export function throwAway(g: Game, id: number): Refusal {
   const item = g.items.find(x => x.id === id);
   if (!item?.exposed && item?.copy === undefined) return 'Only fakes can be thrown away.';
+  if (item.keep) return KEPT;
   g.items = g.items.filter(x => x !== item);
   return null;
 }

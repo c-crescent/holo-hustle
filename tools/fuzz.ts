@@ -28,7 +28,7 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
   const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) | 0; return ((r >>> 8) & 0xffffff) / 0x1000000; };
   const one = <T,>(xs: readonly T[]): T | undefined => xs[Math.floor(rnd() * xs.length)], int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
   const used: Record<string, number> = {}, gone = new Set<number>();
-  let here = new Set<number>();
+  let here = new Set<number>(), held = new Set<number>();
   if (rnd() < 0.7) { g.cash = int(1000, 3_000_000); g.sold = int(0, 900_000); }
   const item = () => one(g.items)?.id ?? -1, set = () => one(out(g).sets)!.id, cents = () => rnd() < 0.05 ? -5 : Math.round(10 ** (rnd() * 5));
   const near = (p?: string) => p ? Math.round(G.guidePrice(g, p) * (0.4 + rnd() * 1.2)) : cents();
@@ -36,7 +36,7 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
     buy: () => G.buy(g, one(g.listings)?.id ?? -1), packs: () => G.buyPacks(g, set(), int(0, 9)),
     open: () => { for (const x of g.items.filter(o => o.product.endsWith('-pack')).slice(0, int(1, 20))) G.openPack(g, x.id); },
     sell: () => { const x = one(g.items); return G.sell(g, x?.id ?? -1, near(x?.product)); }, sellMany: () => G.sellMany(g, g.items.filter(() => rnd() < 0.1).map(x => x.id), int(50, 130)),
-    bulk: () => G.sellBulk(g, G.spares(g).map(x => x.id)), keep: () => { g.keepOne = !g.keepOne; }, auto: () => { g.autoSell = one([0, 80, 90, 100])!; g.autoBuy = one([0, 80, 100])!; },
+    bulk: () => G.sellBulk(g, G.spares(g).map(x => x.id)), keep: () => { g.keepOne = !g.keepOne; }, collect: () => G.collect(g, g.items.filter(() => rnd() < 0.05).map(x => x.id)), uncollect: () => { const x = one(g.items.filter(o => o.keep)); if (x) { G.collect(g, [x.id], false); held.delete(x.id); } }, auto: () => { g.autoSell = one([0, 80, 90, 100])!; g.autoBuy = one([0, 80, 100])!; },
     reprice: () => G.reprice(g, one(G.myListings(g))?.id ?? -1, cents()), repriceMany: () => G.repriceMany(g, G.myListings(g).map(l => l.id), int(50, 130)), down: () => G.takeDown(g, one(G.myListings(g))?.id ?? -1),
     offer: () => { const l = one(g.listings); if (l) O.makeOffer(g, l.id, Math.min(g.cash, int(0, l.cents)), rnd() < 0.5 ? [...new Set([item(), item()])].filter(i => i > 0) : []); },
     accept: () => O.acceptOffer(g, one(g.offers)?.id ?? -1), decline: () => O.declineOffer(g, one(g.offers)?.id ?? -1), counter: () => { const o = one(g.offers); if (o) O.counterOffer(g, o.id, o.cash + int(-500, 1500)); },
@@ -59,6 +59,11 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
     for (const id of ids) if (gone.has(id)) return `item ${id} came back after it was gone`;
     for (const id of here) if (!now.has(id)) gone.add(id);
     here = now;
+    // Only a bank can take a card out of the collection, and it takes everything else first.
+    const mine = new Set(g.items.map(x => x.id));
+    for (const id of held) if (!mine.has(id) && g.bankruptAt !== g.hour) return `item ${id} left the collection`;
+    held = new Set(g.items.filter(x => x.keep).map(x => x.id));
+    if (all.some(x => x.keep && !mine.has(x.id))) return 'something from the collection is up for sale';
     for (const [k, n] of Object.entries({ cash: g.cash, sold: g.sold, owes: g.shop?.owes ?? 0, left: g.loan?.left ?? 0, late: g.loan?.late ?? 0 })) if (!Number.isInteger(n) || n < 0) return `${k} is ${n}`;
     if (!Number.isFinite(G.netWorth(g))) return 'what the player is worth is not a number';
     for (const x of all) if (!Number.isInteger(x.cost) || x.cost < 0 || !(x.condition >= 0 && x.condition <= 1) || !Number.isInteger(x.arrives)) return `a broken item: ${JSON.stringify(x)}`;

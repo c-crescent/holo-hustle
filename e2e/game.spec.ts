@@ -937,3 +937,35 @@ test('auto-buy and auto-sell are set on the Offers page and kept, and the game s
   await expect(buy).toHaveValue('85');
   await expect(sell).toHaveValue('110');
 });
+
+test('cards in the collection have their own tab and no way to be sold', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const g = JSON.parse(await stored(page));
+  g.items = ['base1-4', 'base1-2', 'base1-58', 'base1-pack'].map((product, i) => ({ id: g.nextId + i, product, condition: 1, cost: 100, arrives: 0 }));
+  g.nextId += 4;
+  await openWith(page, JSON.stringify(g));
+  await tab(page, 'Inventory 4').click();
+  const parts = page.getByRole('group', { name: 'Parts of your inventory' });
+  await rows(page).filter({ hasText: 'Charizard' }).click();
+  await page.getByRole('button', { name: 'Keep it in my collection' }).click();
+  await expect(page.getByText('It’s in your collection now.')).toBeVisible();
+  await expect(page.getByLabel('Your price')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await expect(rows(page).filter({ hasText: 'Charizard' })).toHaveCount(0);
+
+  await parts.getByRole('button', { name: /^Collection/ }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add cards' }).click();
+  await rows(page).filter({ hasText: 'Blastoise' }).click();
+  await page.getByRole('button', { name: 'Keep 1' }).click();
+  await expect(rows(page)).toHaveCount(2);
+
+  await page.reload();
+  await tab(page, 'Inventory 4').click();
+  await expect(rows(page)).toHaveCount(2);
+  await rows(page).filter({ hasText: 'Charizard' }).click();
+  await page.getByRole('button', { name: 'Take it out of my collection' }).click();
+  await expect(page.getByText('It’s out of your collection.')).toBeVisible();
+  await expect(page.getByLabel('Your price')).toBeVisible();
+});
