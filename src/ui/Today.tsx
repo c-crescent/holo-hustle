@@ -8,6 +8,7 @@ import { level, myListings, rank, slots, slotsUsed, week, type Game } from '../e
 import { Coming } from './Events';
 import { ago, inDays, money } from './format';
 import { GoalRow, nextGoals } from './Progress';
+import { StaffToday } from './Staff';
 import { isPack } from './Tile';
 
 const ready = (g: Game) => g.items.filter(x => isPack(x.product) && x.arrives <= g.hour);
@@ -41,6 +42,7 @@ export function Today({ g, onGo, onOpen }: { g: Game; onGo: (tab: Go) => void; o
         {g.shop && <li><span>{overdue(g) ? `Bills unpaid, ${inDays(graceLeft(g) ?? 0)} until you go bankrupt` : `${g.shop.today.buyers} of ${g.shop.today.visitors} customers bought today`}<small>Rent in {inDays(g.shop.rentDue - g.hour)}</small></span><button class="chip" onClick={() => onGo('shop')}>See<span class="hide"> your shop</span></button></li>}
         <li><span>{rank(g).now.packs} new packs of each set in {inDays(168 - (g.hour % 168))}<small>{left} still in the shop</small></span></li>
       </ul></section>
+    <StaffToday g={g} />
     {nextGoals(g, 2).length > 0 && <section><h3>Next milestones</h3><ul class="goals">{nextGoals(g, 2).map(goal => <GoalRow key={goal.id} g={g} goal={goal} />)}</ul></section>}
     <section><h3>Coming up</h3><Coming g={g} /></section>
     <section><h3>Your weeks</h3><Weeks g={g} /></section>
@@ -74,6 +76,8 @@ const HINTS: Hint[] = [
     text: 'A stranger can make copies of valuable cards, to pass off as real. You never need them to do well, and getting caught can cost you everything. They’re under Offers if you’re curious.' },
   { id: 'shop', when: g => !g.shop && level(g) >= CONFIG.shop.level, title: 'You can rent a shop now',
     text: 'Customers buy sealed packs from your shelves while you carry on trading. It has a weekly rent, so keep it stocked.', go: ['See the shop to rent', 'shop'] },
+  { id: 'staff', when: g => !!g.shop && g.shop.days.length >= 2 && !Object.keys(g.shop.staff).length && g.cash >= 50_000, title: 'You can hire people for your shop',
+    text: 'A clerk, a buyer, an event host and a seller can each take work off your hands. You set their limits under Manage, and can let them go at any time.', go: ['Go to your shop', 'shop'] },
   { id: 'events', when: g => !!g.shop && g.shop.days.length >= 7, title: 'Plan something in your shop',
     text: 'A trade night brings in cards, buyers and people who become regulars. Plan it for a weekend, a few days ahead. You’ll find the calendar under Events.', go: ['Go to your shop', 'shop'] },
   { id: 'cup', when: g => !!g.cup, title: 'A big tournament is coming',

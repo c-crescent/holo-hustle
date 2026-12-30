@@ -643,6 +643,18 @@ test('move between cards with the arrow keys', async ({ page }) => {
   await expect(page.getByRole('searchbox')).toBeFocused();
 });
 
+test('a reload is not mistaken for another tab', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  await page.reload();
+  const hear = (change: string) => page.evaluate(([key, more]) => { dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) + more })); }, [KEY, change]);
+  await hear('');
+  await tab(page, 'Offers').click();
+  await expect(page.getByText('Playing in another tab')).toHaveCount(0);
+  await hear(' ');
+  await expect(page.getByText('Playing in another tab')).toBeVisible();
+});
+
 test('sound can be turned off and stays off', async ({ page }) => {
   await page.addInitScript(() => {
     const real = AudioContext.prototype.createOscillator;
@@ -968,4 +980,35 @@ test('cards in the collection have their own tab and no way to be sold', async (
   await page.getByRole('button', { name: 'Take it out of my collection' }).click();
   await expect(page.getByText('It’s out of your collection.')).toBeVisible();
   await expect(page.getByLabel('Your price')).toBeVisible();
+});
+
+test('hire someone for the shop, set their limits, and let them go', async ({ page }) => {
+  await page.goto('/');
+  await buyFirst(page);
+  const g = JSON.parse(await stored(page));
+  g.sold = 200_000; g.cash = 200_000;
+  await openWith(page, JSON.stringify(g));
+  await tab(page, 'Shop').click();
+  await page.getByRole('button', { name: /^Sign the lease/ }).click();
+  await page.getByRole('group', { name: 'Parts of your shop' }).getByRole('button', { name: 'Manage' }).click();
+  const seller = page.getByRole('listitem', { name: 'Theo, seller' });
+  await expect(page.getByRole('listitem', { name: /clerk|buyer|event host|seller/ })).toHaveCount(4);
+  await seller.getByRole('button', { name: 'Hire' }).click();
+  await expect(seller).toContainText('Paid for 7 days more');
+  await seller.getByLabel('Asks at least').selectOption('80');
+  await page.reload();
+  await tab(page, 'Shop').click();
+  await expect(seller.getByLabel('Asks at least')).toHaveValue('80');
+  const name = page.getByLabel('Name of the seller'), renamed = page.getByRole('listitem', { name: 'Ash K, seller' });
+  await name.fill('Nobody');
+  await name.press('Escape');
+  await expect(name).toHaveValue('Theo');
+  await name.fill('');
+  await name.pressSequentially('Ash K');
+  await name.press('Enter');
+  await expect(renamed).toBeVisible();
+  await page.reload();
+  await tab(page, 'Shop').click();
+  await renamed.getByRole('button', { name: 'Let go' }).click();
+  await expect(renamed.getByRole('button', { name: 'Hire' })).toBeVisible();
 });

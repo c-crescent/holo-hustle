@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { myAuctions } from '../engine/auctions';
 import { BY_ID } from '../engine/catalog';
 import {
-  asset, atShare, bulkPrice, collect, fee, myListings, repriceMany, sellBulk, sellMany, slots, slotsUsed, spares, type Game, type Item,
+  asset, atShare, bulkPrice, bulkRate, collect, fee, myListings, repriceMany, sellBulk, sellMany, slots, slotsUsed, spares, type Game, type Item,
 } from '../engine/game';
 import { banned } from '../engine/copies';
 import { worth, type Priced } from '../engine/grading';
@@ -54,7 +54,7 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
     return (!words || p.name.toLowerCase().includes(words)) && (!set || p.set === set) && (!rarity || p.rarity === rarity);
   }).sort((a, b) => packsFirst(a, b) || SORTS[sort][1](g)(a, b) || byValue(g)(a, b));
   const chosen = picked ? g.items.filter(x => picked.includes(x.id)) : [];
-  const total = mine.reduce((sum, it) => sum + asset(g, it), 0), extra = spares(g), free = slots(g) - slotsUsed(g);
+  const total = mine.reduce((sum, it) => sum + asset(g, it), 0), extra = spares(g), free = Math.max(0, slots(g) - slotsUsed(g));
   // Each tap picks one more copy. After the last copy, the next tap clears them.
   const tap = (s: Stack) => {
     const ids = s.items.map(x => x.id), next = ids.find(id => !picked!.includes(id));
@@ -75,12 +75,12 @@ export function Cards({ g, sel, onPick, search, clear, onOpen }: Props & { searc
       <button class="secondary" disabled={!all.some(lists)} onClick={() => start(false)}>List several</button>
       {extra.length > 1 && <button class="secondary" onClick={() => act(sellBulk(g, extra.map(x => x.id)))}>
         Sell all {extra.length} commons and uncommons for {money(bulkPrice(g, extra))}</button>}
-      {extra.length > 1 && <span class="muted" title="Selling them together is instant, at 75% of the market price and with no fee.">Instant, at 75% of market with no fee.</span>}
+      {extra.length > 1 && <span class="muted" title={`Selling them together is instant, at ${Math.round(bulkRate(g) * 100)}% of the market price and with no fee.`}>Instant, at {Math.round(bulkRate(g) * 100)}% of market with no fee.</span>}
     </p>}
     {picked && (keeping ? <Together label="Keep" n={chosen.length} hint="Tap cards to move into your collection."
       onDone={() => { setPicked(null); setPart('kept'); }} onGo={() => act(collect(g, chosen.map(x => x.id)), chosen.length === 1 ? COLLECTED : `${chosen.length} cards are in your collection.`)} />
     : <Together label="List" n={chosen.length} hint={`Tap cards to pick. ${free} ${free === 1 ? 'place' : 'places'} free.`} blocked={chosen.length > free && `Only ${free} ${free === 1 ? 'place' : 'places'} free.`}
-      total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x, percent); return sum + c - fee(c); }, 0)}
+      total={percent => chosen.reduce((sum, x) => { const c = atShare(g, x, percent); return sum + c - fee(g, c); }, 0)}
       onDone={() => setPicked(null)} onGo={percent => act(sellMany(g, chosen.map(x => x.id), percent), `${chosen.length === 1 ? '1 card is' : `${chosen.length} cards are`} up for sale.`)}>
       {best.length > 0 && <button class="secondary" onClick={() => setPicked(best)}>Pick the best {best.length}</button>}
     </Together>)}</div>
@@ -105,7 +105,7 @@ export function Selling({ g, sel, onPick }: Props) {
     <Heading title="Selling"><span class="muted">{banned(g) ? `You can’t sell here for ${inDays(g.shady!.until - g.hour)}` : `${slotsUsed(g)} of ${slots(g)} places used`}</span></Heading>
     <div class="tools">{mine.length + auctions.length > 0 && <p class="bulk"><button class="secondary" disabled={mine.length < 2} onClick={() => { onPick(null); setPicked([]); }}>Change several prices</button></p>}
     {picked && <Together label="Reprice" n={chosen.length} hint="Tap the ones to change."
-      total={percent => chosen.reduce((sum, l) => { const c = atShare(g, l, percent); return sum + c - fee(c); }, 0)}
+      total={percent => chosen.reduce((sum, l) => { const c = atShare(g, l, percent); return sum + c - fee(g, c); }, 0)}
       onDone={() => setPicked(null)} onGo={percent => act(repriceMany(g, chosen.map(l => l.id), percent), 'Prices changed.')}>
       {chosen.length < mine.length && <button class="secondary" onClick={() => setPicked(mine.map(l => l.id))}>Pick all {mine.length}</button>}
     </Together>}</div>

@@ -82,6 +82,7 @@ export function restore(text: string): Game | null {
       seller: String(x.seller), listed: x.listed, ...graded(x.grade), ...origin(x), ends: item ? Infinity : isNumber(x.ends) ? x.ends : g.hour,
     };
     if (item) l.item = item;
+    if (item && x.staff === true) l.staff = true;
     g.listings.push(l);
   }
   const readAuction = (x: unknown): Auction | null => {

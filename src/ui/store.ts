@@ -16,8 +16,10 @@ const storage = {
   write(key: string, text: string) { try { localStorage.setItem(key, text); return true; } catch { return false; } },
 };
 
+/** The save this page started from. */
+let loaded: string | null = null;
 function load(): { game: Game; message: string } {
-  const text = storage.read(KEY);
+  const text = loaded = storage.read(KEY);
   const game = text === null ? null : restore(text);
   if (game) { checkGoals(game); return { game, message: '' }; }
   if (text !== null) storage.write(DAMAGED, text);   // kept, in case it can be rescued by hand
@@ -37,7 +39,8 @@ function save() {
 
 // Another tab saved, so that one is in charge now. This tab stops until the player picks it.
 addEventListener('storage', e => {
-  if (e.key !== KEY || e.newValue === null) return;
+  // A reload can hear of the save the page made just before it. That is the one it loaded, so nobody else is playing.
+  if (e.key !== KEY || e.newValue === null || e.newValue === loaded) return;
   store.elsewhere = true; store.speed = 0;
   changed();
 });

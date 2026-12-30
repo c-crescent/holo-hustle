@@ -75,7 +75,7 @@ it('sells to the highest bidder for a fee, and counts for reputation', () => {
   a.rivals = [{ at: g.hour + 1, name: 'a', limit: 2000 }, { at: a.ends, name: 'b', limit: 3000 }];
   expect(bid(g, a.id, 5000)).not.toBeNull();
   wait(g, a.ends - g.hour);
-  expect(g.cash).toBe(10_000 + 2050 - fee(2050));
+  expect(g.cash).toBe(10_000 + 2050 - fee(g, 2050));
   expect(g.sold).toBe(sold + 2050);
   expect(g.auctions).not.toContain(a);
 });

@@ -69,7 +69,7 @@ describe('selling', () => {
     g.log = [];
     while (myListings(g).length) step(g);
     const pocket = g.log.filter(e => e.kind === 'money').length * CONFIG.pocketMoney;
-    expect(g.cash).toBe(before + pocket + 5 - fee(5));
+    expect(g.cash).toBe(before + pocket + 5 - fee(g, 5));
     expect(g.log.filter(e => e.kind === 'sold')).toHaveLength(1);
   });
   it('can be repriced, taken down, and never by touching someone else’s listing', () => {

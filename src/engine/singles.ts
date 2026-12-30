@@ -5,6 +5,7 @@ import { credit, guidePrice, level, note, saleRate, stranger, truePrice, type Ga
 import { doubt, FAKE, receive, sentBack, traits, type Traits } from './fakes';
 import { factor, worth, type Priced } from './grading';
 import { between, happens, normal, pick, rand } from './rng';
+import { bonus } from './staff';
 import { CASE, crowd, isOpen, seen, type Ask } from './shop';
 
 /** Someone at the counter with a card or a whole collection to sell. */
@@ -124,8 +125,8 @@ export function runCounter(g: Game): void {
     s.asks.push(ask);
     seen(g, CASE, 'asked');
   }
-  if (happens(g, busy * S.sellersPerDay)) oneCard(g, c);
-  if (c.sellers.length < S.mostSellers && happens(g, busy * S.collectionsPerDay)) c.sellers.push(collection(g));
+  if (happens(g, busy * S.sellersPerDay * bonus(g, 'buyer', C.staff.singles, 1))) oneCard(g, c);
+  if (c.sellers.length < S.mostSellers && happens(g, busy * S.collectionsPerDay * bonus(g, 'buyer', C.staff.collections, 1))) c.sellers.push(collection(g));
 }
 
 /** Used cards come in every condition, though rarely perfect. */

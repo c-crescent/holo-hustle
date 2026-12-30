@@ -18,7 +18,7 @@ for (const year of [0, 1, 2]) {
         const cards = openPack(g, id);
         if (typeof cards === 'string') throw new Error(cards);
         const top = guidePrice(g, cards[cards.length - 1].product);
-        back.push((bulkPrice(g, spares(g, cards)) + top - fee(top)) / price - 1);
+        back.push((bulkPrice(g, spares(g, cards)) + top - fee(g, top)) / price - 1);
       }
     }
     const days = Array.from({ length: back.length / 5 }, (_, i) => back.slice(i * 5, i * 5 + 5).reduce((a, b) => a + b) / 5).sort((a, b) => a - b);

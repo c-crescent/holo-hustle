@@ -15,6 +15,7 @@ import * as O from '../src/engine/offers';
 import { restore, serialize } from '../src/engine/save';
 import * as S from '../src/engine/shop';
 import * as C from '../src/engine/singles';
+import * as T from '../src/engine/staff';
 
 /** Where two saves differ, or null. The order of fields doesn't matter. */
 function differs(a: any, b: any, at = ''): string | null {
@@ -50,6 +51,8 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
     put: () => C.putInCase(g, [item()]), fill: () => C.fillCase(g), out: () => C.takeFromCase(g, one(g.shop?.counter.cards ?? [])?.id ?? -1), price: () => C.setCasePrice(g, int(0, 3), int(40, 210)), buying: () => C.setBuying(g, int(0, 100)), grow: () => C.growCase(g), fills: () => { if (g.shop) g.shop.counter.fills = !g.shop.counter.fills; },
     seller: () => C.acceptSeller(g, one(g.shop?.counter.sellers ?? [])?.id ?? -1), sellerLess: () => { const x = one(g.shop?.counter.sellers ?? []); if (x) C.counterSeller(g, x.id, Math.round(x.cash * (0.5 + rnd() / 2))); }, sellerNo: () => C.declineSeller(g, one(g.shop?.counter.sellers ?? [])?.id ?? -1),
     plan: () => E.plan(g, one(E.EVENT_KINDS)!, E.today(g) + int(0, 15), one(CONFIG.events.fees)), cancel: () => E.cancel(g, one(g.shop?.club.plans ?? [])?.day ?? -1), grant: () => E.grant(g, one(g.shop?.club.regulars.filter(x => x.wish) ?? [])?.id ?? -1),
+    rename: () => T.rename(g, one(T.ROLES)!, one(['', 'Robin', 'Ash', '  Misty  ', 'x'.repeat(40)])!),
+    hire: () => T.hire(g, one(T.ROLES)!), dismiss: () => rnd() < 0.2 ? T.dismiss(g, one(T.ROLES)!) : null, limit: () => T.setLimit(g, one(T.ROLES)!, { percent: int(0, 200), most: cents(), events: E.EVENT_KINDS.filter(() => rnd() < 0.5) }),
     needs: () => { S.needs(g); O.valueTo(g, { holo: true }, g.items); }, load: () => { const t = serialize(g), h = restore(t); if (!h) throw Error('A save could not be read'); const d = differs(JSON.parse(t), JSON.parse(serialize(h))); if (d) throw Error(`A save came back different: ${d}`); g = h; },
   };
   const names = Object.keys(acts);
@@ -70,7 +73,7 @@ export function fuzz(seed: number, days: number): { game: G.Game; problem?: stri
     for (const l of g.listings) if (!Number.isInteger(l.cents) || l.cents < 1) return `a listing costs ${l.cents}`;
     for (const a of g.auctions) if (!Number.isInteger(a.price) || (a.leader === A.YOU && !(a.mine! >= a.price))) return `a broken auction: ${JSON.stringify(a)}`;
     for (const o of g.offers) if (!Number.isInteger(o.cash)) return `an offer of ${o.cash}`;
-    if (G.slotsUsed(g) > 25) return 'too many things are up for sale';
+    if (G.slotsUsed(g) > 25 + CONFIG.staff.slots) return 'too many things are up for sale';
     const s = g.shop;
     if (s) {
       for (const x of [...Object.values(s.back), ...Object.values(s.loose), ...Object.values(s.supply), ...s.shelves.map(o => o.left)]) if (!Number.isInteger(x) || x < 0) return `stock of ${x}`;

@@ -9,6 +9,7 @@ import { CONFIG as C } from './config';
 import { FAKE, receive, sentBack, traits, type Traits } from './fakes';
 import { factor, returnGraded, worth, type Priced } from './grading';
 import { strangers, type Offer } from './offers';
+import { bonus, did, runStaff } from './staff';
 import { newInShop, runShop, shopWorth, type Shop } from './shop';
 import { between, happens, normal, pick, rand, type HasRng } from './rng';
 
@@ -49,6 +50,8 @@ export interface Listing extends Traits {
   ends: number;
   /** Set when the player is the seller. */
   item?: Item;
+  /** Set when the player's staff put it up, so they look after its price. */
+  staff?: true;
 }
 
 export interface Entry { hour: number; kind: 'bought' | 'sold' | 'opened' | 'traded' | 'arrived' | 'money' | 'goal' | 'won' | 'outbid' | 'returned' | 'shady' | 'event' | 'regular' | 'cup' | 'set' | 'fake' | 'grading' | 'graded' | 'shop' | 'delivered' | 'late' | 'case' | 'bank' | 'bankrupt' | 'milestone'; text: string; cents: number; /** The best card, for an opened pack. */ product?: string }
@@ -107,7 +110,9 @@ const NAMES_B = ['hunter', 'king', 'kid', 'mom', 'trader', 'fan', 'dealer', 'wiz
 export const truePrice = (m: Market) => m.base * Math.exp(m.move);
 /** A card that isn't out yet has no market, so it counts at its first price. */
 export const guidePrice = (g: Game, product: string) => Math.max(1, Math.round(g.markets[product]?.guide ?? BY_ID.get(product)!.cents));
-export const fee = (cents: number) => Math.ceil(cents * C.feeRate);
+/** The share the marketplace keeps. A seller on the staff gets a better deal. */
+export const feeRate = (g: Game) => bonus(g, 'seller', C.staff.feeRate, C.feeRate);
+export const fee = (g: Game, cents: number) => Math.ceil(cents * feeRate(g));
 export const isMine = (l: Listing) => l.item !== undefined;
 export const myListings = (g: Game) => g.listings.filter(isMine);
 
@@ -141,7 +146,7 @@ export function rank(g: Game) {
 }
 /** What a reputation level opens, besides more packs and selling places. */
 export const unlocks = (lv: number) => [lv === C.auctions.level && 'selling by auction', lv === C.grading.level && 'card grading', lv === C.shop.level && 'your own shop'].filter(x => x !== false);
-export const slots = (g: Game) => C.reputation[level(g)].slots;
+export const slots = (g: Game) => C.reputation[level(g)].slots + bonus(g, 'seller', C.staff.slots, 0);
 /** Listings and auctions share the player's selling places. */
 export const slotsUsed = (g: Game) => myListings(g).length + myAuctions(g).length;
 /** A full week's delivery to the shop: the same number of packs of every set it stocks. */
@@ -190,6 +195,7 @@ export function step(g: Game): void {
   auctions(g);
   runShop(g);
   runCommunity(g);
+  runStaff(g);
   runBank(g);
   strangers(g);
   if (g.hour % 24 === 0) {
@@ -276,7 +282,8 @@ function trade(g: Game): void {
       if (l.item && sentBack(g, l.item)) return false;
       recordSale(g, l);
       if (l.item) {
-        const earned = l.cents - fee(l.cents);
+        const earned = l.cents - fee(g, l.cents);
+        if (l.staff) did(g, 'seller', 'sold', 1, earned);
         g.cash += earned;
         note(g, 'sold', `Sold ${BY_ID.get(l.product)!.name}`, earned);
         credit(g, l.cents);
@@ -417,8 +424,10 @@ export function spares(g: Game, from = g.items): Item[] {
   if (g.keepOne) for (const x of [...g.items].sort((a, b) => Number(!!b.keep) - Number(!!a.keep))) if (x.arrives <= g.hour && !x.exposed && !kept.has(x.product)) kept.set(x.product, x);
   return from.filter(x => x.arrives <= g.hour && !x.grade && !x.exposed && !x.keep && x.copy === undefined && kept.get(x.product) !== x && ['common', 'uncommon'].includes(BY_ID.get(x.product)!.rarity));
 }
+/** What commons and uncommons bring when they are sold together, against the market price. */
+export const bulkRate = (g: Game) => bonus(g, 'seller', C.staff.bulkRate, C.bulkRate);
 export const bulkPrice = (g: Game, items: Item[]) =>
-  items.reduce((sum, x) => sum + Math.max(1, Math.round(guidePrice(g, x.product) * C.bulkRate)), 0);
+  items.reduce((sum, x) => sum + Math.max(1, Math.round(guidePrice(g, x.product) * bulkRate(g))), 0);
 
 /** Sells commons and uncommons at once, with no listing and no fee. */
 export function sellBulk(g: Game, itemIds: number[]): Refusal {
@@ -437,6 +446,7 @@ export function reprice(g: Game, listingId: number, cents: number): Refusal {
   if (!l) return 'It has already sold.';
   if (!Number.isInteger(cents) || cents < 5) return 'The lowest price is $0.05.';
   l.cents = cents;
+  delete l.staff;   // the player looks after it from here
   return null;
 }
 
@@ -445,7 +455,7 @@ export const atShare = (g: Game, x: Priced, percent: number) => Math.max(5, Math
 
 /** Puts several cards up for sale, each at the same share of its guide price. All of them or none. */
 export function sellMany(g: Game, itemIds: number[], percent: number): Refusal {
-  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed && !x.keep), free = slots(g) - slotsUsed(g);
+  const items = g.items.filter(x => itemIds.includes(x.id) && x.arrives <= g.hour && !x.exposed && !x.keep), free = Math.max(0, slots(g) - slotsUsed(g));
   if (!items.length) return 'You don’t have those any more.';
   if (banned(g)) return BANNED;
   if (items.length > free) return `You have ${free} selling ${free === 1 ? 'place' : 'places'} left.`;
@@ -457,7 +467,7 @@ export function sellMany(g: Game, itemIds: number[], percent: number): Refusal {
 export function repriceMany(g: Game, listingIds: number[], percent: number): Refusal {
   const mine = myListings(g).filter(l => listingIds.includes(l.id));
   if (!mine.length) return 'They have already sold.';
-  for (const l of mine) l.cents = atShare(g, l, percent);
+  for (const l of mine) { l.cents = atShare(g, l, percent); delete l.staff; }
   return null;
 }
 

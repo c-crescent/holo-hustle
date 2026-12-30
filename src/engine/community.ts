@@ -8,6 +8,7 @@ import { worth } from './grading';
 import { describe, likes, randomTaste, type Taste } from './offers';
 import { between, happens, pick, rand } from './rng';
 import { customer, type Shop } from './shop';
+import { bonus } from './staff';
 import { casePrice, oneCard, sellSingle } from './singles';
 
 const E = C.events;
@@ -73,13 +74,13 @@ export function turnout(g: Game, p: Plan): number {
   const club = g.shop!.club, k = E.kinds[p.kind], notice = Math.min(1, E.notice[0] + E.notice[1] * (p.day - p.made));
   const soon = [...club.held, ...club.plans.filter(x => x.day < p.day)].filter(x => x.kind === p.kind && p.day - x.day < E.rest).length;
   const price = p.fee ? E.feeTurnout[E.fees.indexOf(p.fee)] ?? 1 : 1;
-  return k.people * notice * E.tired ** soon * E.byDay[weekday(p.day)] * price + club.regulars.length * E.regularsCome;
+  return k.people * bonus(g, 'host', C.staff.turnout, 1) * notice * E.tired ** soon * E.byDay[weekday(p.day)] * price + club.regulars.length * E.regularsCome;
 }
 /** Packs needed as prizes. They come out of the shop's stock. */
 export const prizes = (people: number) => Math.ceil(people / E.playersPerPrize);
 export const planned = (g: Game, day = today(g)) => g.shop?.club.plans.find(p => p.day === day);
 /** How many more people come in on the day of an event. */
-export const eventCrowd = (g: Game) => { const p = planned(g); return p ? E.kinds[p.kind].crowd : 1; };
+export const eventCrowd = (g: Game) => { const p = planned(g); return p ? E.kinds[p.kind].crowd * bonus(g, 'host', C.staff.crowd, 1) : 1; };
 
 /** Packs the shop could give away: loose ones first, then from the shelves, then from boxes in the back. */
 export const spare = (s: Shop) => Object.values(s.loose).reduce((a, b) => a + b, 0) + s.shelves.reduce((n, x) => n + (x.kind === 'pack' ? x.left : 0), 0) + Object.values(s.back).reduce((a, b) => a + b, 0) * C.shop.packsPerBox;
@@ -172,7 +173,7 @@ export function runCommunity(g: Game): void {
   if (at >= s.opens && at < s.closes && !s.owes) {
     const hours = s.closes - s.opens;
     for (const r of [...club.regulars]) if (rand(g) < (E.visitsAWeek * (0.6 + 0.2 * r.hearts)) / 7 / hours) visit(g, s, r);
-    if (s.shelves.some(x => x.left) && rand(g) < E.meetADay / hours) meet(g, club);
+    if (s.shelves.some(x => x.left) && rand(g) < (E.meetADay * bonus(g, 'host', C.staff.meets, 1)) / hours) meet(g, club);
   }
   if (at === E.hour) hold(g, s, club);
   if (g.hour % 168 === 0) {

@@ -70,7 +70,7 @@ it('keeps the pack count in saves, and starts it at zero for older saves', () =>
 function profit(g: Game, set: string): number {
   const price = guidePrice(g, `${set}-pack`), cards = open(g, set, price), top = guidePrice(g, cards[10].product);
   g.items = [];
-  return (bulkPrice(g, cards.slice(0, 10)) + top - fee(top)) / price - 1;
+  return (bulkPrice(g, cards.slice(0, 10)) + top - fee(g, top)) / price - 1;
 }
 
 it('pays off to open packs from every set, now and after two years', () => {
