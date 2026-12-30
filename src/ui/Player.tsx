@@ -31,6 +31,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [speed, last]);
+  const [weekday, date, year] = fullDay(g.hour).split(', ');
   const worth = netWorth(g), target = g.wonAt === null ? CONFIG.goal : CONFIG.fortune, goal = worth < target;
   return (
     <footer class="player">
@@ -39,7 +40,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
         <p><b>{g.cash < 100_000 ? money(g.cash) : dollars(g.cash)}</b> + {dollars(worth - g.cash)}{goal && <small> / {target >= 1_000_000 ? `$${target / 100_000}k` : dollars(target)}</small>}</p>
       </div>
       <div class="speeds" role="group" aria-label="Game clock">
-        <span class="date">{fullDay(g.hour)} <b>{clock(g.hour)}</b></span>
+        <span class="date"><i class="weekday">{weekday}, </i>{date}<i class="more">, {year}</i> <b>{clock(g.hour)}</b></span>
         <button class="play" aria-label={speed ? 'Pause' : 'Play'} aria-keyshortcuts="Space" title={`${speed ? 'Pause' : 'Play'} (Space)`} onClick={() => setSpeed(speed ? 0 : last)}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={speed ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'} /></svg>
         </button>
@@ -68,7 +69,8 @@ function Rank({ g }: { g: Game }) {
       <b>{now.name}</b><span>{next ? `Sell ${money(next.sold - g.sold)} more for ${next.name}` : `Level ${lv + 1}, the top level for now`}</span>
     </button>
     {open && <div class="about" role="status">
-      <p><b>{now.name}</b> <span>Level {lv + 1}</span></p>
+      <p class="small-only">You have {money(g.cash)} in cash and {dollars(netWorth(g) - g.cash)} in inventory{held(g) > 0 && ' and bids'}{debt(g) > 0 && ', less your debt'}.</p>
+      <p class="level"><b>{now.name}</b> <span>Level {lv + 1}</span></p>
       <p>You get {gives(now)}.</p>
       <p>{next ? `Sell ${money(next.sold - g.sold)} more to become ${next.name}, with ${gives(next)}.${opens(lv + 1)}` : 'This is the top level for now.'}</p>
     </div>}

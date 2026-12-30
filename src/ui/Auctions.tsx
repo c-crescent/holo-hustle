@@ -12,9 +12,9 @@ import { useKept } from './view';
 
 const share = (g: Game, a: Auction) => (a.price || a.start) / worth(g, a);
 const SORTS = {
-  soon: ['Ending soonest', () => (a: Auction, b: Auction) => a.ends - b.ends],
-  new: ['Newest first', () => (a: Auction, b: Auction) => b.listed - a.listed || b.id - a.id],
-  deal: ['Lowest against market', (g: Game) => (a: Auction, b: Auction) => share(g, a) - share(g, b)],
+  soon: ['Ending soon', () => (a: Auction, b: Auction) => a.ends - b.ends],
+  new: ['Newest', () => (a: Auction, b: Auction) => b.listed - a.listed || b.id - a.id],
+  deal: ['Best deal', (g: Game) => (a: Auction, b: Auction) => share(g, a) - share(g, b)],
   high: ['Most valuable', (g: Game) => (a: Auction, b: Auction) => worth(g, b) - worth(g, a)],
 } as const;
 const bids = (a: Auction) => a.bids === 0 ? 'No bids' : a.bids === 1 ? '1 bid' : `${a.bids} bids`;
@@ -29,10 +29,9 @@ export function AuctionTile({ g, a, on, off, onPick }: { g: Game; a: Auction; on
     price={money(a.price || a.start)} compare={<Compare g={g} x={a} cents={a.price || a.start} />} note={<>{bids(a)}, <Guide g={g} x={a} small /></>} />;
 }
 
-export function Auctions({ g, sel, onPick, search, clear }: { g: Game; sel: Selection | null; onPick: (s: Selection) => void; search: string; clear: () => void }) {
+export function Auctions({ g, sel, onPick, search, only, clear }: { g: Game; sel: Selection | null; onPick: (s: Selection) => void; search: string; /** Just the auctions the player has bid on. */ only: boolean; clear: () => void }) {
   const [set, setSet] = useKept<string>('auctions.set', '', SET_IDS), [rarity, setRarity] = useKept<string>('auctions.rarity', '', RARITIES);
   const [sort, setSort] = useKept<keyof typeof SORTS>('auctions.sort', 'soon', Object.keys(SORTS));
-  const [only, setOnly] = useKept<string>('auctions.only', '');
   const [loads, setLoads] = useState(0), words = search.trim().toLowerCase(), mine = myBids(g), hold = held(g);
   const matches = (a: Auction) => {
     const p = BY_ID.get(a.product)!;
@@ -42,9 +41,7 @@ export function Auctions({ g, sel, onPick, search, clear }: { g: Game; sel: Sele
   const { shown, upTo } = useMemo(() => ({ shown: g.auctions.filter(matches).sort(SORTS[sort][1](g)), upTo: g.nextId }), [g, words, set, rarity, sort, only, loads]);
   const waiting = only ? 0 : g.auctions.filter(a => a.id >= upTo && matches(a)).length;
   return <>
-    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={only}>
-      <button class="chip" aria-pressed={!!only} onClick={() => setOnly(only ? '' : 'mine')}>My bids{mine.length ? ` (${mine.length})` : ''}</button>
-    </Filters></div>
+    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={`${only}`} /></div>
     <div class="scroll">
       <Heading title={words ? `Auctions for “${search.trim()}”` : 'Auctions'}>
         {hold > 0 && <span class="muted held">{money(hold)} held for your bids</span>}
@@ -52,7 +49,7 @@ export function Auctions({ g, sel, onPick, search, clear }: { g: Game; sel: Sele
       </Heading>
       {shown.length ? <ul class="tiles">{shown.map(a => <AuctionTile key={a.id} g={g} a={a} on={sel?.kind === 'auction' && sel.id === a.id} onPick={onPick} />)}</ul>
         : <p class="empty">{only && !mine.length ? 'You have no open bids.' : 'Nothing matches right now.'} New auctions start every morning. {(words || set || rarity || only) && <button class="link"
-          onClick={() => { clear(); setSet(''); setRarity(''); setOnly(''); }}>Clear search and filters</button>}</p>}
+          onClick={() => { clear(); setSet(''); setRarity(''); }}>Clear search and filters</button>}</p>}
     </div>
   </>;
 }

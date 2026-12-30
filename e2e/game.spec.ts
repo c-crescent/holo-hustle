@@ -16,6 +16,19 @@ const test = base.extend<{ errors: string[] }>({
 const GOALS = ['sale', 'holo', 'auction', 'thousand', 'ten', 'shop', 'week', 'packs', 'set', 'dealer', 'sets', 'fortune'];
 const rows = (page: Page) => page.locator('.list .row');
 const tab = (page: Page, name: string | RegExp) => page.getByRole('navigation').getByRole('button', { name });
+const isPhone = (page: Page) => page.viewportSize()!.width < 600;
+/** Selling and Settings have no place of their own in the phone's menu. */
+async function visit(page: Page, name: 'Selling' | 'Settings') {
+  if (isPhone(page)) {
+    await tab(page, name === 'Selling' ? /^Inventory/ : 'Progress').click();
+    await page.locator('.list').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  } else await tab(page, name === 'Selling' ? /^Selling/ : name).click();
+}
+/** Phones keep the price range and the like behind a button. */
+async function moreFilters(page: Page) {
+  const button = page.getByRole('button', { name: /^More filters/ });
+  if (await button.isVisible() && await button.getAttribute('aria-expanded') === 'false') await button.click();
+}
 const stored = (page: Page) => page.evaluate(k => localStorage.getItem(k)!, KEY);
 /** Opens the game with this text as the saved game. */
 async function openWith(page: Page, save: string, milestones = false) {
@@ -69,13 +82,13 @@ test('a backup can be downloaded and loaded, and a wrong file changes nothing', 
   await page.goto('/');
   await buyFirst(page);
   await page.getByRole('button', { name: 'Close details' }).click();
-  await tab(page, 'Settings').click();
+  await visit(page, 'Settings');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
   const path = await file.path();
   await page.getByRole('button', { name: 'Start a new game' }).click();
   await page.getByRole('button', { name: 'Yes, start again' }).click();
   await expect(tab(page, /^Inventory$/)).toBeVisible();
-  await tab(page, 'Settings').click();
+  await visit(page, 'Settings');
   await page.getByLabel('Or paste a copied one').fill('hello');
   await page.getByRole('button', { name: 'Load pasted backup' }).click();
   await expect(page.getByRole('status')).toContainText('unchanged');
@@ -136,6 +149,7 @@ test('listings stay put while the clock runs, until the player asks for new ones
 });
 
 test('searching from any page shows matching listings', async ({ page }) => {
+  test.skip(isPhone(page), 'phones only show the search box where there is a list to search');
   await page.goto('/');
   await tab(page, 'Progress').click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
@@ -152,6 +166,7 @@ test('haggle over a listing, and trade a card for it', async ({ page }) => {
   await openWith(page, JSON.stringify(save));
   await page.getByLabel('Sort by').selectOption('high');
   await rows(page).nth(5).click();
+  await page.locator('.detail').evaluate(e => Promise.all(e.getAnimations().map(x => x.finished)));   // it slides in on a phone
   // Send offer and Back take the exact place of Buy and Make an offer.
   const spot = async (name: string | RegExp) => page.locator('.detail').getByRole('button', { name }).evaluate(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
   const buyAt = await spot(/^Buy for/), offerAt = await spot('Make an offer');
@@ -276,8 +291,8 @@ test('list several cards at once, then change their prices together', async ({ p
   await cards.nth(1).click();
   await page.getByLabel('Price each at').selectOption('90');
   await page.getByRole('button', { name: 'List 2' }).click();
-  await expect(tab(page, 'Selling 2')).toBeVisible();
-  await tab(page, 'Selling').click();
+  await visit(page, 'Selling');
+  await expect(page.getByText('2 of 10 places used')).toBeVisible();
   await expect(rows(page).first()).toContainText('% below');
   before = await place();
   await page.getByRole('button', { name: 'Change several prices' }).click();
@@ -318,6 +333,7 @@ test('the set filter groups sets by year and filters the list', async ({ page })
 test('listings can be limited to a price range', async ({ page }) => {
   await page.goto('/');
   const prices = async () => (await page.locator('.list .cost b').allTextContents()).map(t => Number(t.slice(1)));
+  await moreFilters(page);
   await page.getByLabel('Lowest price').fill('0.50');
   await page.getByLabel('Highest price').fill('3');
   await expect.poll(async () => Math.max(...await prices())).toBeLessThanOrEqual(3);
@@ -338,7 +354,7 @@ test('the hour moves on while the clock runs', async ({ page }) => {
   for (const width of [320, 390, 760, 900, 1181, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const [money, date] = await Promise.all(['.purse p', '.date'].map(async s => (await page.locator(s).boundingBox())!));
-    expect(money.x + money.width <= date.x || date.y + date.height <= money.y + 2, `${width} wide`).toBe(true);
+    expect(money.x + money.width <= date.x || date.y + date.height <= money.y + 2 || money.y + money.height <= date.y + 2, `${width} wide`).toBe(true);
   }
 });
 
@@ -440,6 +456,7 @@ test('each page keeps its own filters, through other pages and a reload', async 
   await expect(page.locator('#search')).toHaveValue('');
   await page.getByLabel('Set', { exact: true }).selectOption('base3');
   await page.getByLabel('Rarity').selectOption('holo');
+  await moreFilters(page);
   await page.getByLabel('Highest price').fill('50');
   const check = async () => {
     await tab(page, 'Offers').click();
@@ -458,7 +475,7 @@ test('each page keeps its own filters, through other pages and a reload', async 
   await page.reload();
   await check();
   // A new game starts with nothing filtered.
-  await tab(page, 'Settings').click();
+  await visit(page, 'Settings');
   await page.getByRole('button', { name: 'Start a new game' }).click();
   await page.getByRole('button', { name: 'Yes, start again' }).click();
   await expect(page.getByLabel('Set', { exact: true })).toHaveValue('');
@@ -504,7 +521,7 @@ test('sell a card by auction, then call it off', async ({ page }) => {
   await page.getByRole('button', { name: 'Start auction' }).click();
   await expect(page.locator('.detail')).toContainText('Nobody has bid yet. Ends in 7 days.');
   await page.getByRole('button', { name: 'Close details' }).click();
-  await tab(page, 'Selling 1').click();
+  await visit(page, 'Selling');
   await expect(rows(page).first()).toContainText('Auction, ends in 7 days');
   await rows(page).first().click();
   await page.getByRole('button', { name: 'Cancel the auction' }).click();
@@ -681,13 +698,13 @@ test('sound can be turned off and stays off', async ({ page }) => {
   });
   await dealer(page);
   const notes = () => page.evaluate(() => (window as any).notes);
-  await tab(page, 'Settings').click();
+  await visit(page, 'Settings');
   await page.getByRole('button', { name: 'Sound is on' }).click();
   await page.getByRole('button', { name: 'Sound is off' }).click();
   expect(await notes()).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Sound is on' }).click();
   await page.reload();
-  await tab(page, 'Settings').click();
+  await visit(page, 'Settings');
   await expect(page.getByRole('button', { name: 'Sound is off' })).toBeVisible();
   await tab(page, 'Market').click();
   await rows(page).first().click();
@@ -704,7 +721,7 @@ test('everything can be reached on a phone turned on its side', async ({ page })
       const box = (await b.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(player.y + 1);
     }
-    await tab(page, 'Settings').click();
+    await visit(page, 'Settings');
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   }
 });
@@ -834,6 +851,7 @@ test('milestones give packs, and a set shows what is missing', async ({ page }) 
   await page.getByRole('button', { name: 'Only missing' }).click();
   await page.getByRole('button', { name: /^Charizard, missing/ }).click();
   await expect(page.getByLabel('Search the market')).toHaveValue('Charizard');
+  await moreFilters(page);
   await page.getByRole('button', { name: 'Missing from my sets' }).click();
   expect(JSON.parse(await stored(page)).keepOne).toBe(true);
 });
@@ -1029,4 +1047,81 @@ test('hire someone for the shop, set their limits, and let them go', async ({ pa
   await tab(page, 'Shop').click();
   await renamed.getByRole('button', { name: 'Let go' }).click();
   await expect(renamed.getByRole('button', { name: 'Hire' })).toBeVisible();
+});
+
+test('a phone keeps most of its screen for the game', async ({ page }) => {
+  test.skip(!isPhone(page), 'phones only');
+  await openRich(page);
+  const { height } = page.viewportSize()!;
+  expect((await page.locator('.list').boundingBox())!.height / height).toBeGreaterThan(0.7);
+  expect(await page.getByRole('navigation').getByRole('button').count()).toBeLessThanOrEqual(6);
+  // Nothing is cut off in the bottom bar, on narrow phones too.
+  for (const width of [320, 360, 375, 390, 430]) {
+    await page.setViewportSize({ width, height });
+    const [money, date, play, rates] = await Promise.all(['.purse p b', '.date b', '.play', '.rates'].map(async s => (await page.locator(s).first().boundingBox())!));
+    expect(Math.max(money.x + money.width, date.x + date.width), `${width} wide`).toBeLessThanOrEqual(play.x);
+    expect(rates.x + rates.width, `${width} wide`).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('buttons are big enough for a thumb on every page', async ({ page }) => {
+  test.skip(!isPhone(page), 'phones only');
+  await openRich(page);
+  for (const name of ['Market', 'Auctions', 'Offers', 'Inventory', 'Shop', 'Progress']) {
+    await tab(page, new RegExp(`^${name}`)).click();
+    const small = await page.locator('main').evaluate(main => [...main.querySelectorAll('button, select')].filter(e => { const b = e.getBoundingClientRect(); return b.height > 1 && b.height < 43.5; }).map(e => e.outerHTML.slice(0, 90)));
+    expect(small, name).toEqual([]);
+  }
+});
+
+test('a hint folds up once the player moves on, and opens again', async ({ page }) => {
+  test.skip(!isPhone(page), 'phones only');
+  await page.goto('/');
+  const hint = page.getByRole('note'), text = hint.locator('p');
+  await expect(text).toBeVisible();
+  await tab(page, 'Offers').click();
+  await expect(text).toBeHidden();
+  expect((await hint.boundingBox())!.height).toBeLessThan(50);
+  await hint.getByRole('button', { name: /^Read the hint/ }).click();
+  await expect(text).toBeVisible();
+  await hint.getByRole('button', { name: 'See the shop' }).click();
+  await expect(page.locator('.store')).toBeVisible();
+});
+
+test('the back button closes a card, then returns to the market', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'Auctions').click();
+  await rows(page).first().click();
+  const close = page.getByRole('button', { name: 'Close details' });
+  await expect(close).toBeVisible();
+  // It stays in reach while the details scroll.
+  await page.locator('.detail').evaluate(e => e.scrollTo(0, e.scrollHeight));
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(100);
+  await page.goBack();
+  await expect(close).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Auctions' })).toBeVisible();
+  await page.waitForTimeout(100);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Online listings' })).toBeVisible();
+  // Closing by hand leaves nothing behind in the history.
+  const before = await page.evaluate(() => history.state);
+  await rows(page).first().click();
+  await expect.poll(() => page.evaluate(() => history.state)).not.toEqual(before);
+  await close.click();
+  await expect.poll(() => page.evaluate(() => history.state)).toEqual(before);
+});
+
+test('picking a part of the shop brings it to the top on a phone', async ({ page }) => {
+  test.skip(!isPhone(page), 'phones only');
+  await openRich(page);
+  await tab(page, /^Shop/).click();
+  await page.getByRole('button', { name: /^Sign the lease for/ }).click();
+  for (const name of ['Shelves', 'Results', 'Manage', 'Stock']) {
+    const part = page.locator('.parts').getByRole('button', { name, exact: true });
+    await part.click();
+    await expect(part).toBeInViewport({ ratio: 1 });
+    expect((await part.boundingBox())!.y, name).toBeLessThan(30);
+  }
 });

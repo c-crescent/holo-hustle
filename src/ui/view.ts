@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 const KEY = 'holo-hustle:view';
 let view: Record<string, unknown> = {};
@@ -24,4 +24,32 @@ export function keep(key: string, value: string): void { view[key] = value; stor
 export function resetView() {
   view = {};
   store();
+}
+
+const MARK = 'holo-hustle';
+/** Lets the browser's back button undo a step inside the game. While `inside` is true there is one extra entry in the
+ * history. Going back calls `back`, which returns true if there is still another step to undo. */
+export function useBack(inside: boolean, back: () => boolean) {
+  const step = useRef(back), marked = useRef(history.state === MARK), leaving = useRef(false), started = useRef(false);
+  step.current = back;
+  const mark = () => { try { history.pushState(MARK, ''); marked.current = true; } catch { /* the back button leaves the game, as it would without this */ } };
+  useEffect(() => {
+    const onPop = () => {
+      marked.current = history.state === MARK;
+      if (leaving.current) { leaving.current = false; return; }
+      if (!marked.current && step.current()) mark();
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    // After a reload the entry may still be there. Keep it for the next step, because going back now could stop another reload.
+    if (!started.current) { started.current = true; if (!inside) return; }
+    // Wait a moment, because one tap can leave a page and open another.
+    const wait = setTimeout(() => {
+      if (inside && !marked.current) mark();
+      else if (!inside && marked.current) { leaving.current = true; marked.current = false; history.back(); }
+    }, 50);
+    return () => clearTimeout(wait);
+  }, [inside]);
 }

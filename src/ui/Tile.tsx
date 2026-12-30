@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BY_ID, out, SETS, type Rarity } from '../engine/catalog';
 import { fee, trend, type Game } from '../engine/game';
 import { worth, type Priced } from '../engine/grading';
@@ -47,11 +47,19 @@ export function Tile({ x, on, gone, off, faded, good, badge, price, note, sub, c
 
 export const SET_IDS = SETS.map(s => s.id), RARITIES = (Object.keys(RARITY) as Rarity[]).filter(r => r !== 'pack');
 /** The row of set, rarity and sorting choices above a list of cards. */
-export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, sorts, onSort, also, children }: {
+export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, sorts, onSort, also, more = 0, lead, children }: {
   set: string; onSet: (id: string) => void; rarity: string; onRarity: (r: string) => void;
-  sort: S; sorts: Record<S, readonly [string, ...unknown[]]>; onSort: (s: S) => void; /** Any other choice that changes the list. */ also?: string; children?: ComponentChildren;
+  sort: S; sorts: Record<S, readonly [string, ...unknown[]]>; onSort: (s: S) => void; /** Any other choice that changes the list. */ also?: string;
+  /** Comes before the lists. */ lead?: ComponentChildren; /** More filters. Phones keep them behind a button. */ children?: ComponentChildren; /** How many of those are in use. */ more?: number;
 }) {
-  const { sets } = out(store.game), bar = useRef<HTMLDivElement>(null), first = useRef(true);
+  const { sets } = out(store.game), bar = useRef<HTMLDivElement>(null), first = useRef(true), [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !bar.current!.contains(e.target as Node)) setOpen(false); };
+    addEventListener('pointerdown', away);
+    addEventListener('keydown', away);
+    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', away); };
+  }, [open]);
   // A new choice makes a new list, so go back to its start if the player had scrolled into the old one.
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -62,16 +70,18 @@ export function Filters<S extends string>({ set, onSet, rarity, onRarity, sort, 
     if (past < 0) (inner ? scroll : page).scrollTop += past;
   }, [set, rarity, sort, also]);
   return <div class="filters" ref={bar}>
+    {lead}
     <select id="set" data-on={set ? '' : undefined} aria-label="Set" value={set} onChange={e => onSet(e.currentTarget.value)}>
-      <option value="">All sets</option>
+      <option value="">Set</option>
       {[...new Set(sets.map(s => s.year))].map(y => <optgroup key={y} label={`${y}`}>{sets.filter(s => s.year === y).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
     </select>
     <select id="rarity" data-on={rarity ? '' : undefined} aria-label="Rarity" value={rarity} onChange={e => onRarity(e.currentTarget.value)}>
-      <option value="">Any rarity</option>{RARITIES.map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
+      <option value="">Rarity</option>{RARITIES.map(r => <option key={r} value={r}>{RARITY[r]}</option>)}
     </select>
     <select id="sort" aria-label="Sort by" value={sort} onChange={e => onSort(e.currentTarget.value as S)}>
       {(Object.keys(sorts) as S[]).map(k => <option key={k} value={k}>{sorts[k][0]}</option>)}
     </select>
-    {children}
+    {children && <button class="chip small-only" data-on={more ? '' : undefined} aria-expanded={open} aria-label={more ? `More filters, ${more} in use` : 'More filters'} onClick={() => setOpen(!open)}><Icon name="filter" /></button>}
+    {children && <div class="extra" data-open={open ? '' : undefined}>{children}</div>}
   </div>;
 }

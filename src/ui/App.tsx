@@ -27,7 +27,7 @@ import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, T
 import { Hints, resetHints, Today } from './Today';
 import { isAbout, readTopic, type Topic } from '../engine/news';
 import { cardsOf, News, NewsButton } from './News';
-import { keep, resetView, useKept } from './view';
+import { keep, resetView, useBack, useKept } from './view';
 
 type Tab = 'market' | 'news' | 'auctions' | 'offers' | 'cards' | 'selling' | 'shop' | 'progress' | 'settings';
 type Pick = (s: Selection | null) => void;
@@ -40,7 +40,10 @@ export function App() {
   const [marketSearch, searchMarket] = useKept<string>('market.search', ''), [cardSearch, searchCards] = useKept<string>('cards.search', ''), [auctionSearch, searchAuctions] = useKept<string>('auctions.search', '');
   const [search, find, where] = tab === 'cards' ? [cardSearch, searchCards, 'your inventory'] as const : tab === 'auctions' ? [auctionSearch, searchAuctions, 'auctions'] as const
     : [tab === 'market' ? marketSearch : '', (text: string) => { searchMarket(text); setTab('market'); }, 'the market'] as const;
+  const [bidsOnly, setBidsOnly] = useKept<string>('auctions.only', '');
   const [sel, setSel] = useState<Selection | null>(null);
+  // The phone's back button closes the details first, then returns to the market, and only then leaves the game.
+  useBack(!!sel || tab !== 'market', () => { if (sel) setSel(null); else setTab('market'); return !!sel && tab !== 'market'; });
   const [seenWin, setSeenWin] = useState(g.wonAt !== null);
   // Dialogs for things that already happened before the page opened stay away.
   const [seenFortune, setSeenFortune] = useState(g.goals.fortune !== undefined), [seenBroke, setSeenBroke] = useState(g.bankruptAt);
@@ -54,13 +57,13 @@ export function App() {
     setPulled({ packs, paid, speed: pulled?.speed ?? speed });
     setSpeed(0); setSel(null); setTab('cards');
   };
-  const anew = () => { restart(); resetHints(); setSel(null); resetView(); setTab('market'); setSeenWin(false); setSeenFortune(false); setSeenBroke(undefined); };
+  const anew = () => { restart(); resetHints(); setSel(null); resetView(); setBidsOnly(''); setTab('market'); setSeenWin(false); setSeenFortune(false); setSeenBroke(undefined); };
   // Opening or closing the details can change how many cards fit in a row. Keep the chosen one in view.
   useLayoutEffect(() => document.querySelector('.list .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }), [sel]);
   const posted = g.items.filter(x => x.arrives > g.hour).sort((a, b) => a.arrives - b.arrives);
-  const shop = !!g.shop || canLease(g);
+  const shop = !!g.shop || canLease(g), bids = myBids(g).length;
   const tabs: [Tab, string, IconName, number?][] = [
-    ['market', 'Market', 'market'], ['auctions', 'Auctions', 'gavel', myBids(g).length], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
+    ['market', 'Market', 'market'], ['auctions', 'Auctions', 'gavel', bids], ['offers', 'Offers', 'offers', g.offers.length], ['cards', 'Inventory', 'cards', g.items.length],
     ['selling', 'Selling', 'tag', slotsUsed(g)], ...(shop ? [['shop', 'Shop', 'shop', g.shop && g.shop.asks.length + g.shop.counter.sellers.length] as [Tab, string, IconName, number?]] : []), ['progress', 'Progress', 'flag'], ['settings', 'Settings', 'gear'],
   ];
 
@@ -85,27 +88,29 @@ export function App() {
       </div>
 
       <main>
-        {tab !== 'shop' && <div class="top">
+        {tab !== 'shop' && <div class="top" data-elsewhere={['offers', 'selling', 'progress', 'settings'].includes(tab) ? '' : undefined}>
           <label class="search"><Icon name="search" />
-            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : tab === 'auctions' ? 'Search the auctions' : 'Search for a card'} aria-label={`Search ${where}`} value={search}
+            <input id="search" type="search" placeholder={tab === 'cards' ? 'Search your inventory' : tab === 'auctions' ? 'Search auctions' : 'Search for a card'} aria-label={`Search ${where}`} value={search}
               onInput={e => find(e.currentTarget.value)} />
           </label>
           {(tab === 'market' || tab === 'news') && <NewsButton g={g} on={tab === 'news'} onClick={() => setTab(tab === 'news' ? 'market' : 'news')} />}
+          {tab === 'auctions' && <button class="fresh" aria-pressed={!!bidsOnly} onClick={() => setBidsOnly(bidsOnly ? '' : 'mine')}><Icon name="gavel" />My bids{bids ? ` (${bids})` : ''}</button>}
         </div>}
         <div class="page list" key={tab}>
           <Hints g={g} speed={speed} tab={tab} onGo={setTab} />
           {tab === 'market' && <Market g={g} sel={sel} onPick={setSel} search={search} clear={() => searchMarket('')} onOpen={open} />}
           {tab === 'news' && <News g={g} onShow={t => { showInMarket(t); searchMarket(''); setTab('market'); }} />}
-          {tab === 'auctions' && <Auctions g={g} sel={sel} onPick={setSel} search={search} clear={() => searchAuctions('')} />}
+          {tab === 'auctions' && <Auctions g={g} sel={sel} onPick={setSel} search={search} only={!!bidsOnly} clear={() => { searchAuctions(''); setBidsOnly(''); }} />}
           {tab === 'offers' && <Offers g={g} />}
-          {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} />}
-          {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} />}
+          {tab === 'cards' && <Cards g={g} sel={sel} onPick={setSel} search={search} clear={() => searchCards('')} onOpen={open} onGo={setTab} />}
+          {tab === 'selling' && <Selling g={g} sel={sel} onPick={setSel} onGo={setTab} />}
           {tab === 'shop' && <Shop g={g} speed={speed} sel={sel} onPick={setSel} onFind={name => { searchMarket(name); setTab('market'); }} />}
-          {tab === 'progress' && <Progress g={g} onFind={name => { searchMarket(name); setTab('market'); }} onSettings={shop ? () => setTab('settings') : undefined} />}
-          {tab === 'settings' && <Settings onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setTab('market'); setSeenWin(won); setSeenFortune(won); setSeenBroke(store.game.bankruptAt); }} />}
+          {tab === 'progress' && <Progress g={g} onFind={name => { searchMarket(name); setTab('market'); }} onSettings={() => setTab('settings')} />}
+          {tab === 'settings' && <Settings onBack={() => setTab('progress')} onReset={won => { if (!won) resetHints(); setSel(null); searchMarket(''); searchCards(''); searchAuctions(''); resetView(); setBidsOnly(''); setTab('market'); setSeenWin(won); setSeenFortune(won); setSeenBroke(store.game.bankruptAt); }} />}
         </div>
       </main>
 
+      {sel && <div class="scrim" onClick={() => setSel(null)} />}
       {sel && <Detail key={`${sel.kind}${sel.id}`} g={g} sel={sel} onSelect={setSel} onOpen={id => open([id])} />}
       {!sel && <Today g={g} onGo={setTab} onOpen={open} />}
       <Player g={g} speed={speed} />
@@ -133,7 +138,7 @@ export function App() {
 
 const share = (g: Game, l: Listing) => l.cents / worth(g, l);
 const SORTS = {
-  new: ['Newest first', () => (a: Listing, b: Listing) => b.listed - a.listed || b.id - a.id],
+  new: ['Newest', () => (a: Listing, b: Listing) => b.listed - a.listed || b.id - a.id],
   deal: ['Best deal', (g: Game) => (a: Listing, b: Listing) => share(g, a) - share(g, b)],
   low: ['Lowest price', () => (a: Listing, b: Listing) => a.cents - b.cents],
   high: ['Highest price', () => (a: Listing, b: Listing) => b.cents - a.cents],
@@ -177,8 +182,8 @@ function Market({ g, sel, onPick, search, clear, onOpen }:
   );
 
   return <>
-    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={`${min}-${max}-${only}-${about}`}>
-      {topic && <button class="chip topic" aria-pressed title="Show all cards again" onClick={() => setAbout('')}>{cardsOf(topic)} ×</button>}
+    <div class="stuck"><Filters set={set} onSet={setSet} rarity={rarity} onRarity={setRarity} sort={sort} sorts={SORTS} onSort={setSort} also={`${min}-${max}-${only}-${about}`} more={[low || high, only].filter(Boolean).length}
+      lead={topic && <button class="chip topic" aria-pressed title="Show all cards again" onClick={() => setAbout('')}>{cardsOf(topic)} ×</button>}>
       <span class="range" role="group" aria-label="Price">
         <span>$</span><input id="low" inputMode="decimal" autocomplete="off" placeholder="Min" aria-label="Lowest price" value={low} onInput={e => setLow(e.currentTarget.value)} />
         <span>to $</span><input id="high" inputMode="decimal" autocomplete="off" placeholder="Max" aria-label="Highest price" value={high} onInput={e => setHigh(e.currentTarget.value)} />
@@ -218,10 +223,10 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
   </>;
 }
 
-function Settings({ onReset }: { onReset: (won: boolean) => void }) {
+function Settings({ onReset, onBack }: { onReset: (won: boolean) => void; onBack: () => void }) {
   const [asking, setAsking] = useState(false), [sound, setHeard] = useState(soundOn());
   return <div class="scroll"><div class="settings">
-    <Heading title="Settings" />
+    <Heading title="Settings"><button class="chip small-only" onClick={onBack}>Back to Progress</button></Heading>
     <section><Backup onRestored={() => onReset(true)} /></section>
     <section>
       <h3>Start over</h3>
