@@ -21,7 +21,7 @@ import { Player } from './Player';
 import { Reveal } from './Reveal';
 import { Shop } from './Shop';
 import { Card } from './Slab';
-import { setSound, soundOn } from './sound';
+import { setTaps, setVolume, tapsOn, volume, type Volume } from './sound';
 import { act, playHere, restart, setSpeed, store, useStore } from './store';
 import { Compare, Filters, Guide, Heading, isPack, RARITIES, Refresh, SET_IDS, Tile } from './Tile';
 import { Hints, resetHints, Today } from './Today';
@@ -223,8 +223,10 @@ function PackStore({ g, set, onOpen }: { g: Game; set: string; onOpen: Open }) {
   </>;
 }
 
+const VOLUMES: Record<Volume, string> = { off: 'Off', quiet: 'Quiet', on: 'Normal' };
+
 function Settings({ onReset, onBack }: { onReset: (won: boolean) => void; onBack: () => void }) {
-  const [asking, setAsking] = useState(false), [sound, setHeard] = useState(soundOn());
+  const [asking, setAsking] = useState(false), [loud, setLoud] = useState(volume()), [taps, setTapping] = useState(tapsOn());
   return <div class="scroll"><div class="settings">
     <Heading title="Settings"><button class="chip small-only" onClick={onBack}>Back to Progress</button></Heading>
     <section><Backup onRestored={() => onReset(true)} /></section>
@@ -237,7 +239,8 @@ function Settings({ onReset, onBack }: { onReset: (won: boolean) => void; onBack
     </section>
     <section>
       <h3>Sound</h3>
-      <p class="buttons"><button class="chip" aria-pressed={sound} onClick={() => { setSound(!sound); setHeard(!sound); }}>{sound ? 'Sound is on' : 'Sound is off'}</button></p>
+      <div class="buttons" role="group" aria-label="Volume">{(Object.keys(VOLUMES) as Volume[]).map(v => <button key={v} class="chip" aria-pressed={loud === v} onClick={() => { setVolume(v); setLoud(v); }}>{VOLUMES[v]}</button>)}</div>
+      <p class="buttons"><button class="chip" aria-pressed={taps} disabled={loud === 'off'} onClick={() => { setTaps(!taps); setTapping(!taps); }}>{taps ? 'Menu taps are on' : 'Menu taps are off'}</button></p>
     </section>
     <section>
       <h3>Rarity signs</h3>

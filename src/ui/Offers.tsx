@@ -68,7 +68,7 @@ export function Deal({ g, o }: { g: Game; o: Offer }) {
     e.preventDefault();
     if (cents === null) return;
     const reply = counterOffer(g, o.id, selling ? -cents : cents);
-    act(null, reply.done ? 'Deal.' : reply.said);
+    act(null, reply.done ? 'Deal.' : reply.said, reply.done ? undefined : 'no');
     if (!reply.done) setText(null);
   };
   return <li class="deal">
@@ -103,7 +103,7 @@ export function Haggle({ g, l, onDone, onClose }: { g: Game; l: Listing; onDone:
   const cards = mine.filter(x => picked.includes(x.id)), total = (cents ?? 0) + cards.reduce((sum, x) => sum + worth(g, x), 0);
   const send = (cash: number) => {
     const r = makeOffer(g, l.id, cash, cards.map(x => x.id));
-    act(null);
+    act(null, undefined, r.done ? undefined : 'no');
     if (r.done) { say(`Deal. It arrives in ${inDays(g.items[g.items.length - 1].arrives - g.hour)}.`); onDone(); } else setReply(r);
   };
   return <form class="action" onSubmit={e => { e.preventDefault(); if (cents !== null) send(cents); }}>

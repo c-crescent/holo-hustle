@@ -215,7 +215,7 @@ function AskCard({ g, a, s }: { g: Game; a: Ask; s: TheShop }) {
       e.preventDefault();
       if (cents === null) return;
       const reply = counterAsk(g, a.id, cents);
-      act(null, reply.said);
+      act(null, reply.said, reply.done ? undefined : 'no');
       if (!reply.done) setText(null);
     }}>
       <input id={id} inputMode="decimal" autocomplete="off" value={text} onInput={e => setText(e.currentTarget.value)} />

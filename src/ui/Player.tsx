@@ -4,6 +4,7 @@ import { debt } from '../engine/bank';
 import { held } from '../engine/auctions';
 import { netWorth, rank, unlocks, type Game } from '../engine/game';
 import { clock, day, weekAndYear, weekday, money, packCount } from './format';
+import { play } from './sound';
 import { setSpeed } from './store';
 
 const SPEEDS = [1, 3, 8];
@@ -27,6 +28,7 @@ export function Player({ g, speed }: { g: Game; speed: number }) {
       at?.blur();   // or Space would also press the last thing clicked
       e.preventDefault();
       setSpeed(pick ?? (speed ? 0 : last));
+      play('tap');
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
