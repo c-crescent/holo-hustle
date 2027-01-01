@@ -79,7 +79,7 @@ export function SellerCard({ g, x }: { g: Game; x: Seller }) {
       e.preventDefault();
       if (cents === null) return;
       const reply = counterSeller(g, x.id, cents);
-      act(null, reply.said);
+      act(null, reply.said, reply.done ? undefined : 'no');
       if (!reply.done) setText(null);
     }}>
       <input id={id} inputMode="decimal" autocomplete="off" value={text} onInput={e => setText(e.currentTarget.value)} />

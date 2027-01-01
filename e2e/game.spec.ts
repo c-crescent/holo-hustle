@@ -707,26 +707,102 @@ test('a reload is not mistaken for another tab', async ({ page }) => {
   await expect(page.getByText('Playing in another tab')).toBeVisible();
 });
 
-test('sound can be turned off and stays off', async ({ page }) => {
+/** Notes down every sound the page makes: its notes in semitones above A4, and "noise". */
+async function listen(page: Page) {
   await page.addInitScript(() => {
-    const real = AudioContext.prototype.createOscillator;
-    (window as any).notes = 0;
-    AudioContext.prototype.createOscillator = function () { (window as any).notes++; return real.call(this); };
+    const heard: string[] = (window as any).heard = [], make = AudioContext.prototype.createOscillator, hiss = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createOscillator = function () {
+      const tone = make.call(this), set = tone.frequency.setValueAtTime;
+      tone.frequency.setValueAtTime = function (hz, at) { heard.push(`${Math.round(12 * Math.log2(hz / 440))}`); return set.call(this, hz, at); };
+      return tone;
+    };
+    AudioContext.prototype.createBufferSource = function () { heard.push('noise'); return hiss.call(this); };
   });
+  const all = () => page.evaluate(() => (window as any).heard as string[]);
+  return { all, forget: () => page.evaluate(() => { (window as any).heard.length = 0; }) };
+}
+
+test('sound can be turned down or off, and stays that way', async ({ page }) => {
+  const ears = await listen(page);
   await dealer(page);
-  const notes = () => page.evaluate(() => (window as any).notes);
   await visit(page, 'Settings');
-  await page.getByRole('button', { name: 'Sound is on' }).click();
-  await page.getByRole('button', { name: 'Sound is off' }).click();
-  expect(await notes()).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Sound is on' }).click();
+  const pick = (name: string) => page.getByRole('group', { name: 'Volume' }).getByRole('button', { name, exact: true });
+  await expect(pick('Normal')).toHaveAttribute('aria-pressed', 'true');
+  await pick('Quiet').click();
+  await expect.poll(async () => (await ears.all()).length).toBeGreaterThan(0);
   await page.reload();
   await visit(page, 'Settings');
-  await expect(page.getByRole('button', { name: 'Sound is off' })).toBeVisible();
+  await expect(pick('Quiet')).toHaveAttribute('aria-pressed', 'true');
+  await pick('Off').click();
+  await expect(page.getByRole('button', { name: /^Menu taps/ })).toBeDisabled();
+  await page.reload();
   await tab(page, 'Market').click();
   await rows(page).first().click();
   await page.locator('.detail').getByRole('button', { name: /^Buy/ }).first().click();
-  expect(await notes()).toBe(0);
+  await page.waitForTimeout(300);
+  expect(await ears.all()).toEqual([]);
+});
+
+test('menus tap softly, cards in a list stay silent, and taps have their own switch', async ({ page }) => {
+  const ears = await listen(page);
+  await page.goto('/');
+  await rows(page).first().click();
+  await page.waitForTimeout(200);
+  expect(await ears.all()).toEqual([]);
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await ears.forget();
+  await tab(page, /^Inventory/).click();
+  await expect.poll(async () => (await ears.all()).length).toBe(2);   // one tap, a little different each time
+  await visit(page, 'Settings');
+  await page.getByRole('button', { name: 'Menu taps are on' }).click();
+  await page.waitForTimeout(200);
+  await ears.forget();
+  await tab(page, 'Market').click();
+  await page.waitForTimeout(200);
+  expect(await ears.all()).toEqual([]);
+});
+
+test('a bid that wins, one that is too low and a purchase each have their own sound', async ({ page }) => {
+  const ears = await listen(page);
+  await openRich(page, save => {
+    const open = save.auctions.find((x: any) => !x.item);
+    save.auctions = [
+      { ...open, id: open.id, ends: save.hour + 90, start: 500, price: 0, bids: 0, leader: null, top: 0 },
+      { ...open, id: open.id + 1, ends: save.hour + 90, start: 500, price: 500, bids: 1, leader: 'mall_kid7', top: 90_000 },
+    ];
+  });
+  await tab(page, /^Auctions/).click();
+  for (const sound of ['lost', 'won']) {
+    await rows(page).filter({ hasText: sound === 'won' ? 'No bids' : '1 bid' }).first().click();
+    await page.waitForTimeout(100);
+    await ears.forget();
+    await page.getByRole('button', { name: 'Place bid' }).click();
+    await expect.poll(ears.all).toEqual(sound === 'won' ? ['0', '3'] : ['noise', '-14']);
+    await page.getByRole('button', { name: 'Close details' }).click();
+  }
+  await tab(page, 'Market').click();
+  await rows(page).first().click();
+  await page.waitForTimeout(100);
+  await ears.forget();
+  await page.getByRole('button', { name: /^Buy for/ }).click();
+  await expect.poll(ears.all).toEqual(['19', '14', '7']);
+});
+
+test('a backup stays quiet about what already happened in it', async ({ page }) => {
+  const ears = await listen(page);
+  await openRich(page);
+  const save = JSON.parse(await stored(page));
+  save.log.unshift({ hour: save.hour, kind: 'sold', text: 'Sold something', cents: 100 });
+  await visit(page, 'Settings');
+  await page.getByLabel('Or paste a copied one').fill(JSON.stringify(save));
+  await page.getByRole('button', { name: 'Load pasted backup' }).click();
+  await expect(page.getByText('Backup loaded.')).toBeVisible();
+  await tab(page, 'Progress').click();
+  await page.getByRole('button', { name: 'Sets', exact: true }).click();
+  await page.waitForTimeout(100);
+  await ears.forget();
+  await page.getByRole('button', { name: 'Keep one of each' }).click();
+  await expect.poll(ears.all).toEqual(['0', '3']);
 });
 
 test('everything can be reached on a phone turned on its side', async ({ page }) => {
@@ -888,6 +964,7 @@ test('borrow money, advertise, and pay it all back', async ({ page }) => {
 });
 
 test('unpaid bills end in bankruptcy, and the game goes on', async ({ page }) => {
+  const ears = await listen(page);
   await openRich(page);
   await tab(page, /^Shop/).click();
   await page.getByRole('button', { name: /^Sign the lease for/ }).click();
@@ -898,6 +975,7 @@ test('unpaid bills end in bankruptcy, and the game goes on', async ({ page }) =>
   await expect(page.getByText(/^You owe \$45.00. You go bankrupt in 1 day/)).toBeVisible();
   await page.getByRole('button', { name: '8×' }).click();
   await page.getByRole('button', { name: 'Carry on with what’s left' }).click();
+  expect((await ears.all()).join()).toContain('-2,-5,-9,-14');   // whatever else just happened
   await expect(page.getByRole('heading', { name: 'Open your own shop' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('dialog')).toHaveCount(0);

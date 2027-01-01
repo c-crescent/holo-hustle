@@ -63,7 +63,9 @@ export function Bid({ g, a }: { g: Game; a: Auction }) {
   const cents = parseMoney(text), can = g.cash + (win ? a.mine! : 0);
   return <form class="action" onSubmit={e => {
     e.preventDefault();
-    if (cents === null || !act(bid(g, a.id, cents))) return;
+    if (cents === null) return;
+    const refused = bid(g, a.id, cents);
+    if (!act(refused, undefined, leading(a) ? 'done' : 'no')) return;
     say(leading(a) ? `You’re winning at ${money(a.price)}.` : `${a.leader} had already bid more. It’s at ${money(a.price)} now.`);
     if (!leading(a)) setText((nextBid(a) / 100).toFixed(2));
   }}>

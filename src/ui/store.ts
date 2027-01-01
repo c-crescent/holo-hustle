@@ -45,7 +45,7 @@ addEventListener('storage', e => {
   changed();
 });
 export function playHere() {
-  store.game = load().game; store.elsewhere = false; levelSeen = level(store.game);
+  store.game = load().game; store.elsewhere = false; settle();
   save(); changed();
 }
 
@@ -54,7 +54,7 @@ export const backupText = () => serialize(store.game);
 export function useBackup(text: string): boolean {
   const game = restore(text);
   if (!game) return false;
-  store.game = game; store.speed = 0; levelSeen = level(store.game);
+  store.game = game; store.speed = 0; settle();
   save(); changed();
   return true;
 }
@@ -83,17 +83,32 @@ export function say(message: string) {
 
 if (store.message) say(store.message);   // starts the timer for a message from loading
 
-/** What each kind of news sounds like. */
-const HEARD: Partial<Record<Entry['kind'], Sound>> = {
-  bought: 'turn', sold: 'sold', won: 'sold', regular: 'sold', traded: 'sold', arrived: 'arrived', delivered: 'arrived', graded: 'arrived', set: 'arrived', event: 'arrived', cup: 'arrived',
-  outbid: 'bad', returned: 'bad', shady: 'bad', fake: 'bad', late: 'bad', bankrupt: 'bad', milestone: 'level', goal: 'level',
-};
+/** What each entry in the history sounds like. The ones left out are silent when they happen by themselves. */
+function soundOf(e: Entry): Sound | undefined {
+  switch (e.kind) {
+    case 'bought': return 'paid';
+    case 'sold': case 'won': return 'sold';
+    case 'traded': return e.cents < 0 ? 'paid' : 'sold';
+    case 'opened': return 'tear';
+    case 'arrived': case 'delivered': return 'arrived';
+    case 'set': case 'event': case 'cup': case 'regular': return 'event';
+    case 'graded': return e.text.endsWith(' grade 10') ? 'ten' : 'graded';
+    case 'outbid': case 'returned': case 'shady': case 'fake': case 'late': return 'bad';
+    case 'bankrupt': return 'broke';
+    case 'milestone': case 'goal': return 'level';
+  }
+}
 let heard = store.game.log[0];
-/** Plays the newest entry in the history, once. */
-function hear(wait: boolean) {
-  const top = store.game.log[0], sound = top && top !== heard && HEARD[top.kind];
-  heard = top;
-  if (sound) play(sound, wait && sound !== 'level');
+/** Plays what is new in the history, once. Returns false if none of it has a sound. */
+function hear(wait: boolean): boolean {
+  let any = false;
+  for (const e of store.game.log) {
+    if (e === heard) break;
+    const sound = soundOf(e);
+    if (sound) { play(sound, wait); any = true; }
+  }
+  heard = store.game.log[0];
+  return any;
 }
 
 let levelSeen = level(store.game);
@@ -105,21 +120,26 @@ function announce() {
 }
 
 let milestone = store.game.log[0];
-/** Runs a player action, shows why if it was refused, and saves. Returns true if it worked. */
-export function act(result: Refusal, done?: string): boolean {
+/** After another game was loaded: what already happened in it stays quiet. */
+function settle() { levelSeen = level(store.game); heard = milestone = store.game.log[0]; }
+
+/** Runs a player action, shows why if it was refused, and saves. Returns true if it worked. `sound` is for actions that don't show in the history. */
+export function act(result: Refusal, done?: string, sound?: Sound): boolean {
   if (result ?? done) say((result ?? done)!);
   checkGoals(store.game);
   const top = store.game.log[0];
   if (top?.kind === 'milestone' && top !== milestone) say(top.text);
   milestone = top;
-  hear(false);
+  if (result !== null) play('no');
+  else if (sound) play(sound);
+  if (!hear(false) && result === null && !sound) play(done ? 'done' : 'tap');
   announce();
   save(); changed();
   return result === null;
 }
 
 export function setSpeed(speed: number) { store.speed = speed; changed(); }
-export function restart() { store.game = newGame(freshSeed()); store.speed = 0; levelSeen = level(store.game); save(); changed(); }
+export function restart() { store.game = newGame(freshSeed()); store.speed = 0; settle(); save(); changed(); }
 
 /** Things that happen by themselves and are worth a message. */
 const NEWS = ['sold', 'arrived', 'won', 'outbid', 'returned', 'shady', 'event', 'regular', 'cup', 'set', 'fake', 'graded', 'delivered', 'late', 'milestone'];

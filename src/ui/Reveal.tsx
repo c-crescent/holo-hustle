@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { BY_ID, isHolo, type Product } from '../engine/catalog';
+import { BY_ID, isHolo, type Product, type Rarity } from '../engine/catalog';
 import { bulkPrice, guidePrice, sellBulk, spares, type Game, type Item } from '../engine/game';
 import { Art, Mark, picture } from './Art';
 import { money, RARITY } from './format';
 import { play } from './sound';
 import { act } from './store';
+
+/** The rarest cards, which get the longer chime. */
+const TOP: Rarity[] = ['illustration', 'ultra', 'secret'];
 
 /** Shows the cards from a pack one at a time, then together. Several packs go straight to their best cards. */
 export function Reveal({ g, packs, paid, onOpen, onClose }:
@@ -19,8 +22,14 @@ export function Reveal({ g, packs, paid, onOpen, onClose }:
 
   // Fetch the pictures ahead of time, so each card is there when it turns over.
   useEffect(() => { if (!many) for (const p of products) if (p.art) new Image().src = picture(p, true)!; }, []);
-  const holo = done ? many && products.some(lucky) : lucky(products[at]);
-  useEffect(() => { if (!done || many) play(holo ? 'holo' : 'turn'); }, [at]);
+  const shown = done ? many ? products : [] : [products[at]];
+  useEffect(() => {
+    if (!shown.length) return;
+    const sound = shown.some(p => TOP.includes(p.rarity)) ? 'secret' : shown.some(lucky) ? 'holo' : 'flick';
+    // The first one waits until the foil is torn.
+    const timer = setTimeout(() => play(sound), at === 0 || many ? 350 : 0);
+    return () => clearTimeout(timer);
+  }, [at]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') done ? onClose() : setAt(cards.length); };
     addEventListener('keydown', onKey);
